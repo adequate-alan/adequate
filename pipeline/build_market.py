@@ -46,7 +46,7 @@ def fetch(q, t, tep, src=None, ppr=1):
     if src:   # tests: a local JSON file per format
         with open(src.format(q=q, t=t, tep=tep, ppr=ppr)) as f:
             return json.load(f), None
-    req = urllib.request.Request(URL.format(q=q, t=t, ppr=ppr, tep=urllib.parse.quote(tep)), headers={"User-Agent": "SPAM fantasy rankings (adequate-alan.github.io/myspam)"})
+    req = urllib.request.Request(URL.format(q=q, t=t, ppr=ppr, tep=urllib.parse.quote(tep)), headers={"User-Agent": "SPAM fantasy rankings (adequate-alan.github.io/adequate)"})
     with urllib.request.urlopen(req, timeout=30) as r:
         return json.load(r), r.headers.get("Last-Modified")
 
