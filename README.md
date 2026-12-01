@@ -1,8 +1,22 @@
-# Adequate · Fantasy Football Rankings
+# Adequate · Fantasy Football Valuation, Forecasting and Trade Analytics
+
+**Live site:** https://adequate-alan.github.io/myspam/  ·  **Author:** Alan Muniz ([adequate-alan](https://github.com/adequate-alan))
+
+Adequate values NFL players for fantasy leagues, re-prices those values for any league's rules, forecasts each player's production, and evaluates trades. Under the sport, it is an asset-valuation and forecasting system fed by automated data pipelines.
+
+## At a glance
+
+- **Forecasting model** (`pipeline/ros_model.py`): projects each player's per-game stat line as opportunity × efficiency + touchdown expectation, blends this season with last season by games of evidence, and shrinks small samples toward league rates. In a leak-free backtest of 2,108 player-cases from 2024–2025 (`pipeline/ros_backtest.py`), its rest-of-season mean absolute error was **3.33 points per game, against 3.86 for the season-average baseline**, with rank correlation 0.56 vs. 0.49.
+- **Valuation:** a stored value board is re-priced in the browser for each league's scoring, size and lineup rules (replacement level), then shown beside two independent market sources (FantasyCalc, Flock) to surface disagreements. Market data is never blended into the model.
+- **Trade analysis:** compares the value each side receives, raw and package-adjusted, against fixed gap bands, and keeps roster fit separate from value.
+- **Automated data pipeline:** 23 Python scripts (pandas, NumPy) on 25 scheduled GitHub Actions triggers refresh game stats, injury and practice reports, depth charts, projections and market values.
+- **Integrations:** Sleeper, ESPN and Yahoo leagues; FantasyCalc market-value API.
+- **Quality:** 71 automated test scripts (data validation, pipeline and browser checks) run in CI by release lane before every deploy.
+- **Stack:** Python, JavaScript (one static page, no framework), GitHub Actions, GitHub Pages.
+
+## About the site
 
 Fantasy football rankings, league-adjusted values and trade tools for redraft leagues. **Adequate** is the site; **AM** is Alan's ranking system behind it (AM Board, AM rank, AM value). Rankings, tiers and values are set by hand by Alan ([adequate-alan](https://github.com/adequate-alan)) and stored in the page; everything league-specific is derived from them in the visitor's browser.
-
-**Live site:** https://adequate-alan.github.io/myspam/ (rankings: `#rankings`)
 
 **Working on the code (people or AI assistants): read [`CLAUDE.md`](CLAUDE.md) first.** It is the authoritative handoff: product rules that must not be undone, the value model, data flow, publishing, scheduled jobs, tests and CI. This README is a short overview and defers to it wherever they differ. [`PRODUCT.md`](PRODUCT.md) describes who the site is for; [`DESIGN.md`](DESIGN.md) is the visual system (tokens, type, components).
 
