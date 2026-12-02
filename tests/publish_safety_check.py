@@ -78,6 +78,17 @@ with sync_playwright() as p:
         return pg
 
     def name_at(pg, i): return pg.evaluate(f"() => document.querySelectorAll('#rank-body tr.player')[{i}].querySelector('.pl-name').textContent.trim()")
+    def roomy_at(pg, i):
+        # A one-spot move down needs a whole number between the next two players' values. The live board may
+        # hold approved neighbours one point apart (CLAUDE.md 5.18, 5.22), where the page's own pre-publish
+        # check rightly refuses the move before any request is made: start from the first row at or after i
+        # that has room, so these scenarios keep testing GitHub's failures and not the board's values.
+        return pg.evaluate("""(i) => {
+            const rows = [...document.querySelectorAll('#rank-body tr.player')];
+            const v = r => +r.querySelector('.val .num, .val .num-btn').textContent.replace(/[^0-9]/g, '');
+            for (let k = i; k + 2 < rows.length; k++) if (v(rows[k + 1]) - v(rows[k + 2]) >= 2) return rows[k].querySelector('.pl-name').textContent.trim();
+            return rows[i].querySelector('.pl-name').textContent.trim();
+        }""", i)
     def arrow(pg, name, d):
         pg.locator("#rank-body tr.player", has_text=name).first.locator(f'.arrow[data-dir="{d}"]').click(force=True); pg.wait_for_timeout(350)
     def type_value(pg, name, v):
@@ -182,7 +193,7 @@ with sync_playwright() as p:
         def fault_case(label, respond, expect, token_after):
             repo = new_repo(); pg = open_page(repo); n0 = len(repo.log())
             repo.faults["respond"] = respond
-            nm = name_at(pg, 90); arrow(pg, nm, 1); msg = save(pg)
+            nm = roomy_at(pg, 90); arrow(pg, nm, 1); msg = save(pg)
             st = stored(pg)
             ok(msg.startswith("Publish failed") and re.search(expect, msg, re.I) and not commits_since(repo, n0) and local_edits(pg),
                f"{label}: clear message, nothing written, edits kept ({msg[:110]!r})")

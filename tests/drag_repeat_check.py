@@ -31,6 +31,7 @@ src = open(os.path.join(HERE, "league_hub_check.py"), encoding="utf-8").read()
 __file__ = os.path.join(HERE, "league_hub_check.py")
 exec(src.split("failures = []")[0])   # make_league, LEAGUES, sleeper(), serve(), sync_playwright
 from gh_mock import Repo
+import fixture_board as FB
 
 failures = []
 def ok(cond, msg):
@@ -61,8 +62,12 @@ with sync_playwright() as p:
     pg = br.new_page(viewport={"width": 1440, "height": 900})
     errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
     root = os.path.dirname(HERE)
-    repo = Repo({"index.html": open(os.path.join(root, "index.html"), "rb").read(),
-                 "data/rank_history.json": open(os.path.join(root, "data/rank_history.json"), "rb").read()})
+    # The frozen test board (tests/fixture_board.py), not the live rankings: this suite saves and publishes after
+    # timing-dependent drags, and on a live board that holds approved neighbours one point apart (Week 13:
+    # Shough 1,664 / Loveland 1,663 / Tyson 1,662) a drop beside them has no whole number to take, so the page's
+    # own pre-publish check refuses the publish on unchanged code.
+    repo = Repo({"index.html": FB.html(), **FB.files()})
+    FB.route(pg, f"http://127.0.0.1:{port}")
     pg.route("https://api.github.com/**", repo.handle)
     pg.route("https://api.sleeper.app/**", sleeper)
     # photos and logos load (a 1×1 image), as they do on the live site: a photo that fails removes itself, which
