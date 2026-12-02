@@ -95,7 +95,14 @@ try:
         grp = [r for r in edited[1:] if r[c("pos")] == A[c("pos")] and r[c("tier")] == A[c("tier")]]
         for r in grp: r[tn] = (r[tn] or "Tier") + " (renamed)"
     write(edited)
-    # (the swap is on AM SF PPR TE+ alone: since Nov 14 its position order is its own, AM PPR stays as it is)
+    # (the swap is on AM SF PPR TE+ alone, so it is recorded as an intentional order difference, as the editor's
+    #  "AM SF PPR TE+ only" answer does (Alan, Dec 2, CLAUDE.md §2.16d); AM PPR stays as it is)
+    ovp = os.path.join(d, "data", "board_overrides.json")
+    ovd = json.load(open(ovp, encoding="utf-8")) if os.path.exists(ovp) else {"version": 1, "overrides": []}
+    for r in (A, B):
+        ovd["overrides"].append({"sid": r[c("sleeper_id")], "name": r[c("player")], "pos": r[c("pos")], "kind": "order",
+                                 "board": "sf-tep", "reason": "fixture_check swap", "by": "test", "at": "2026-12-02T00:00:00Z"})
+    json.dump(ovd, open(ovp, "w", encoding="utf-8"), indent=1)
     rc, out = run("tests/static_check.py", "--base", "HEAD")
     ok(rc == 0, f"A legitimate edit of the live rankings ({pair[0][c('player')]} ↔ {pair[1][c('player')]}, a value −1, a tier renamed) still passes static_check")
     r2 = subprocess.run([sys.executable, "-c", "import sys; sys.path.insert(0, 'tests'); import fixture_board as FB; sys.stdout.buffer.write(FB.html())"], cwd=d, capture_output=True)
