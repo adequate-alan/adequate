@@ -30,7 +30,7 @@ _n = itertools.count(1)
 
 
 class Repo:
-    def __init__(self, files, repo="adequate-alan/myspam", branch="main", login="tester"):
+    def __init__(self, files, repo="adequate-alan/adequate", branch="main", login="tester"):
         self.repo, self.branch, self.login = repo, branch, login
         self.blobs, self.trees, self.commits = {}, {}, {}
         self.calls, self.faults = [], {}
