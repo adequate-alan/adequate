@@ -182,7 +182,10 @@ with sync_playwright() as p:
     # league mode adds from the giver's own roster, where the closest add can overshoot; No league searches every player, so
     # a closer non-flipping add always ranks first and the guard is a safety net there (same lists with and without it)
     ok(seen_flip["league"] > 0, f"the regression set contains league trades that flip without the guard ({seen_flip})")
-    ok(fair_seen["league"] > 0 and fair_seen["none"] > 0, f"Some suggestions really make the trade fair, in league and No league mode ({fair_seen})")
+    # which mode offers a fair add depends on the live board (league mode adds only from the giver's 16-player roster:
+    # Dec 2, the Week 13 SF tier alignment left it none on unchanged code), so the count per mode is information
+    ok(fair_seen["league"] + fair_seen["none"] > 0, f"Some suggestions really make the trade fair ({fair_seen})")
+    print(f"INFO Fair suggestions by mode: {fair_seen}")
     br.close()
 print(f"\n{fails} failure(s)")
 sys.exit(1 if fails else 0)

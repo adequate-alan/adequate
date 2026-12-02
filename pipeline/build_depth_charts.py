@@ -27,7 +27,7 @@ OUT = POS_ARGS[0] if POS_ARGS else os.path.join("..", "data", "depth_charts.json
 def fetch(url, tries=3):
     for k in range(tries):
         try:
-            req = urllib.request.Request(url, headers={"User-Agent": "SPAM fantasy depth charts (github.com/adequate-alan/myspam)"})
+            req = urllib.request.Request(url, headers={"User-Agent": "SPAM fantasy depth charts (github.com/adequate-alan/adequate)"})
             with urllib.request.urlopen(req, timeout=90) as r:
                 return json.load(r)
         except Exception as e:  # network hiccup: retry, then give up without touching the old file

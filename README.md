@@ -2,7 +2,7 @@
 
 Fantasy football rankings, league-adjusted values and trade tools for redraft leagues. **Adequate** is the site; **AM** is Alan's ranking system behind it (AM Board, AM rank, AM value). Rankings, tiers and values are set by hand by Alan ([adequate-alan](https://github.com/adequate-alan)) and stored in the page; everything league-specific is derived from them in the visitor's browser.
 
-**Live site:** https://adequate-alan.github.io/myspam/ (rankings: `#rankings`)
+**Live site:** https://adequate-alan.github.io/adequate/ (rankings: `#rankings`)
 
 **Working on the code (people or AI assistants): read [`CLAUDE.md`](CLAUDE.md) first.** It is the authoritative handoff: product rules that must not be undone, the value model, data flow, publishing, scheduled jobs, tests and CI. This README is a short overview and defers to it wherever they differ. [`PRODUCT.md`](PRODUCT.md) describes who the site is for; [`DESIGN.md`](DESIGN.md) is the visual system (tokens, type, components).
 
@@ -42,7 +42,7 @@ Roster needs never change who wins: Roster Impact, Trade rationale and Acceptanc
 One static HTML file plus JSON data; no build step, framework or npm.
 
 ```bash
-git clone https://github.com/adequate-alan/myspam.git && cd myspam
+git clone https://github.com/adequate-alan/adequate.git && cd adequate
 python3 -m http.server 8000          # open http://localhost:8000/
 ```
 
@@ -66,7 +66,7 @@ Every scheduled run is in `.github/workflows/site.yml`; the full schedule and wh
 
 ## Publishing and deploying
 
-- **Rankings:** edit in the site's editor, **Save changes**, then **Publish to live site** (or Save publishes directly once the browser holds a token). A publish writes the board's block, its history and its snapshot in one commit through GitHub's Git Data API. Tokens: a fine-grained token for `adequate-alan/myspam` with **Contents: Read and write** (plus **Actions: Read and write** for the Refresh stats button), or a classic token with `repo` scope. Tokens stay in that browser (this tab only unless **Remember on this browser** is ticked) and never go in the repo. Details: CLAUDE.md §6.
+- **Rankings:** edit in the site's editor, **Save changes**, then **Publish to live site** (or Save publishes directly once the browser holds a token). A publish writes the board's block, its history and its snapshot in one commit through GitHub's Git Data API. Tokens: a fine-grained token for `adequate-alan/adequate` with **Contents: Read and write** (plus **Actions: Read and write** for the Refresh stats button), or a classic token with `repo` scope. Tokens stay in that browser (this tab only unless **Remember on this browser** is ticked) and never go in the repo. Details: CLAUDE.md §6.
 - **Code:** push to `main` (see CLAUDE.md for the workflow). GitHub Actions checks every push through a release lane (fast, targeted or full) and then deploys to GitHub Pages; Pages is served from that workflow, not from a branch. `BUILD_ID` stays `"dev"` in the repo and the deploy stamps a hash of the page's code into it, so open tabs get "A new version of Adequate is available" only when the code changed. Never edit it by hand.
 
 ## Hosting and a custom domain

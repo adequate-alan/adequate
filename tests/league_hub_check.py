@@ -670,11 +670,16 @@ with sync_playwright() as p:
     pg.evaluate("() => { const s = document.getElementById('fa-sort'); s.value = 'rank'; s.dispatchEvent(new Event('change', { bubbles: true })); }"); pg.wait_for_timeout(250)
     pg.locator("#fa-fitsort").check(force=True); pg.wait_for_timeout(300)
     ranks2 = [int(t) for t in pg.locator("#fa-body td.rk").all_inner_texts() if t.strip().isdigit()]
-    # the nudge is rank x 0.85 for a would-be starter and x 1.1 for bench depth, so nobody can pass the top available
-    # player from further down than his rank x 1.1 / 0.85 (how many do depends on the board: Nov 14, seven starters
-    # sat within that range after the SF tier alignment, where the old "within 3 spots" assumed fewer)
-    top = ranks2.index(ranks[0])
-    ok(sorted(ranks2) == sorted(ranks) and ranks2 != ranks and all(r <= ranks[0] * 1.1 / 0.85 + 1 for r in ranks2[:top]), "My team fit nudges starters up without reshuffling the list")
+    # the nudge is rank x 0.85 for a would-be starter and x 1.1 for bench depth; everyone else keeps his rank. Whether that
+    # reorders anyone depends on the board (Dec 2: after the Week 13 SF tier alignment no available player was a starter or
+    # bench depth for this team, so the list rightly stayed as it was and the old "the order must change" failed on
+    # unchanged code), so the order is checked against the rule itself: the list is sorted by the nudged rank
+    nudged = pg.evaluate("""() => [...document.querySelectorAll('#fa-body tr')].map(tr => { const rk = tr.querySelector('td.rk'), f = tr.querySelector('.fa-fit-t');
+      const n = rk ? parseInt(rk.textContent, 10) : NaN, t = f ? f.textContent.trim() : '';
+      return isNaN(n) ? null : [n * (/^Starts at |upgrade$/.test(t) ? 0.85 : t === 'Bench depth' ? 1.1 : 1), t]; }).filter(Boolean)""")
+    keys = [k for k, t in nudged]
+    ok(sorted(ranks2) == sorted(ranks) and len(keys) == len(ranks2) and all(a <= b + 1e-9 for a, b in zip(keys, keys[1:])),
+       f"My team fit nudges starters up without reshuffling the list (sorted by the nudged rank; {sum(1 for k, t in nudged if t != '' and abs(k - round(k)) > 1e-9)} nudged, order {'changed' if ranks2 != ranks else 'unchanged'})")
     pg.locator("#fa-fitsort").uncheck(force=True); pg.wait_for_timeout(300)
     fits = pg.locator(".fa-fit-t").all_inner_texts()
     ok(not any(t.startswith("Your ") for t in fits) and any(t.startswith("Would be ") or t in ("Bench depth",) or t.startswith("Starts at") or t.endswith("upgrade") for t in fits), f"Fit reads 'Would be WR5' / Starts at / Bench depth: {sorted(set(fits))[:6]}")
