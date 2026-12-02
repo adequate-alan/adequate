@@ -1,0 +1,256 @@
+"""Consistency between the two AM boards (Alan, Dec 2, 2026; CLAUDE.md §2.16d).
+
+Rule: positional order is the same on AM PPR and AM SF PPR TE+, and RB / WR tier membership is the same, unless Alan
+recorded the difference as an intentional override (data/board_overrides.json, written only by the editor's
+"<board> only" answer). QB / TE tiers, values and overall ranks are each board's own.
+
+Runs the real editor and publishing code against an in-memory GitHub repository (tests/gh_mock.py) holding this
+checkout's page with both rankings blocks replaced by a consistent pair (tests/fixtures/sf-tier-follow-w12: SF after
+the Week 12 RB / WR alignment and AM PPR as it was then). Nothing touches GitHub or the files on disk.
+
+Run from the repo root:  CHROMIUM=/path/to/chromium python3 tests/board_consistency_check.py     (SHOTS=dir saves screenshots)
+
+Checks:
+A. pipeline/board_consistency.py and the page's boardDiffs() agree on every variant (the consistent pair, a swapped
+   order, an RB / WR tier change on either board, today's live boards); QB / TE tiers, values, Out for season and value 0
+   never count; an override exempts exactly its player; the module exits 1 / 0.
+B. An AM PPR RB tier change (same rank, no order change) asks at publish. Both formats moves SF's RB tier boundary with
+   SF's own editor code: only that RB's tier and value change on SF, every QB and TE row and every other value stays;
+   ONE commit; the two published boards have no difference; no override is written.
+C. AM PPR only: the publish records the intentional difference in data/board_overrides.json in the same single commit
+   (name, kind, board, reason, by, time), the other board's block is untouched, and the published pair passes the CI
+   check with that file.
+D. An AM PPR order change with AM PPR only records an order override the same way.
+E. An SF-side RB tier change can't be carried onto AM PPR's overall tiers: Both formats is off with the reason, and
+   AM SF PPR TE+ only records the override.
+F. Phone and dark theme: the prompt fits the screen. No page errors.
+"""
+import csv, functools, http.server, io, json, os, re, socketserver, subprocess, sys, tempfile, threading
+from playwright.sync_api import sync_playwright
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from gh_mock import Repo
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "pipeline"))
+import board_consistency as BC
+
+SHOTS = os.environ.get("SHOTS")
+FIX = os.path.join(ROOT, "tests/fixtures/sf-tier-follow-w12")
+SF0, PPR0 = open(os.path.join(FIX, "after.csv")).read().strip(), open(os.path.join(FIX, "ppr.csv")).read().strip()
+OVF = "data/board_overrides.json"
+
+def rd(p): return open(os.path.join(ROOT, p), "rb").read()
+def block_re(name): return re.compile(r"(const " + name + r" = `\n)([\s\S]*?)(\n`;)")
+RX = {"sf-tep": block_re("RANKINGS_CSV"), "ppr": block_re("RANKINGS_CSV_PPR")}
+def put(html, b, text): m = RX[b].search(html); return html[:m.start(2)] + text + html[m.end(2):]
+def block(html, b): return RX[b].search(html)[2]
+LIVE = rd("index.html").decode()
+PAGE = put(put(LIVE, "sf-tep", SF0), "ppr", PPR0)
+FILES = {"index.html": PAGE.encode(), "data/rank_history.json": rd("data/rank_history.json"), "data/injury_overrides.json": rd("data/injury_overrides.json"),
+         "data/boards/ppr/rank_history.json": rd("data/boards/ppr/rank_history.json"),
+         OVF: json.dumps({"version": 1, "note": "test", "overrides": []}).encode()}
+for d in ("data/rank_snapshots", "data/boards/ppr/rank_snapshots"):
+    for f in os.listdir(os.path.join(ROOT, d)): FILES[f"{d}/{f}"] = rd(f"{d}/{f}")
+
+def table(text):
+    rows = list(csv.reader(io.StringIO(text.strip()))); h = rows[0]
+    return h, [dict(zip(h, r)) for r in rows[1:]]
+def to_csv(h, rows):
+    out = io.StringIO(); w = csv.writer(out, lineterminator="\n"); w.writerow(h)
+    for r in rows: w.writerow([r.get(c, "") for c in h])
+    return out.getvalue().strip()
+def by_sid(text): return {r["sleeper_id"]: r for r in table(text)[1]}
+def pos_rows(text, pos): return sorted([r for r in table(text)[1] if r["pos"] == pos and int(float(r["tier"])) < 90 and int(float(r["value"] or 0)) > 0], key=lambda r: int(r["rank"]))
+
+failures = []
+def ok(cond, msg):
+    print(("PASS " if cond else "FAIL ") + msg)
+    if not cond: failures.append(msg)
+def sig(ds): return sorted((d["kind"], d["pos"], str(d["sid"]), str(d.get("other_sid", ""))) for d in ds)
+
+# ---------- variants for A (built in Python, checked in Python and in the page)
+def variant_tier_ppr():   # an AM PPR RB joins the overall tier of the RB ahead of him (SF keeps its break)
+    h, rows = table(PPR0); rb = [r for r in pos_rows(PPR0, "RB") if r["source"] == "manual"]
+    prev = {int(r["rank"]): r for r in rows}   # b must lead his overall tier, so joining the tier above splits nothing
+    a, b = next((x, y) for x, y in zip(rb, rb[1:]) if x["tier"] != y["tier"] and prev[int(y["rank"]) - 1]["tier"] == x["tier"])
+    for r in rows:
+        if r["sleeper_id"] == b["sleeper_id"]: r["tier"] = a["tier"]
+    return SF0, to_csv(h, rows), b["sleeper_id"]
+def variant_tier_sf():    # an SF WR starts a new tier inside an AM PPR tier
+    h, rows = table(SF0); wr = pos_rows(SF0, "WR"); ppr = by_sid(PPR0)
+    a, b = next((x, y) for x, y in zip(wr, wr[1:]) if x["tier"] == y["tier"] and ppr[x["sleeper_id"]]["source"] == "manual")
+    for r in rows:
+        if r["pos"] == "WR" and int(float(r["tier"])) < 90 and int(r["rank"]) >= int(b["rank"]): r["tier"] = str(int(float(r["tier"])) + 1)
+    return to_csv(h, rows), PPR0, b["sleeper_id"]
+def variant_order():      # two SF WRs swap ranks (values swapped too, so the block stays valid)
+    h, rows = table(SF0); wr = pos_rows(SF0, "WR"); a, b = wr[9], wr[10]
+    for r in rows:
+        if r["sleeper_id"] == a["sleeper_id"]: r["rank"], r["value"] = b["rank"], b["value"]
+        elif r["sleeper_id"] == b["sleeper_id"]: r["rank"], r["value"] = a["rank"], a["value"]
+    return to_csv(h, rows), PPR0, b["sleeper_id"]
+def variant_qbte():       # QB / TE tiers and every value differ: no difference counts
+    h, rows = table(SF0)
+    for r in rows:
+        if r["pos"] in ("QB", "TE") and int(float(r["tier"])) < 90: r["tier"] = str(int(float(r["tier"])) + 1)
+    return to_csv(h, rows), PPR0, None
+
+class Quiet(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *a): pass
+srv = socketserver.TCPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
+threading.Thread(target=srv.serve_forever, daemon=True).start()
+BASE = f"http://127.0.0.1:{srv.server_address[1]}"
+
+# ---------- A (module only)
+ok(BC.diffs(SF0, PPR0) == [], "A: the fixture pair (SF after the Week 12 alignment, AM PPR then) has no difference")
+sfv, pprv, sid = variant_tier_ppr(); d = BC.diffs(sfv, pprv)
+ok(d and all(x["kind"] == "tier" and sid in (x["sid"], x["other_sid"]) for x in d), f"A: an AM PPR RB tier change is a tier difference beside that RB ({len(d)}: the tier he joins and the one he leaves)")
+ok(BC.diffs(sfv, pprv, [{"kind": "tier", "sid": sid}]) == [], "A: a tier override for him exempts it")
+other = next(r["sleeper_id"] for r in pos_rows(PPR0, "RB")[-5:])
+ok(BC.diffs(sfv, pprv, [{"kind": "tier", "sid": other}]) != [], "A: a tier override for another RB doesn't exempt it")
+sfv, pprv, sid = variant_tier_sf(); d = BC.diffs(sfv, pprv)
+ok(len(d) == 1 and d[0]["kind"] == "tier" and d[0]["sid"] == sid, "A: an SF WR tier break inside an AM PPR tier is one tier difference")
+sfv, pprv, sid = variant_order(); d = BC.diffs(sfv, pprv)
+ok(len(d) == 1 and d[0]["kind"] == "order" and BC.diffs(sfv, pprv, [{"kind": "order", "sid": d[0]["sid"]}]) == [], "A: two WRs swapped on SF is one order difference, exempted by an order override for the player named")
+ok(BC.diffs(*variant_qbte()[:2]) == [], "A: QB / TE tiers never count")
+with tempfile.TemporaryDirectory() as t:
+    for name, html, want in (("ok", PAGE, 0), ("bad", put(PAGE, "ppr", variant_tier_ppr()[1]), 1)):
+        p = os.path.join(t, name + ".html"); open(p, "w").write(html); ov = os.path.join(t, "ov.json"); open(ov, "w").write('{"version":1,"overrides":[]}')
+        rc = subprocess.run([sys.executable, os.path.join(ROOT, "pipeline/board_consistency.py"), p, "--overrides", ov], capture_output=True).returncode
+        ok(rc == want, f"A: the command line exits {want} on the {name} pair")
+
+with sync_playwright() as p:
+    br = p.chromium.launch(**({"executable_path": os.environ["CHROMIUM"]} if os.environ.get("CHROMIUM") else {}))
+    errs = []
+    def page(board, repo, viewport=None, theme=None):
+        ctx = br.new_context(viewport=viewport or {"width": 1440, "height": 1000})
+        pg = ctx.new_page(); pg.on("pageerror", lambda e: errs.append(str(e)))
+        pg.route("https://api.github.com/**", repo.handle)
+        pg.route(re.compile(r"https://(sleepercdn\.com|a\.espncdn\.com|api\.sleeper\.(app|com)|use\.typekit\.net|fonts\.(googleapis|gstatic)\.com)/.*"), lambda r: r.abort())
+        pg.route(re.compile(re.escape(BASE) + r"/(index\.html)?([?#].*)?$"), lambda r: r.fulfill(status=200, content_type="text/html; charset=utf-8", body=repo.read("index.html")))
+        pg.route(re.compile(re.escape(BASE) + r"/data/(rank_history\.json|rank_snapshots/|boards/ppr/|board_overrides\.json).*"), lambda r: (lambda b: r.fulfill(status=200, content_type="application/json", body=b) if b is not None else r.fulfill(status=404, body=""))(
+            repo.read(r.request.url.split(BASE + "/")[1].split("?")[0])))
+        first = f" localStorage.setItem('spm_edit_board', '{board}'); localStorage.setItem('spm_rk_board', '{board}'); localStorage.setItem('spm_editor_token', 'test-token');"
+        if theme: first += f" localStorage.setItem('spm_theme', '{theme}');"
+        pg.add_init_script("try { window.__SPM_TEST_HOOKS = true; if (!sessionStorage.getItem('i0')) { sessionStorage.setItem('i0', '1'); " + first + " } } catch (e) {}")
+        pg.goto(BASE + "/#rankings"); pg.wait_for_selector("#rank-body tr.player"); pg.wait_for_timeout(1800)
+        return pg
+    DONE = "/Published|Publish failed|Publish stopped|Already live|Nothing to publish|Nothing was published|not confirmed|already had/"
+    dlg = lambda pg: pg.evaluate("() => document.getElementById('apply-dialog').open")
+    def press(pg):
+        pg.evaluate("() => { const t = document.getElementById('toast'); t.textContent = ''; t.hidden = true; }")
+        pg.click("#eb-publish" if pg.is_disabled("#eb-save") else "#eb-save")
+        pg.wait_for_function("() => document.getElementById('apply-dialog').open || " + DONE + ".test(document.getElementById('toast').textContent)", timeout=30000)
+        pg.wait_for_timeout(300)
+        return "prompt" if dlg(pg) else pg.inner_text("#toast")
+    def answer(pg, where=None):
+        pg.evaluate("() => { const t = document.getElementById('toast'); t.textContent = ''; t.hidden = true; }")
+        if where: pg.check(f"#apply-{where}")
+        pg.click("#apply-confirm")
+        pg.wait_for_function("() => " + DONE + ".test(document.getElementById('toast').textContent)", timeout=30000)
+        pg.wait_for_timeout(400); return pg.inner_text("#toast")
+    plan = lambda pg: pg.evaluate("() => SPM.applyPlan()")
+    pid = lambda pg, sid: pg.evaluate("sid => SPM.edit.board().find(p => String(p.sid) === sid).id", sid)
+    def shot(pg, name):
+        if SHOTS: os.makedirs(SHOTS, exist_ok=True); pg.screenshot(path=os.path.join(SHOTS, name + ".png"))
+    def overrides(repo): return json.loads(repo.read(OVF))["overrides"]
+    def live_diffs(repo):
+        html = repo.read("index.html").decode(); return BC.diffs(block(html, "sf-tep"), block(html, "ppr"), overrides(repo))
+
+    # ---------- A (the page's twin)
+    pg = page("ppr", Repo(dict(FILES)))
+    for name, (sfv, pprv) in {"fixture pair": (SF0, PPR0), "AM PPR tier change": variant_tier_ppr()[:2], "SF tier break": variant_tier_sf()[:2],
+                              "SF order swap": variant_order()[:2], "QB / TE tiers": variant_qbte()[:2], "today's live boards": (block(LIVE, "sf-tep"), block(LIVE, "ppr"))}.items():
+        js = pg.evaluate("([s, p]) => SPM.boardDiffs(s, p, [])", [sfv, pprv])
+        ok(sig(js) == sig(BC.diffs(sfv, pprv)), f"A: the page's boardDiffs equals the CI check on the {name} ({len(js)} difference(s))")
+    pg.context.close()
+
+    # ---------- B. AM PPR RB tier change, Both formats
+    repo = Repo(dict(FILES)); pg = page("ppr", repo)
+    _, pprv, sid = variant_tier_ppr(); new_tier = by_sid(pprv)[sid]["tier"]; old = by_sid(PPR0)[sid]
+    me = pid(pg, sid)
+    pg.evaluate("([id, r, t]) => SPM.edit.moveOverall(id, r, undefined, t)", [me, int(old["rank"]), new_tier]); pg.wait_for_timeout(400)
+    ok(pg.evaluate("id => SPM.edit.board().find(p => p.id === id).tier", me) == new_tier, f"B: {old['player']} moved into AM PPR Tier {new_tier} at the same rank")
+    n0 = len(repo.log())
+    r = press(pg); pl = plan(pg)
+    ok(r == "prompt" and len(repo.log()) == n0, "B: a tier-only change asks at publish, and nothing is committed before the answer")
+    ok(pl["onlyDiffs"] and all(x["kind"] == "tier" for x in pl["onlyDiffs"]) and not pl["bothDiffs"] and not pl["blocked"], "B: AM PPR only would leave one tier difference; Both formats leaves none and is offered")
+    ok(pg.is_checked("#apply-both"), "B: Both formats is preselected")
+    txt = pg.inner_text("#apply-dialog")
+    pg.check("#apply-only"); pg.wait_for_timeout(200); txt2 = pg.inner_text("#apply-dialog"); pg.check("#apply-both"); pg.wait_for_timeout(200)
+    ok("tier groupings" in txt and "board_overrides.json" not in txt and "board_overrides.json" in txt2 and "record" in txt, "B: the prompt names the tier grouping; picking AM PPR only shows which differences it records and where")
+    shot(pg, "tier-prompt-desktop")
+    sf_before = block(repo.read("index.html").decode(), "sf-tep")
+    msg = answer(pg)
+    html = repo.read("index.html").decode(); sf_after = block(html, "sf-tep"); new = repo.log()[n0:]
+    ok("Published and confirmed" in msg and len(new) == 1, f"B: Both formats publishes in ONE commit ({msg[:90]!r})")
+    ok(live_diffs(repo) == [] and overrides(repo) == [], "B: the published boards have no difference, and no override is recorded")
+    s0, s1 = by_sid(sf_before), by_sid(sf_after)
+    ok(s1[sid]["tier"] != s0[sid]["tier"], f"B: on SF {old['player']} changed tier (SF Tier {s0[sid]['tier']} → {s1[sid]['tier']})")
+    ok(all(s0[x]["tier"] == s1[x]["tier"] for x in s0 if x != sid and s0[x]["pos"] == "RB"), "B: no other SF RB changed tier")
+    vch = [x for x in s0 if s0[x]["value"] != s1[x]["value"] and x != sid]
+    ok(all(abs(int(s0[x]["value"]) - int(s1[x]["value"])) <= 1 for x in vch), f"B: on SF only his value changes (others: {len(vch)} whole-point tail step(s))")
+    ok(all((s0[x]["pos_rank"], s0[x]["tier"], s0[x]["value"]) == (s1[x]["pos_rank"], s1[x]["tier"], s1[x]["value"]) for x in s0 if s0[x]["pos"] in ("QB", "TE")), "B: every SF QB and TE row keeps its position rank, tier and value")
+    pg.context.close()
+
+    # ---------- C. AM PPR only records the override
+    repo = Repo(dict(FILES)); pg = page("ppr", repo)
+    me = pid(pg, sid)
+    pg.evaluate("([id, r, t]) => SPM.edit.moveOverall(id, r, undefined, t)", [me, int(old["rank"]), new_tier]); pg.wait_for_timeout(400)
+    n0 = len(repo.log()); sf_before = block(repo.read("index.html").decode(), "sf-tep")
+    ok(press(pg) == "prompt", "C: the same change asks at publish"); pl_only = plan(pg)["onlyOv"]
+    msg = answer(pg, "only")
+    html = repo.read("index.html").decode(); new = repo.log()[n0:]; ov = overrides(repo)
+    ok("Published and confirmed" in msg and len(new) == 1 and "intentional board difference" in new[0], f"C: AM PPR only publishes in ONE commit that says it records an intentional difference ({new[0].splitlines()[0] if new else ''!r})")
+    ok(block(html, "sf-tep") == sf_before, "C: the SF block is untouched")
+    ok(ov and len(ov) == len(pl_only) and all(o["kind"] == "tier" for o in ov) and any(str(o["sid"]) == sid for o in ov) and ov[0]["board"] == "ppr" and ov[0]["by"] == "tester" and ov[0]["reason"] and ov[0]["at"],
+       f"C: data/board_overrides.json records it (kind tier, {old['player']}, board ppr, by @tester, reason and time)")
+    ok(live_diffs(repo) == [], "C: the published pair passes the CI check with the recorded override")
+    ok(by_sid(block(html, "ppr"))[sid]["tier"] == new_tier, "C: AM PPR carries the change")
+    pg.context.close()
+
+    # ---------- D. AM PPR order change, AM PPR only records an order override
+    repo = Repo(dict(FILES)); pg = page("ppr", repo)
+    wr = pg.evaluate("() => SPM.edit.board().filter(p => p.pos === 'WR' && p.posNum != null && Number(p.tier) < 90 && p.value > 0).sort((a, b) => a.posNum - b.posNum).map(p => [p.id, String(p.sid), p.name])")
+    mv = wr[11]
+    pg.evaluate("([id, n]) => SPM.edit.movePlayer(id, n)", [mv[0], 8]); pg.wait_for_timeout(400)
+    ok(press(pg) == "prompt", "D: a WR order change asks at publish")
+    ok(any(d["kind"] == "order" for d in plan(pg)["onlyDiffs"]), "D: AM PPR only would leave an order difference")
+    n0 = len(repo.log()); msg = answer(pg, "only"); ov = overrides(repo)
+    ok("Published and confirmed" in msg and len(repo.log()) == n0 + 1, "D: AM PPR only publishes in one commit")
+    ok(any(o["kind"] == "order" and str(o["sid"]) == mv[1] for o in ov) and live_diffs(repo) == [], f"D: an order override for {mv[2]} is recorded and the pair passes the CI check")
+    pg.context.close()
+
+    # ---------- E. SF-side RB tier change: Both formats off, SF only records it
+    repo = Repo(dict(FILES)); pg = page("sf-tep", repo)
+    rb = pos_rows(SF0, "RB"); ppr = by_sid(PPR0)
+    a, b = next((x, y) for x, y in zip(rb, rb[1:]) if x["tier"] != y["tier"] and ppr[x["sleeper_id"]]["source"] == "manual" and ppr.get(y["sleeper_id"], {}).get("source") == "manual")
+    me = pid(pg, b["sleeper_id"])
+    pg.evaluate("([id, n, t]) => SPM.edit.movePlayer(id, n, t)", [me, int(b["pos_rank"]), a["tier"]]); pg.wait_for_timeout(400)
+    ok(pg.evaluate("id => SPM.edit.board().find(p => p.id === id).tier", me) == a["tier"], f"E: {b['player']} joined SF RB Tier {a['tier']} at the same position rank")
+    ok(press(pg) == "prompt", "E: an SF RB tier change asks at publish")
+    pl = plan(pg)
+    ok(pl["blocked"] and pl["tierBlocked"] and pg.is_disabled("#apply-both"), f"E: Both formats is off with the reason ({(pl['blocked'] or '')[:90]!r})")
+    ok(pg.is_checked("#apply-only"), "E: AM SF PPR TE+ only is selected")
+    n0 = len(repo.log()); ppr_before = block(repo.read("index.html").decode(), "ppr")
+    msg = answer(pg, "only"); ov = overrides(repo)
+    ok("Published and confirmed" in msg and len(repo.log()) == n0 + 1 and block(repo.read("index.html").decode(), "ppr") == ppr_before, "E: SF only publishes one commit and leaves AM PPR untouched")
+    ok(ov and all(o["kind"] == "tier" and o["board"] == "sf-tep" for o in ov) and live_diffs(repo) == [], "E: the override is recorded and the pair passes the CI check")
+    pg.context.close()
+
+    # ---------- F. phone, dark
+    repo = Repo(dict(FILES)); pg = page("ppr", repo, viewport={"width": 390, "height": 844}, theme="dark")
+    pg.evaluate("() => { const e = document.getElementById('ed-reveal'); if (e) e.click(); }")
+    me = pid(pg, sid)
+    pg.evaluate("([id, r, t]) => SPM.edit.moveOverall(id, r, undefined, t)", [me, int(old["rank"]), new_tier]); pg.wait_for_timeout(400)
+    ok(press(pg) == "prompt", "F: the prompt opens on a phone")
+    box = pg.evaluate("() => { const r = document.getElementById('apply-dialog').getBoundingClientRect(); return [r.left, r.right, document.documentElement.scrollWidth]; }")
+    ok(box[0] >= 0 and box[1] <= 390 and box[2] <= 390, f"F: it fits a 390px screen with no sideways scroll ({box})")
+    shot(pg, "tier-prompt-phone-dark")
+    pg.context.close()
+
+    ok(not errs, f"no page errors ({errs[:3]})")
+    br.close()
+
+srv.shutdown()
+print(f"\n{'ALL PASS' if not failures else f'{len(failures)} FAILED'}")
+sys.exit(1 if failures else 0)

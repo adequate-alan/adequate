@@ -14,6 +14,8 @@ Checks:
     columns, every row the header's width, names and positions, ranks 1..N with no gaps or duplicates, whole-number tiers,
     numeric or blank values, manual/auto source, a Sleeper ID for every player and none repeated, no player twice,
     position ranks following the overall order, and no character that would break index.html.
+ 2b. The two boards agree on positional order and RB / WR tier groupings (CLAUDE.md §2.16d, pipeline/board_consistency.py)
+    apart from the intentional differences Alan recorded in data/board_overrides.json (each with kind, sid, reason, by, at).
  3. data/rank_history.json (and each other board's, data/boards/<id>/): version 2, every entry [timestamp, rank, position rank, tier, value, source, kind?] and the
     publish events; data/rank_snapshots/*.json well formed, and every event's snapshot month file exists. With --base,
     entries, events and snapshots from that commit are unchanged (they only grow).
@@ -204,6 +206,23 @@ def main():
         ok(not errs, f"{name} passes the publish rules ({len(brows)} players) {errs[:5]}")
 
     # (Nov 14: the boards are ordered independently; AM SF PPR TE+ no longer has to follow AM PPR's position order)
+
+    # 2b. the two boards agree on positional order and RB / WR tier membership, apart from recorded overrides
+    #     (Alan, Dec 2, 2026; pipeline/board_consistency.py, data/board_overrides.json; CLAUDE.md 2.16d)
+    sys.path.insert(0, os.path.join(ROOT, "pipeline"))
+    import board_consistency as BC
+    try:
+        ov = json.load(open(os.path.join(ROOT, BC.OVERRIDES), encoding="utf-8"))
+        ov_errs = [] if isinstance(ov.get("overrides"), list) and ov.get("version") == 1 else ["version 1 with an overrides list"]
+        for o in ov.get("overrides") or []:
+            if not (isinstance(o, dict) and o.get("kind") in ("order", "tier") and str(o.get("sid", "")).strip() and o.get("reason") and o.get("by") and o.get("at")):
+                ov_errs.append(f"entry {o} needs kind order/tier, sid, reason, by and at")
+        ok(not ov_errs, f"{BC.OVERRIDES} well formed {ov_errs[:3]}")
+        found = BC.diffs(*BC.blocks(html), ov.get("overrides") or [])
+        ok(not found, f"Both boards share positional order and RB / WR tier membership apart from {len(ov.get('overrides') or [])} recorded override(s) "
+                      f"{[BC.describe(d) for d in found[:4]]}{' …' if len(found) > 4 else ''}")
+    except (OSError, ValueError, AttributeError) as e:
+        ok(False, f"Board consistency could not be checked: {e}")
 
     # 3. ranking history: every board's history file and snapshot folder
     hists = {}

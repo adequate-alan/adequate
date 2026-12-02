@@ -446,8 +446,13 @@ try:
     def repo_copy():
         d = os.path.join(tmp, "copy"); shutil.rmtree(d, ignore_errors=True)
         subprocess.run(["git", "clone", "-q", "--no-hardlinks", ROOT, d], check=True)
-        for f in ("tests/static_check.py",): shutil.copy(os.path.join(ROOT, f), os.path.join(d, f))
-        shutil.copy(os.path.join(ROOT, "index.html"), os.path.join(d, "index.html"))
+        for f in ("tests/static_check.py", "pipeline/board_consistency.py", "data/board_overrides.json"): shutil.copy(os.path.join(ROOT, f), os.path.join(d, f))
+        # the two boards as a consistent pair (§2.16d), so these checks never depend on whether today's live boards agree
+        page = open(os.path.join(ROOT, "index.html")).read()
+        for name, fx in (("RANKINGS_CSV", "after.csv"), ("RANKINGS_CSV_PPR", "ppr.csv")):
+            mm = re.search(r"const " + name + r" = `\n([\s\S]*?)\n`;", page)
+            page = page[:mm.start(1)] + open(os.path.join(ROOT, "tests/fixtures/sf-tier-follow-w12", fx)).read().strip() + page[mm.end(1):]
+        open(os.path.join(d, "index.html"), "w").write(page)
         subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qam", "base", "--allow-empty"], cwd=d, check=True)
         return d
     def static(d, *args):
@@ -480,10 +485,18 @@ try:
     rc, o = static(d); ok(rc == 0, f"static_check: a valid rankings edit passes without --frozen-rankings (#{n} ↔ #{n + 1}){'' if rc == 0 else o[-400:]}")
     n2 = next(k for k in range(1, len(lines) - 1) if swapped(k)[1])
     open(os.path.join(d, "index.html"), "w").write(with_csv(swapped(n2)[0]))
-    rc, o = static(d); ok(rc == 0, f"static_check: a reorder inside a position on AM SF PPR TE+ passes, whatever AM PPR's order (#{n2} ↔ #{n2 + 1}){'' if rc == 0 else o[-400:]}")
+    # Dec 2 (§2.16d): positional order is the same on both boards unless Alan recorded the difference as intentional
+    rc, o = static(d); ok(rc == 1 and "Both boards share positional order" in o, f"static_check: a reorder inside a position on AM SF PPR TE+ alone fails (#{n2} ↔ #{n2 + 1}: the boards would differ)")
+    sid_i = cols.index("sleeper_id"); ovp = os.path.join(d, "data/board_overrides.json"); ov0 = open(ovp).read()
+    sw_sid = swapped(n2)[0][at(swapped(n2)[0], n2)].split(",")[sid_i]
+    open(ovp, "w").write(json.dumps({"version": 1, "overrides": [{"sid": sw_sid, "kind": "order", "board": "sf-tep", "reason": "test", "by": "t", "at": "2026-12-02T00:00:00.000Z"}]}))
+    rc, o = static(d); ok(rc == 0, f"static_check: …and passes once the difference is recorded in data/board_overrides.json{'' if rc == 0 else o[-400:]}")
+    open(ovp, "w").write(json.dumps({"version": 1, "overrides": [{"sid": sw_sid, "kind": "order"}]}))
+    rc, o = static(d); ok(rc == 1, "static_check: an override with no reason, author or time fails")
+    open(ovp, "w").write(ov0)
     open(os.path.join(d, "index.html"), "w").write(with_csv(swapped(n)[0]))
     rc, o = static(d, "--base", "HEAD", "--frozen-rankings"); ok(rc == 1 and "No ranking field changed" in o, "static_check: the same edit fails for an automated job (--frozen-rankings)")
-    shutil.copy(os.path.join(ROOT, "index.html"), os.path.join(d, "index.html"))
+    subprocess.run(["git", "checkout", "-q", "HEAD", "--", "index.html"], cwd=d, check=True)
     h = json.load(open(os.path.join(d, "data/rank_history.json"))); sid = next(iter(h["players"])); h["players"][sid][0][1] += 1
     json.dump(h, open(os.path.join(d, "data/rank_history.json"), "w"))
     rc, o = static(d, "--base", "HEAD"); ok(rc == 1 and "history only grows" in o, "static_check: a rewritten history entry fails")
@@ -493,7 +506,7 @@ try:
     rc, o = static(d); ok(rc == 1 and "placeholder" in o, "static_check: a hand-bumped BUILD_ID fails (the deploy stamps it)")
     # snapshots: both formats pass (the committed file holds 5-field snapshots from before Oct 12 and 4-field ones since);
     # a wrong field count for the snapshot's format, a bad typed flag, a duplicate rank or timestamp each fail
-    shutil.copy(os.path.join(ROOT, "index.html"), os.path.join(d, "index.html"))
+    subprocess.run(["git", "checkout", "-q", "HEAD", "--", "index.html"], cwd=d, check=True)
     json.dump(h0 := json.load(open(os.path.join(ROOT, "data/rank_history.json"))), open(os.path.join(d, "data/rank_history.json"), "w"))
     sp = os.path.join(d, "data/rank_snapshots/2026-10.json"); snap0 = json.load(open(sp))
     kinds = {("valueModelVersion" in s): len(next(iter(s["players"].values()))) for s in snap0["snapshots"]}
@@ -526,7 +539,7 @@ try:
     ok(rfp.page_id(page.replace(b"let lastBuildCheck = 0;", b"let lastBuildCheck = 1;", 1)) != rfp.page_id(page), "Build ID: a script change changes it")
     ok(re.fullmatch(r"[0-9a-f]{12}", rfp.page_id(page)) is not None, "Build ID: 12 hex characters")
     # 5. the fast path's fingerprint: data-only changes keep it, anything that can change behaviour changes it
-    shutil.copy(os.path.join(ROOT, "index.html"), os.path.join(d, "index.html"))
+    subprocess.run(["git", "checkout", "-q", "HEAD", "--", "index.html"], cwd=d, check=True)
     for f in ("tests/release_fingerprint.py", "tests/requirements-ci.txt", "tests/ci_policy.json", ".github/workflows/site.yml"):
         os.makedirs(os.path.dirname(os.path.join(d, f)), exist_ok=True); shutil.copy(os.path.join(ROOT, f), os.path.join(d, f))
     subprocess.run(["git", "add", "-A"], cwd=d, check=True)
