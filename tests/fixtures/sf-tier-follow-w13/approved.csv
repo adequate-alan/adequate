@@ -1,0 +1,184 @@
+pos,pos_rank,player,am_ppr_tier,sf_tier_now,sf_tier_proposed,tier_name_now,tier_name_proposed,value_now,value_proposed,change_pct,overall_now,overall_proposed
+RB,1,Jahmyr Gibbs,1,1,1,Elite RB1,Elite RB1,10000,10000,+0.0,1,1
+RB,2,Christian McCaffrey,2,2,2,High RB1,High RB1,8494,8443,-0.6,7,6
+RB,3,Bijan Robinson,2,2,2,High RB1,High RB1,8061,8228,+2.1,8,8
+RB,4,Kenneth Walker III,2,3,2,RB1,High RB1,7522,8018,+6.6,9,9
+RB,5,James Cook III,3,3,3,RB1,RB1,7396,6988,-5.5,11,12
+RB,6,Chuba Hubbard,3,4,3,Low RB1,RB1,6751,6789,+0.6,14,14
+RB,7,Bucky Irving,3,4,3,Low RB1,RB1,6268,6596,+5.2,20,15
+RB,8,Javonte Williams,4,4,4,Low RB1,Low RB1,5820,5676,-2.5,25,25
+RB,9,Jonah Coleman,4,4,4,Low RB1,Low RB1,5403,5540,+2.5,29,27
+RB,10,D'Andre Swift,5,5,5,High RB2,High RB2,4515,4509,-0.1,37,37
+RB,11,Jonathan Taylor,5,5,5,High RB2,High RB2,4412,4418,+0.1,42,41
+RB,12,Blake Corum,6,5,6,High RB2,RB2,4311,3793,-12.0,44,46
+RB,13,Ashton Jeanty,6,6,6,RB2,RB2,3487,3658,+4.9,52,47
+RB,14,Kyren Williams,6,6,6,RB2,RB2,3399,3527,+3.8,53,51
+RB,15,Derrick Henry,6,6,6,RB2,RB2,3312,3401,+2.7,54,53
+RB,16,Tony Pollard,6,6,6,RB2,RB2,3228,3280,+1.6,55,54
+RB,17,Josh Jacobs,6,6,6,RB2,RB2,3145,3163,+0.6,56,55
+RB,18,Bhaysul Tuten,6,6,6,RB2,RB2,3065,3050,-0.5,57,58
+RB,19,Rhamondre Stevenson,7,6,7,RB2,Low RB2,2987,2563,-14.2,61,69
+RB,20,Jaylen Warren,7,7,7,Low RB2,Low RB2,2498,2445,-2.1,71,73
+RB,21,Chase Brown,7,7,7,Low RB2,Low RB2,2373,2332,-1.7,75,75
+RB,22,Breece Hall,8,7,8,Low RB2,RB3/Flex,2254,1905,-15.5,78,80
+RB,23,Saquon Barkley,8,8,8,RB3/Flex,RB3/Flex,1843,1845,+0.1,81,82
+RB,24,Cam Skattebo,8,8,8,RB3/Flex,RB3/Flex,1744,1788,+2.5,87,86
+RB,25,Ollie Gordon II,8,8,8,RB3/Flex,RB3/Flex,1651,1732,+4.9,94,90
+RB,26,Omarion Hampton,8,8,8,RB3/Flex,RB3/Flex,1562,1678,+7.4,97,93
+RB,27,Zach Charbonnet,8,8,8,RB3/Flex,RB3/Flex,1478,1626,+10.0,100,97
+RB,28,Quinshon Judkins,8,8,8,RB3/Flex,RB3/Flex,1399,1575,+12.6,103,99
+RB,29,Emmet Johnson,9,8,9,RB3/Flex,Low RB3/Flex,1323,1254,-5.2,107,105
+RB,30,Kyle Monangai,9,9,9,Low RB3/Flex,Low RB3/Flex,1143,1206,+5.5,111,106
+RB,31,Jacorey Croskey-Merritt,9,9,9,Low RB3/Flex,Low RB3/Flex,1130,1161,+2.7,112,109
+RB,32,Travis Ettienne Jr.,9,9,9,Low RB3/Flex,Low RB3/Flex,1117,1117,+0.0,113,110
+RB,33,Chris Rodriguez,9,9,9,Low RB3/Flex,Low RB3/Flex,1104,1075,-2.6,114,111
+RB,34,Aaron Jones Sr.,10,10,10,Flex depth,Flex depth,785,773,-1.5,118,122
+RB,35,Braelon Allen,10,10,10,Flex depth,Flex depth,758,728,-4.0,121,123
+RB,36,David Montgomery,10,10,10,Flex depth,Flex depth,731,685,-6.3,123,124
+RB,37,Jadarian Price,10,10,10,Flex depth,Flex depth,705,645,-8.5,124,125
+RB,38,Jeremiyah Love,10,10,10,Flex depth,Flex depth,679,607,-10.6,125,126
+RB,39,Jordan Mason,10,10,10,Flex depth,Flex depth,657,571,-13.1,126,128
+RB,40,Tyler Allgeier,10,10,10,Flex depth,Flex depth,634,538,-15.1,127,129
+RB,41,Rico Dowdle,10,11,10,Bench/Handcuff,Flex depth,361,506,+40.2,132,130
+RB,42,Samaje Perine,10,11,10,Bench/Handcuff,Flex depth,356,476,+33.7,134,132
+RB,43,Woody Marks,11,11,11,Bench/Handcuff,Bench/Handcuff,351,352,+0.3,136,136
+RB,44,Kenny Gainwell,11,11,11,Bench/Handcuff,Bench/Handcuff,346,347,+0.3,138,138
+RB,45,Will Shipley,11,11,11,Bench/Handcuff,Bench/Handcuff,342,342,+0.0,139,139
+RB,46,Justice Hill,11,11,11,Bench/Handcuff,Bench/Handcuff,337,336,-0.3,141,141
+RB,47,Dylan Sampson,11,11,11,Bench/Handcuff,Bench/Handcuff,332,331,-0.3,142,142
+RB,48,Kaelon Black,11,11,11,Bench/Handcuff,Bench/Handcuff,328,326,-0.6,143,144
+RB,49,RJ Harvey,11,11,11,Bench/Handcuff,Bench/Handcuff,323,322,-0.3,145,145
+RB,50,Alvin Kamara,11,12,11,Bench Depth,Bench/Handcuff,313,316,+1.0,147,147
+RB,51,Rachaad White,12,13,12,Deep bench,Bench Depth,304,307,+1.0,149,148
+RB,52,Seth McGowan,13,13,13,Deep bench,Deep bench,298,298,+0.0,151,151
+RB,53,Mike Washington Jr.,13,13,13,Deep bench,Deep bench,232,232,+0.0,165,165
+RB,54,Bam Knight,13,13,13,Deep bench,Deep bench,231,231,+0.0,166,166
+RB,55,TreVeyon Henderson,13,13,13,Deep bench,Deep bench,222,222,+0.0,171,171
+RB,56,Corey Kiner,13,13,13,Deep bench,Deep bench,221,221,+0.0,172,172
+RB,57,Audric Estime,13,13,13,Deep bench,Deep bench,166,166,+0.0,181,181
+RB,58,J.K. Dobbins,13,13,13,Deep bench,Deep bench,117,117,+0.0,200,200
+RB,59,Emanuel Wilson,13,13,13,Deep bench,Deep bench,112,112,+0.0,202,202
+RB,60,Brian Robinson,13,13,13,Deep bench,Deep bench,109,109,+0.0,204,204
+RB,61,Kendre Miller,13,13,13,Deep bench,Deep bench,104,104,+0.0,206,206
+RB,62,Tyrone Tracy Jr.,13,13,13,Deep bench,Deep bench,82,82,+0.0,211,211
+RB,63,Keaton Mitchell,13,13,13,Deep bench,Deep bench,66,66,+0.0,215,215
+RB,64,MarShawn Lloyd,13,13,13,Deep bench,Deep bench,64,64,+0.0,217,217
+RB,65,Jaylen Wright,14,13,13,Deep bench,Deep bench,61,61,+0.0,219,219
+RB,66,Jonathon Brooks,14,13,13,Deep bench,Deep bench,43,43,+0.0,226,226
+RB,67,Tyjae Spears,14,13,13,Deep bench,Deep bench,39,39,+0.0,229,229
+RB,68,Kaleb Johnson,14,13,13,Deep bench,Deep bench,38,38,+0.0,230,230
+RB,69,Kimani Vidal,14,13,13,Deep bench,Deep bench,36,36,+0.0,232,232
+RB,70,Isiah Pacheco,14,13,13,Deep bench,Deep bench,30,30,+0.0,238,238
+RB,71,Devin Singletary,14,13,13,Deep bench,Deep bench,27,27,+0.0,241,241
+RB,72,Tank Bigsby,14,13,13,Deep bench,Deep bench,24,24,+0.0,244,244
+RB,73,Trey Benson,14,13,13,Deep bench,Deep bench,21,21,+0.0,247,247
+RB,74,Raheim Sanders,14,13,13,Deep bench,Deep bench,15,15,+0.0,253,253
+RB,75,Najee Harris,14,13,13,Deep bench,Deep bench,11,11,+0.0,257,257
+RB,76,Ty Johnson,14,13,13,Deep bench,Deep bench,9,9,+0.0,259,259
+RB,77,De'Von Achane,99,99,99,Out for season,Out for season,0,0,+0.0,267,267
+WR,1,Jaxon Smith-Njigba,1,1,1,Elite WR1,Elite WR1,9578,9578,+0.0,2,2
+WR,2,CeeDee Lamb,2,2,2,High WR1,High WR1,8738,8585,-1.8,5,5
+WR,3,Ja'Marr Chase,2,2,2,High WR1,High WR1,8550,8391,-1.9,6,7
+WR,4,Amon-Ra St. Brown,3,3,3,WR1,WR1,7445,7721,+3.7,10,10
+WR,5,Justin Jefferson,4,4,4,Low WR1,Low WR1,6557,6532,-0.4,15,16
+WR,6,Malik Nabers,4,4,4,Low WR1,Low WR1,6374,6366,-0.1,17,18
+WR,7,Christian Watson,4,4,4,Low WR1,Low WR1,6196,6204,+0.1,21,21
+WR,8,Matthew Golden,4,4,4,Low WR1,Low WR1,6023,6046,+0.4,22,22
+WR,9,George Pickens,5,4,5,Low WR1,High WR2,5854,5269,-10.0,24,29
+WR,10,Drake London,5,5,5,High WR2,High WR2,5071,5156,+1.7,31,31
+WR,11,Chris Olave,5,5,5,High WR2,High WR2,4903,5045,+2.9,33,32
+WR,12,Nico Collins,5,5,5,High WR2,High WR2,4740,4936,+4.1,34,34
+WR,13,Tee Higgins,5,5,5,High WR2,High WR2,4583,4830,+5.4,36,35
+WR,14,DeVonta Smith,6,5,6,High WR2,WR2,4431,4402,-0.7,41,42
+WR,15,Zay Flowers,6,5,6,High WR2,WR2,4284,4100,-4.3,45,44
+WR,16,Luther Burden III,6,5,6,High WR2,WR2,4142,3819,-7.8,46,45
+WR,17,Mike Evans,6,6,6,WR2,WR2,3631,3557,-2.0,48,50
+WR,18,Carnell Tate,7,6,7,WR2,Low WR2,3569,3096,-13.3,49,56
+WR,19,DJ Moore,7,7,7,Low WR2,Low WR2,2908,2987,+2.7,62,61
+WR,20,Jameson Williams,7,7,7,Low WR2,Low WR2,2771,2882,+4.0,63,62
+WR,21,Tetairoa McMillan,7,7,7,Low WR2,Low WR2,2639,2781,+5.4,66,63
+WR,22,Parker Washington,7,7,7,Low WR2,Low WR2,2514,2683,+6.7,70,66
+WR,23,Garrett Wilson,7,7,7,Low WR2,Low WR2,2394,2589,+8.1,73,68
+WR,24,Stefon Diggs,8,7,8,Low WR2,WR3,2281,1949,-14.6,76,79
+WR,25,Rome Odunze,8,8,8,WR3,WR3,1812,1884,+4.0,84,81
+WR,26,Rashee Rice,8,8,8,WR3,WR3,1761,1822,+3.5,86,83
+WR,27,KC Concepcion Jr.,8,8,8,WR3,WR3,1712,1761,+2.9,89,88
+WR,28,Jordyn Tyson,8,8,8,WR3,WR3,1662,1702,+2.4,93,91
+WR,29,Jakobi Meyers,8,8,8,WR3,WR3,1617,1645,+1.7,95,96
+WR,30,Jalen Coker,8,8,8,WR3,WR3,1572,1591,+1.2,96,98
+WR,31,Davante Adams,8,8,8,WR3,WR3,1528,1538,+0.7,98,100
+WR,32,Deebo Samuel SR.,8,8,8,WR3,WR3,1485,1486,+0.1,99,101
+WR,33,Emeka Egbuka,8,8,8,WR3,WR3,1443,1437,-0.4,101,102
+WR,34,Ladd McConkey,9,8,9,WR3,Low WR3,1403,944,-32.7,102,113
+WR,35,Jaylen Waddle,9,8,9,WR3,Low WR3,1364,924,-32.3,105,114
+WR,36,Josh Downs,9,8,9,WR3,Low WR3,1325,904,-31.8,106,115
+WR,37,Denzel Boston,9,9,9,Low WR3,Low WR3,820,885,+7.9,116,116
+WR,38,Josh Cameron,9,9,9,Low WR3,Low WR3,801,867,+8.2,117,117
+WR,39,Caleb Douglas,9,9,9,Low WR3,Low WR3,782,848,+8.4,119,118
+WR,40,DK Metcalf,9,9,9,Low WR3,Low WR3,764,830,+8.6,120,119
+WR,41,Keenan Allen,9,9,9,Low WR3,Low WR3,747,813,+8.8,122,120
+WR,42,Makai Lemon,9,10,9,Flex Play,Low WR3,371,796,+114.6,131,121
+WR,43,Khalil Shakir,10,10,10,Flex Play,Flex Play,359,359,+0.0,133,134
+WR,44,Malachi Fields,10,10,10,Flex Play,Flex Play,348,348,+0.0,137,137
+WR,45,Omar Cooper Jr.,10,10,10,Flex Play,Flex Play,338,337,-0.3,140,140
+WR,46,Adonai Mitchell,10,10,10,Flex Play,Flex Play,327,327,+0.0,144,143
+WR,47,Tank Dell,10,10,10,Flex Play,Flex Play,317,317,+0.0,146,146
+WR,48,Germie Bernard,10,10,10,Flex Play,Flex Play,307,306,-0.3,148,149
+WR,49,Chimere Dike,10,10,10,Flex Play,Flex Play,297,297,+0.0,152,152
+WR,50,Ryan Flournoy,11,11,11,Shaky Flex,Shaky Flex,280,278,-0.7,153,153
+WR,51,Jordan Addison,11,12,11,Bench,Shaky Flex,270,274,+1.5,154,154
+WR,52,Brian Thomas Jr.,12,12,12,Bench,Bench,265,265,+0.0,155,155
+WR,53,Antonio Williams,12,12,12,Bench,Bench,261,260,-0.4,156,156
+WR,54,Konata Mumpfield,12,12,12,Bench,Bench,257,255,-0.8,158,159
+WR,55,Xavier Hutchinson,12,12,12,Bench,Bench,252,252,+0.0,160,160
+WR,56,Ted Hurst,12,12,12,Bench,Bench,247,247,+0.0,161,161
+WR,57,Marvin Harrison Jr.,12,12,12,Bench,Bench,243,243,+0.0,162,162
+WR,58,DeMario Douglas,12,12,12,Bench,Bench,239,239,+0.0,163,163
+WR,59,Pat Bryant,12,12,12,Bench,Bench,235,235,+0.0,164,164
+WR,60,Devaughn Vele,12,12,12,Bench,Bench,230,230,+0.0,167,167
+WR,61,A.J. Brown,13,13,13,Deep bench,Deep bench,183,183,+0.0,178,178
+WR,62,Tre Tucker,13,13,13,Deep bench,Deep bench,182,182,+0.0,179,179
+WR,63,Rashod Batemen,13,13,13,Deep bench,Deep bench,151,151,+0.0,183,183
+WR,64,Malik Washington,13,13,13,Deep bench,Deep bench,148,148,+0.0,184,184
+WR,65,Courtland Sutton,13,13,13,Deep bench,Deep bench,141,141,+0.0,185,185
+WR,66,Ja'Kobi Lane,13,13,13,Deep bench,Deep bench,139,139,+0.0,186,186
+WR,67,Tre Harris,13,13,13,Deep bench,Deep bench,138,138,+0.0,187,187
+WR,68,Elic Ayomanor,13,13,13,Deep bench,Deep bench,137,137,+0.0,188,188
+WR,69,Wan'Dale Robinson,13,13,13,Deep bench,Deep bench,135,135,+0.0,189,189
+WR,70,Mack Hollins,13,13,13,Deep bench,Deep bench,134,134,+0.0,190,190
+WR,71,Alec Pierce,13,13,13,Deep bench,Deep bench,133,133,+0.0,191,191
+WR,72,Xavier Worthy,13,13,13,Deep bench,Deep bench,132,132,+0.0,192,192
+WR,73,Chris Godwin Jr.,13,13,13,Deep bench,Deep bench,131,131,+0.0,193,193
+WR,74,Travis Hunter,13,13,13,Deep bench,Deep bench,130,130,+0.0,194,194
+WR,75,Jaylin Noel,13,13,13,Deep bench,Deep bench,129,129,+0.0,195,195
+WR,76,Keon Coleman,13,13,13,Deep bench,Deep bench,128,128,+0.0,196,196
+WR,77,Dontayvion Wicks,13,13,13,Deep bench,Deep bench,127,127,+0.0,197,197
+WR,78,Romeo Doubs,13,13,13,Deep bench,Deep bench,121,121,+0.0,198,198
+WR,79,Kendrick Bourne,13,13,13,Deep bench,Deep bench,120,120,+0.0,199,199
+WR,80,Kalif Raymond,14,13,13,Deep bench,Deep bench,113,113,+0.0,201,201
+WR,81,Michael Pittman Jr.,14,13,13,Deep bench,Deep bench,88,88,+0.0,209,209
+WR,82,Quentin Johnston,14,13,13,Deep bench,Deep bench,65,65,+0.0,216,216
+WR,83,Tyreek Hill,14,13,13,Deep bench,Deep bench,60,60,+0.0,220,220
+WR,84,Cyrus Allen,14,13,13,Deep bench,Deep bench,49,49,+0.0,222,222
+WR,85,Dohnte Meyers,14,13,13,Deep bench,Deep bench,44,44,+0.0,225,225
+WR,86,Chris Bell,14,13,13,Deep bench,Deep bench,41,41,+0.0,227,227
+WR,87,Jauan Jennings,14,13,13,Deep bench,Deep bench,40,40,+0.0,228,228
+WR,88,De'Zhaun Stribling,14,13,13,Deep bench,Deep bench,37,37,+0.0,231,231
+WR,89,Roman Wilson,14,13,13,Deep bench,Deep bench,35,35,+0.0,233,233
+WR,90,Rashid Shaheed,14,13,13,Deep bench,Deep bench,34,34,+0.0,234,234
+WR,91,Cooper Kupp,14,13,13,Deep bench,Deep bench,32,32,+0.0,236,236
+WR,92,Jayden Reed,14,13,13,Deep bench,Deep bench,29,29,+0.0,239,239
+WR,93,Tory Horton,14,13,13,Deep bench,Deep bench,28,28,+0.0,240,240
+WR,94,Kayshon Boutte,14,13,13,Deep bench,Deep bench,25,25,+0.0,243,243
+WR,95,Ricky Pearsall,14,13,13,Deep bench,Deep bench,23,23,+0.0,245,245
+WR,96,Troy Franklin,14,13,13,Deep bench,Deep bench,20,20,+0.0,248,248
+WR,97,Josh Palmer,14,13,13,Deep bench,Deep bench,18,18,+0.0,250,250
+WR,98,Jayden Higgins,14,13,13,Deep bench,Deep bench,16,16,+0.0,252,252
+WR,99,Marquise Brown,14,13,13,Deep bench,Deep bench,13,13,+0.0,255,255
+WR,100,Jerry Jeudy,14,13,13,Deep bench,Deep bench,10,10,+0.0,258,258
+WR,101,Jalen Nailor,14,13,13,Deep bench,Deep bench,8,8,+0.0,260,260
+WR,102,Xavier Legette,14,13,13,Deep bench,Deep bench,6,6,+0.0,262,262
+WR,103,Calvin Ridley,14,13,13,Deep bench,Deep bench,3,3,+0.0,265,265
+WR,104,Terry McLaurin,99,99,99,,,0,0,+0.0,270,270
+WR,105,Michael Wilson,99,99,99,,,0,0,+0.0,272,272
+WR,106,Puka Nacua,99,99,99,Out for season,Out for season,0,0,+0.0,274,274
