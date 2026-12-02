@@ -138,8 +138,8 @@ with sync_playwright() as p:
         return pg
 
     def board(pg): return {x["sid"]: x for x in pg.evaluate(BOARD)}
-    def toast(pg): return pg.evaluate("() => (document.getElementById('toast') || {}).textContent || ''")
-    def clear_toast(pg): pg.evaluate("() => { const t = document.getElementById('toast'); if (t) { t.textContent = ''; t.hidden = true; } }")
+    def toast(pg): return pg.evaluate("() => ((document.getElementById('toast') || {}).textContent || '') + ' ' + (document.getElementById('ed-warn').hidden ? '' : document.getElementById('ed-warn').innerText)")
+    def clear_toast(pg): pg.evaluate("() => { const t = document.getElementById('toast'); if (t) { t.textContent = ''; t.hidden = true; } const w = document.getElementById('ed-warn'); w.hidden = true; w.innerHTML = ''; }")
     def unsaved(pg): return pg.evaluate("SPM.edit.unsaved()")
     def others_changed(b0, b1, mover):   # untouched players whose value changed
         return [(b1[k]["name"], b0[k]["value"], b1[k]["value"]) for k in b1 if k in b0 and k != mover and b1[k]["value"] != b0[k]["value"]]
@@ -170,9 +170,11 @@ with sync_playwright() as p:
             clear_toast(pg); info = move_to(pg, M["id"], n); b1 = board(pg); t = toast(pg)
             stepped = others_changed(b0, b1, M["sid"]); moved = b1[M["sid"]]["rank"] != M["rank"]
             ok(pg.evaluate(SANE), f"{label}: Move to rank #{n} ({hi['name']}'s gap): ranks 1..N and values strictly down")
-            ok(not stepped, f"{label}: Move to rank between {lo['name']} and {hi['name']}: no other player's value changes (changed: {stepped[:3]})", pend=True)
-            explained = (hi["name"] in t or hi["name"] in info["to"]) and re.search(r"whole number|no room|one point", t + " " + info["to"], re.I)
-            ok(bool(explained), f"{label}: Move to rank between {lo['name']} and {hi['name']}: the editor says there's no whole number between them (toast {t[:120]!r}, preview {info['to'][:120]!r})", pend=True)
+            ok(not stepped, f"{label}: Move to rank between {lo['name']} and {hi['name']}: no other player's value changes (changed: {stepped[:3]})")
+            ok(not info["can"] and lo["name"] in info["to"] and hi["name"] in info["to"] and "Nearest rank with room" in info["to"],
+               f"{label}: Move to rank #{n}: Move is off and the popover names {lo['name']} and {hi['name']} and the nearest rank with room ({info['to'][:160]!r})")
+            explained = (hi["name"] in t or hi["name"] in info["to"]) and re.search(r"whole[- ]number|no room|one point", t + " " + info["to"], re.I)
+            ok(bool(explained), f"{label}: Move to rank between {lo['name']} and {hi['name']}: the editor says there's no whole number between them (toast {t[:120]!r}, preview {info['to'][:120]!r})")
             if moved:   # undo: moved back where he was, the published board exactly
                 pg.evaluate(f"SPM.edit.moveOverall({M['id']}, {M['rank']})"); pg.wait_for_timeout(400)
             ok(board(pg) == b0 and unsaved(pg) == 0, f"{label}: after #{n}{' and moving him back' if moved else ''}: the published board exactly, nothing unsaved")
@@ -192,8 +194,16 @@ with sync_playwright() as p:
         b1 = board(pg); t = toast(pg); stepped = others_changed(b0, b1, M["sid"]); landed = b1[M["sid"]]["rank"]
         ok(f"#{A['rank']}" in chip, f"{label}: the drag chip shows the drop between {A['name']} and {B['name']} ({chip!r})")
         ok(pg.evaluate(SANE), f"{label}: drag into the gap: ranks 1..N and values strictly down")
-        ok(not stepped, f"{label}: drag between {A['name']} and {B['name']}: no other player's value changes (changed: {stepped[:3]})", pend=True)
-        ok(bool(re.search(r"whole number|no room|one point", t, re.I)) and B["name"] in t, f"{label}: drag into the gap: the notice explains it ({t[:140]!r})", pend=True)
+        ok(not stepped, f"{label}: drag between {A['name']} and {B['name']}: no other player's value changes (changed: {stepped[:3]})")
+        ok(bool(re.search(r"whole[- ]number|no room|one point", t, re.I)) and B["name"] in t, f"{label}: drag into the gap: the notice explains it ({t[:140]!r})")
+        ok(landed == M["rank"] and unsaved(pg) == 0 and A["name"] in t and f"{A['value']:,}" in t and f"{B['value']:,}" in t and "No changes have been made" in t and re.search(r"Nearest rank with room: #\d+", t),
+           f"{label}: drag refused: he stays at #{M['rank']}, nothing unsaved, the notice names {A['name']} {A['value']:,} / {B['name']} {B['value']:,} and the nearest rank with room")
+        near = re.search(r"Nearest rank with room: #(\d+)", t)
+        if near and pg.locator('#ed-warn [data-ed="room-move"]').count():
+            pg.click('#ed-warn [data-ed="room-move"]'); pg.wait_for_timeout(500); bn = board(pg)
+            ok(bn[M["sid"]]["rank"] == int(near[1]) and not others_changed(b0, bn, M["sid"]) and pg.evaluate(SANE),
+               f"{label}: the notice's Move to #{near[1]} lands him there and changes no other value")
+            pg.evaluate("SPM.edit.cancel()"); pg.wait_for_timeout(500)
         if landed != M["rank"]: pg.evaluate("SPM.edit.cancel()"); pg.wait_for_timeout(500)
         ok(board(pg) == b0 and unsaved(pg) == 0, f"{label}: after the drag{' and Cancel' if landed != M['rank'] else ''}: the published board exactly, nothing unsaved")
 
@@ -206,7 +216,8 @@ with sync_playwright() as p:
         b2 = board(pg); t = toast(pg); between = b2[M["sid"]]["rank"] == b2[Q["sid"]]["rank"] - 1
         untouched = [x for x in others_changed(bt, b2, M["sid"]) if x[0] != P["name"]]
         ok(pg.evaluate(SANE), f"{label}: a move next to a typed value: ranks 1..N and values strictly down")
-        ok(not untouched, f"{label}: {M['name']} moved between typed {P['name']} and {Q['name']}: no unedited player's value changes (changed: {untouched[:3]})", pend=True)
+        ok(not untouched, f"{label}: {M['name']} moved between typed {P['name']} and {Q['name']}: no unedited player's value changes (changed: {untouched[:3]})")
+        ok(not between and unsaved(pg) == 1 and Q["name"] in t, f"{label}: the move next to typed {P['name']} is refused; his typed edit is the only unsaved change ({t[:140]!r})")
         ok(b2[P["sid"]]["value"] == Q["value"] + 1 or P["name"] in t, f"{label}: {P['name']}'s typed value stays exact or the notice names him ({t[:140]!r})")
         pg.evaluate("SPM.edit.cancel()"); pg.wait_for_timeout(500)
         ok(board(pg) == b0 and unsaved(pg) == 0, f"{label}: Cancel: the published board exactly, nothing unsaved")
@@ -240,7 +251,7 @@ with sync_playwright() as p:
             ok(html1 == html0, f"{label}: nothing was committed: index.html on GitHub unchanged ({t[:140]!r})")
             if edited:
                 ok(unsaved(pg) > 0 or board(pg) == b1, f"{label}: the refused publish keeps the edits in this browser")
-        ok(not (edited and not landed), f"{label}: the editor never hands Save a board the publish check will refuse ({t[:140]!r})", pend=True)
+        ok(not (edited and not landed), f"{label}: the editor never hands Save a board the publish check will refuse ({t[:140]!r})")
         ctx.close()
 
     gap_scenarios("sf-tep", SF_ABC)
@@ -277,7 +288,7 @@ with sync_playwright() as p:
                 why = re.sub(r"\s+", " ", st["txt"]); i = why.find("Both formats")
                 print("INFO prompt: " + why[i:i + 400])
                 ok(bool(re.search(r"can't take this move", why)), "Apply to both formats: Both formats is off and the prompt says AM PPR can't take the move")
-                ok(bool(re.search(r"whole number|one point", why, re.I)), "Apply to both formats: the reason says there's no whole number between the neighbours on AM PPR", pend=True)
+                ok(bool(re.search(r"whole[- ]number|one point", why, re.I)), "Apply to both formats: the reason says there's no whole number between the neighbours on AM PPR")
             else:
                 pg.click("#apply-both"); pg.wait_for_timeout(200)
                 go = pg.locator("#apply-dialog button.primary, #apply-go").first
@@ -298,7 +309,7 @@ with sync_playwright() as p:
         ctx.add_init_script(f"try {{ localStorage.setItem('spm_theme', '{theme}'); localStorage.setItem('spm_edit_reveal', '1'); sessionStorage.setItem('spm_edit_reveal', '1'); }} catch (e) {{}}")
         pg = open_page(ctx); b0 = board(pg); A = b0[SF_ABC[0]]; M = next(x for x in b0.values() if x["rank"] == A["rank"] - 10)
         clear_toast(pg); pg.evaluate(f"SPM.edit.moveOverall({M['id']}, {A['rank']})"); pg.wait_for_timeout(500)
-        geo = pg.evaluate("() => { const t = document.getElementById('toast'), r = t.getBoundingClientRect(); return { vis: !t.hidden && r.width > 0, l: r.left, r: r.right, w: innerWidth, sx: document.documentElement.scrollWidth }; }")
+        geo = pg.evaluate("() => { const t = document.getElementById('ed-warn'), r = t.getBoundingClientRect(); return { vis: !t.hidden && r.width > 0, l: r.left, r: r.right, w: innerWidth, sx: document.documentElement.scrollWidth }; }")
         ok(geo["sx"] <= geo["w"] + 1, f"Phone {theme}: no sideways scroll after a move into the gap")
         ok(not geo["vis"] or (geo["l"] >= 0 and geo["r"] <= geo["w"] + 1), f"Phone {theme}: the notice fits the screen ({geo})")
         if os.environ.get("SHOTS"): pg.screenshot(path=os.path.join(os.environ["SHOTS"], f"gap-phone-{theme}.png"))
@@ -308,5 +319,5 @@ with sync_playwright() as p:
 
 ok(not errs, f"No page errors ({errs[:2]})")
 srv.shutdown()
-print(f"\n{len(failures)} failed, {len(pending)} pending" + ("" if not pending else " (the editor fix this suite waits for)"))
+print(f"\n{len(failures)} failed, {len(pending)} pending")
 sys.exit(1 if failures else 0)
