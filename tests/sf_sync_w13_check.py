@@ -9,9 +9,12 @@ Two events on AM SF PPR TE+, pinned from its history and snapshots (history is a
          down a spot, which pushed Carson Beck across the board's biggest QB break (1,071 -> 258) although Alan never
          moved him. Milton gets a value of his own (2,542, between Bo Nix and the old QB19 spot) and every quarterback
          below him keeps the spot he would have had without Milton (Beck 1,071). QB total +2,540 (117,163).
-     T2 at the cap: Kincaid, Okonkwo, Pitts, Strange and Loveland share one tier ("TE2") at the geometric level of the
-         five spots they hold, with the step Alan's AM PPR values have there priced in this board's format (about
-         2.25% a step, 8.7% from first to last). TE total 57,463.
+     TE option B (Alan's pick): Kincaid, Okonkwo, Pitts, Strange and Loveland share one tier ("TE2"), Kincaid at 1,820
+         (Warren -> Kincaid 28.0%, his sheet's 27.6% priced in this board's format), with the step Alan's AM PPR
+         values have there priced in this board's format (about 2.25% a step, 8.6% from first to last):
+         1,820 / 1,779 / 1,739 / 1,700 / 1,663. Loveland is 1,663, not the approved 1,662: Jordyn Tyson already holds
+         1,662 and no two players share a value. TE total 58,568. Loveland -> Goedert is 65.2% (Goedert's spot value,
+         579, is unchanged; no other TE is repriced).
      Tyler Shough takes the Q2 value (1,664): not Out for season, value above 0 (his injury is unconfirmed).
      RB and WR values, value-0 players, tag tiers and AM PPR are untouched.
   C. Today's board: Shough is not in Out for season unless Alan put him there (information only).
@@ -21,9 +24,9 @@ Run from the repo root:  python3 tests/sf_sync_w13_check.py
 import csv, io, json, math, os, re, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-TS_SYNC, TS_FIX, OUT_TIER = "2026-12-02T06:20:00.000Z", "2026-12-02T06:24:00.000Z", 99
+TS_SYNC, TS_FIX, OUT_TIER = "2026-12-02T06:20:00.000Z", "2026-12-02T06:30:00.000Z", 99
 MILTON, BECK, SHOUGH, NIX, WARREN, GOEDERT = "11557", "13272", "12545", "11563", "12518", "5022"
-TE5 = {"10236": 1589, "8210": 1554, "7553": 1519, "9480": 1483, "12517": 1451}   # Kincaid, Okonkwo, Pitts, Strange, Loveland
+TE5 = {"10236": 1820, "8210": 1779, "7553": 1739, "9480": 1700, "12517": 1663}   # Kincaid, Okonkwo, Pitts, Strange, Loveland
 TE_TIER = 6
 load = lambda *p: json.load(open(os.path.join(ROOT, *p), encoding="utf-8"))
 FAILS = []
@@ -92,12 +95,12 @@ if j and i is not None and j == i + 1:
     ok({pos[k] for k in changed if pos[k] == "TE"} == {"TE"} and {k for k in changed if pos[k] == "TE"} == set(TE5), "B. T2: no other TE value changes")
     ok(all(a[k][2] == b[k][2] for k in a if pos[k] == "TE" and k not in TE5), "B. T2: no other TE changes tier")
     v = list(TE5.values())
-    lvl = math.exp(sum(math.log(a[k][3]) for k in TE5) / 5)
-    ok(abs(math.exp(sum(map(math.log, v)) / 5) / lvl - 1) < 0.002, "B. T2: the tier keeps the geometric level of its five spots")
+    ok(v[0] == 1820 and abs(1 - v[0] / b[WARREN][3] - 0.280) < 0.001, "B. T2: Kincaid 1,820, Warren -> Kincaid 28.0%")
     steps = [1 - y / x for x, y in zip(v, v[1:])]
-    ok(max(steps) <= 0.0245 and max(steps) - min(steps) < 0.003 and 0.08 < 1 - v[-1] / v[0] < 0.095, "B. T2: even steps at the cap (about 2.25%), 8.7% from first to last")
+    ok(max(steps) <= 0.0245 and max(steps) - min(steps) < 0.003 and 0.08 < 1 - v[-1] / v[0] <= 0.087, "B. T2: even steps at the cap (about 2.25%), no more than the sheet's 8.7% from first to last")
     ok(b[WARREN][2] != TE_TIER and b[GOEDERT][2] != TE_TIER and b[WARREN][3] > v[0] and v[-1] > b[GOEDERT][3], "B. T2: Warren above and Goedert below are in other tiers")
-    ok(total(b, "TE") == 57463, "B. TE total 57,463")
+    ok(a[GOEDERT][3] == b[GOEDERT][3] == 579 and abs(1 - 579 / v[-1] - 0.652) < 0.001, "B. T2: Goedert keeps 579 (Loveland -> Goedert 65.2%)")
+    ok(total(b, "TE") == 58568, "B. TE total 58,568")
     order = sorted(b.values(), key=lambda x: x[0])
     ok([x[0] for x in order] == list(range(1, len(b) + 1)) and all(x[3] > y[3] or (x[3] == 0 and y[3] == 0) for x, y in zip(order, order[1:])),
        "B. overall ranks run 1..N and values run strictly down the board, only 0s tie")
