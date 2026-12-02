@@ -20316,6 +20316,25 @@ body.editing #panel-rankings table td.val { width: 220px; min-width: 0; }   /* r
       ["TE premium +0.5", cliffOk({ ...X, tep: 0.5 }, "RB", "4866", "5967", 20, 21, 0.25), false],
       ["another position", cliffOk(X, "WR", "4866", "5967", 20, 21, 0.25), false],
       ["an undocumented pair in a documented format", cliffOk({ teams: 8, rec: 0, tep: 1 }, "WR", "4866", "5967", 21, 22, 0.25), false]];
+    // Week 13's pair (Alan, Dec 2): Jaylen Warren RB20 → Chase Brown RB21 in 8-team 0 PPR with TE premium none or +0.5, nothing else
+    for (const tep of [0, 0.5]) {
+      const W = { teams: 8, rec: 0, tep }, t = `Warren → Brown, TE premium ${tep}: `;
+      narrow.push([t + "the documented pair", cliffOk(W, "RB", "8228", "9224", 20, 21, 0.28), true],
+        [t + "at exactly 30%", cliffOk(W, "RB", "8228", "9224", 20, 21, 0.30), true],
+        [t + "past 30%", cliffOk(W, "RB", "8228", "9224", 20, 21, 0.301), false],
+        [t + "previous pair in the tier (Stevenson → Warren)", cliffOk(W, "RB", "7611", "8228", 19, 20, 0.25), false],
+        [t + "tier boundary below (Brown → Breece Hall)", cliffOk(W, "RB", "9224", "8155", 21, 22, 0.25), false],
+        [t + "the pair reversed", cliffOk(W, "RB", "9224", "8228", 20, 21, 0.25), false],
+        [t + "same pair at other spots", cliffOk(W, "RB", "8228", "9224", 21, 22, 0.25), false],
+        [t + "same pair not adjacent", cliffOk(W, "RB", "8228", "9224", 20, 22, 0.25), false],
+        [t + "10-team", cliffOk({ ...W, teams: 10 }, "RB", "8228", "9224", 20, 21, 0.25), false],
+        [t + "12-team", cliffOk({ ...W, teams: 12 }, "RB", "8228", "9224", 20, 21, 0.25), false],
+        [t + "Half PPR", cliffOk({ ...W, rec: 0.5 }, "RB", "8228", "9224", 20, 21, 0.25), false],
+        [t + "Full PPR", cliffOk({ ...W, rec: 1 }, "RB", "8228", "9224", 20, 21, 0.25), false],
+        [t + "another position", cliffOk(W, "WR", "8228", "9224", 20, 21, 0.25), false]);
+    }
+    narrow.push(["Warren → Brown, TE premium +1.0", cliffOk({ teams: 8, rec: 0, tep: 1 }, "RB", "8228", "9224", 20, 21, 0.25), false],
+      ["Warren → Brown, TE premium +1.5", cliffOk({ teams: 8, rec: 0, tep: 1.5 }, "RB", "8228", "9224", 20, 21, 0.25), false]);
     check("A format-cliff exception covers only its own pair, spots, format and size: every other cliff still fails", narrow.filter(r => r[1] !== r[2]).map(r => r[0]), narrow.every(r => r[1] === r[2]));
     const prov = boardPlayers(ppr).filter(p => p.source === "auto"), provOk = prov.every(p => provisionalOn(byId.get(p.id), ppr)) && !players.some(p => provisionalOn(p, sf));
     check(`AM PPR's ${prov.length} Auto players are marked provisional (AM SF PPR TE+ has none)`, [prov.length], prov.length > 0 && provOk);
