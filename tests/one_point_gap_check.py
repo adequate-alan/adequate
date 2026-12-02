@@ -61,7 +61,20 @@ def make_gap(text, start=30):
             return unparse(h, rows), [a[c["sleeper_id"]], b[c["sleeper_id"]], cc[c["sleeper_id"]]]
     raise RuntimeError("no room for a one-point gap")
 
-def make_pos_gap(text, pos):
+def make_low_gap(text, top=796):
+    """The same three neighbours under 1,000 (Alan, Dec 2: "an impossible insertion between 796 and 795 should be refused
+    just like one between 1,664 and 1,663"): A = top, B = top − 1, C = top − 2, set where the players either side leave room."""
+    h, rows = parse(text); c = {k: h.index(k) for k in ("rank", "value", "source", "tier", "sleeper_id", "pos")}
+    rows.sort(key=lambda r: int(r[c["rank"]]))
+    for i in range(30, len(rows) - 3):
+        p, a, b, cc, d = rows[i - 1:i + 4]
+        if all(r[c["source"]] == "manual" and int(r[c["tier"]]) < 90 for r in (a, b, cc)) and int(p[c["value"]]) > top + 1 and int(d[c["value"]]) < top - 3 \
+           and abs(int(a[c["value"]]) - top) < 400:
+            a[c["value"]], b[c["value"]], cc[c["value"]] = str(top), str(top - 1), str(top - 2)
+            return unparse(h, rows), [a[c["sleeper_id"]], b[c["sleeper_id"]], cc[c["sleeper_id"]]]
+    raise RuntimeError("no room for a one-point gap under 1,000")
+
+def make_pos_gap(text, pos, floor=1000, below=None):
     """Y, Z: consecutive overall AND consecutive at `pos`, Manual, Z worth 1,000+; Z set to Y − 1. For the mirror check."""
     h, rows = parse(text); c = {k: h.index(k) for k in ("rank", "value", "source", "tier", "sleeper_id", "pos")}
     rows.sort(key=lambda r: int(r[c["rank"]]))
@@ -69,7 +82,7 @@ def make_pos_gap(text, pos):
         y, z, n = rows[i:i + 3]
         vy, vn = int(y[c["value"]]), int(n[c["value"]])
         if y[c["pos"]] == z[c["pos"]] == pos and all(r[c["source"]] == "manual" and int(r[c["tier"]]) < 90 for r in (y, z)) \
-           and vy - 1 >= 1000 and vy - 1 > vn:
+           and vy - 1 >= floor and (below is None or vy < below) and vy - 1 > vn:
             z[c["value"]] = str(vy - 1)
             return unparse(h, rows), y[c["sleeper_id"]], z[c["sleeper_id"]]
     raise RuntimeError("no same-position pair for the mirror gap")
@@ -84,6 +97,8 @@ SF_TEXT = FB.CSV
 PPR_TEXT = open(os.path.join(ROOT, "tests", "fixtures", "auto-step", "ppr.csv"), encoding="utf-8").read().rstrip("\n")
 SF_GAP, SF_ABC = make_gap(SF_TEXT)
 PPR_GAP, PPR_ABC = make_gap(PPR_TEXT)
+SF_LOW, SF_LOWABC = make_low_gap(SF_TEXT)
+PPR_LOW, PPR_LOWABC = make_low_gap(PPR_TEXT)
 
 def page_html(sf, ppr):
     src = rd("index.html")
@@ -116,8 +131,8 @@ errs = []
 with sync_playwright() as p:
     br = p.chromium.launch(**({"executable_path": os.environ["CHROMIUM"]} if os.environ.get("CHROMIUM") else {}))
 
-    def new_ctx(repo, board, token=False, apply_off=True, viewport=(1440, 1000)):
-        ctx = br.new_context(viewport={"width": viewport[0], "height": viewport[1]})
+    def new_ctx(repo, board, token=False, apply_off=True, viewport=(1440, 1000), touch=False):
+        ctx = br.new_context(viewport={"width": viewport[0], "height": viewport[1]}, has_touch=touch, is_mobile=touch)
         ctx.route("https://api.github.com/**", repo.handle)
         ctx.route(re.compile(r"https://(sleepercdn\.com|a\.espncdn\.com|api\.sleeper\.(app|com)|use\.typekit\.net|fonts\.(googleapis|gstatic)\.com)/.*"), lambda r: r.abort())
         ctx.route(re.compile(re.escape(BASE) + r"/(index\.html)?([?#].*)?$"), lambda r: r.fulfill(status=200, content_type="text/html; charset=utf-8", body=repo.read("index.html")))
@@ -155,12 +170,13 @@ with sync_playwright() as p:
         else: pg.keyboard.press("Escape")
         pg.wait_for_timeout(500); return info
 
-    def gap_scenarios(bid, abc):
-        label = LABEL[bid]
-        repo = Repo(repo_files(SF_GAP, PPR_GAP))
+    def gap_scenarios(bid, abc, sf=None, ppr=None, low=False):
+        label = LABEL[bid] + (" under 1,000" if low else "")
+        sf, ppr = sf or SF_GAP, ppr or PPR_GAP
+        repo = Repo(repo_files(sf, ppr))
         ctx = new_ctx(repo, bid); pg = open_page(ctx)
         b0 = board(pg); A, B, C = (b0[s] for s in abc)
-        ok(pg.evaluate("() => SPM.edit.board().length") > 200 and unsaved(pg) == 0 and B["value"] == A["value"] - 1 and C["value"] == A["value"] - 2 and C["value"] >= 1000,
+        ok(pg.evaluate("() => SPM.edit.board().length") > 200 and unsaved(pg) == 0 and B["value"] == A["value"] - 1 and C["value"] == A["value"] - 2 and (A["value"] == 796 if low else C["value"] >= 1000),
            f"{label}: one-point gap loaded: {A['name']} {A['value']:,} · {B['name']} {B['value']:,} · {C['name']} {C['value']:,} (#{A['rank']}–#{C['rank']}), nothing unsaved")
         M = next(x for x in b0.values() if x["rank"] == A["rank"] - 10)
         pub = {k: v["value"] for k, v in b0.items()}
@@ -256,6 +272,8 @@ with sync_playwright() as p:
 
     gap_scenarios("sf-tep", SF_ABC)
     gap_scenarios("ppr", PPR_ABC)
+    gap_scenarios("sf-tep", SF_LOWABC, SF_LOW, PPR_GAP, low=True)
+    gap_scenarios("ppr", PPR_LOWABC, SF_GAP, PPR_LOW, low=True)
 
     # 5. apply to both formats: an AM SF PPR TE+ move whose mirror on AM PPR would land in a one-point gap there
     sf_h, sf_rows = parse(SF_TEXT); sf_by = {r[sf_h.index("sleeper_id")]: r for r in sf_rows}
@@ -314,6 +332,47 @@ with sync_playwright() as p:
         ok(not geo["vis"] or (geo["l"] >= 0 and geo["r"] <= geo["w"] + 1), f"Phone {theme}: the notice fits the screen ({geo})")
         if os.environ.get("SHOTS"): pg.screenshot(path=os.path.join(os.environ["SHOTS"], f"gap-phone-{theme}.png"))
         ctx.close()
+
+    # 7. the notice's Move to #N on a phone (tap): a position-rank move and a tier move into a one-point gap at the
+    #    position, under 1,000 and above, both boards
+    def pos_room(bid, text, floor, below, label):
+        for pos in ("WR", "RB", "TE", "QB"):
+            try: t2, y, z = make_pos_gap(text, pos, floor, below)
+            except RuntimeError: continue
+            break
+        else:
+            ok(False, f"{label}: a same-position pair for the position gap"); return
+        sf, ppr = (t2, PPR_TEXT) if bid == "sf-tep" else (SF_TEXT, t2)
+        repo = Repo(repo_files(sf, ppr))
+        ctx = new_ctx(repo, bid, viewport=(390, 844), touch=True)
+        ctx.add_init_script("try { localStorage.setItem('spm_edit_reveal', '1'); sessionStorage.setItem('spm_edit_reveal', '1'); } catch (e) {}")
+        pg = open_page(ctx); b0 = board(pg); Y, Z = b0[y], b0[z]
+        X = next((x for x in sorted(b0.values(), key=lambda x: x["posNum"] or 0) if x["pos"] == Y["pos"] and x["posNum"] and x["posNum"] > Z["posNum"] + 3 and int(x["tier"]) < 90 and x["value"] > 0), None)
+        for kind in ("position", "tier"):
+            tier = Y["tier"] if kind == "tier" and Y["tier"] != X["tier"] else (Y["tier"] if kind == "tier" else None)
+            arg = f", '{tier}'" if tier is not None else ""
+            clear_toast(pg); r = pg.evaluate(f"(() => {{ const r = SPM.edit.movePlayer({X['id']}, {Y['posNum'] + 1}{arg}); return r && r.ok; }})()"); pg.wait_for_timeout(500)
+            b1 = board(pg); t = toast(pg)
+            ok(r is False and b1 == b0 and unsaved(pg) == 0 and Y["name"] in t and Z["name"] in t and f"{Y['value']:,}" in t and f"{Z['value']:,}" in t,
+               f"{label}: {kind} move of {X['name']} between {Y['name']} {Y['value']:,} and {Z['name']} {Z['value']:,} ({Y['pos']}{Y['posNum']}/{Z['posNum']}) is refused and named")
+            near = re.search(r"Nearest rank with room: ([A-Z]+)(\d+)", t); btn = pg.locator('#ed-warn [data-ed="room-move"]')
+            ok(bool(near) and btn.count() == 1, f"{label}: {kind} move: the notice offers Move to the nearest {Y['pos']} rank with room ({t[-90:]!r})")
+            if not (near and btn.count()): continue
+            box = btn.bounding_box(); ok(box and box["x"] >= 0 and box["x"] + box["width"] <= 391 and box["height"] >= 32, f"{label}: {kind} move: Move to {near[1]}{near[2]} is on screen and tappable ({box})")
+            btn.tap(); pg.wait_for_timeout(600); bn = board(pg); n = int(near[2])
+            ok(bn[X["sid"]]["posNum"] == n and not others_changed(b0, bn, X["sid"]) and pg.evaluate(SANE),
+               f"{label}: {kind} move: the tap lands {X['name']} at {Y['pos']}{n} and changes no other value")
+            pg.evaluate("SPM.edit.cancel()"); pg.wait_for_timeout(500)
+            pg.evaluate(f"SPM.edit.movePlayer({X['id']}, {n}{arg})"); pg.wait_for_timeout(500); bo = board(pg)
+            ok(bo == bn, f"{label}: {kind} move: Move to {Y['pos']}{n} is exactly the move made there directly{' into Tier ' + tier if tier else ''}")
+            pg.evaluate("SPM.edit.cancel()"); pg.wait_for_timeout(500)
+            ok(board(pg) == b0 and unsaved(pg) == 0, f"{label}: {kind} move: Cancel gives back the published board")
+        ok(pg.evaluate("() => document.documentElement.scrollWidth") <= 391, f"{label}: no sideways scroll on the phone")
+        ctx.close()
+    pos_room("sf-tep", SF_TEXT, 1000, None, "Phone, AM SF PPR TE+ position gap")
+    pos_room("sf-tep", SF_TEXT, 100, 1000, "Phone, AM SF PPR TE+ position gap under 1,000")
+    pos_room("ppr", PPR_TEXT, 1000, None, "Phone, AM PPR position gap")
+    pos_room("ppr", PPR_TEXT, 100, 1000, "Phone, AM PPR position gap under 1,000")
 
     br.close()
 

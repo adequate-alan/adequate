@@ -254,7 +254,12 @@ with sync_playwright() as p:
     move(pg, wr[io_][0], io_ - 2)   # the player who is Out for season on SF moves up three spots on AM PPR
     r = press(pg); pl = plan(pg); txt = pg.inner_text("#apply-dialog")
     ok(r == "prompt" and not pl["applied"] and [s_["sid"] for s_ in pl["skipped"]] == [out_sid] and "Out for season on AM SF PPR TE+" in pl["skipped"][0]["why"], f"E: a mover who is Out for season on SF is never moved there ({pl['skipped'][0]['why'] if pl['skipped'] else pl})")
-    ok(pg.is_disabled("#apply-both") and pg.is_checked("#apply-only") and pl["skipped"][0]["name"] in pg.inner_text("#apply-flag") and pg.inner_text("#apply-confirm") == "Publish AM PPR only", "E: …Both formats is switched off and the reason names him")
+    ok(pg.is_disabled("#apply-both") and not pg.is_checked("#apply-only") and pg.is_disabled("#apply-confirm") and pl["skipped"][0]["name"] in pg.inner_text("#apply-flag")
+       and pg.inner_text("#apply-confirm") == "Choose AM PPR only to publish", "E: …Both formats is switched off, the reason names him, and nothing is chosen for you (Dec 2: never a silent fallback)")
+    n1 = len(repo.log()); pg.evaluate("() => document.getElementById('apply-confirm').click()"); pg.wait_for_timeout(600)
+    ok(dlg(pg) and len(repo.log()) == n1, "E: Publish without a choice does nothing: the prompt stays open and nothing is written")
+    pg.check("#apply-only"); pg.wait_for_timeout(150)
+    ok(not pg.is_disabled("#apply-confirm") and pg.inner_text("#apply-confirm") == "Publish AM PPR only", "E: picking AM PPR only turns Publish on and says so")
     before = repo.read("index.html"); msg = answer(pg)
     ok("Published and confirmed" in msg and block(repo.read("index.html"), "sf-tep") == block(before, "sf-tep"), "E: …and the publish is AM PPR's alone")
     wr = POS(pg, "WR"); io_ = next(i for i, x in enumerate(wr) if x[1] == out_sid)

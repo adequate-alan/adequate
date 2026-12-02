@@ -9874,10 +9874,13 @@ body.editing #panel-rankings table td.val { width: 220px; min-width: 0; }   /* r
      anything changes: the board, the unsaved edits, the undo bookkeeping and the save state stay exactly as they were,
      and a notice names both neighbours, their values and the nearest rank with room. The valuation is unchanged. */
   var MOVE_GUARD = null;
-  function fitBreaks(fit) {   // untouched players whose value a fit changed beyond the tail steps validateRankings allows
+  /* untouched players whose value a fit changed. A move never steps anyone it didn't touch, at any value (Alan, Dec 2:
+     "the integer constraint exists regardless of how valuable the players are"): 796 / 795 is refused like 1,664 / 1,663.
+     The publish check's small tail allowance stays for Recalculate Auto players, which isn't a move. */
+  function fitBreaks(fit) {
     if (!fit || !fit.moved || !fit.moved.length) return [];
     const base = pubState().base;
-    return fit.moved.filter(k => { const a = base.get(k), b = fit.values.get(k); return a != null && b != null && a !== b && (Math.abs(a - b) > 5 || Math.max(a, b) >= 1000); });
+    return fit.moved.filter(k => { const a = base.get(k), b = fit.values.get(k); return a != null && b != null && a !== b; });
   }
   function editSnap() {
     const S = EDIT_SESSION, mapA = m => new Map([...m].map(([k, v]) => [k, Array.isArray(v) ? v.slice() : v]));
@@ -9905,7 +9908,7 @@ body.editing #panel-rankings table td.val { width: 220px; min-width: 0; }   /* r
     editRestore(snap);
     const why = roomProblem(kind, id, n, G.hit);
     if (MIRRORING) { (MIRRORING.refused || (MIRRORING.refused = [])).push(why); return { ok: false, why }; }
-    why.near = nearestRoom(kind, id, n, forceTier);
+    why.near = nearestRoom(kind, id, n, forceTier); why.tier = forceTier != null ? String(forceTier) : null;
     renderRankings();   // a drop already showed him in the new slot: back where he was
     roomNotice(why);
     return { ok: false, why };
@@ -9935,11 +9938,13 @@ body.editing #panel-rankings table td.val { width: 220px; min-width: 0; }   /* r
     }
     return null;
   }
+  let W_ROOM_TIER = null;   // a refused tier move: its Move to #N keeps the tier it asked for (the move nearestRoom tried)
   function roomNotice(w) {
     const row = x => x ? `<li><b>${esc(x.name)}</b> ${fmt(x.value)}</li>` : "";
     const head = w.tight ? `<p><b>Not enough room at ${esc(w.at)}</b> for ${esc(w.name)}:</p><ul class="room-gap">${row(w.up)}<li class="room-none">No available whole-number value</li>${row(w.dn)}</ul>
       <p>No whole-number value is available between these players. Choose another rank or adjust a neighbouring value first.</p>`
       : `<p><b>${esc(w.name)} can't move to ${esc(w.at)}</b>: it would change the value of ${w.stepped.map(s => `<b>${esc(s.name)}</b> (${fmt(s.from)} → ${fmt(s.to)})`).join(", ")}, who wasn't edited. Choose another rank or adjust a neighbouring value first.</p>`;
+    W_ROOM_TIER = w.tier;
     edWarn(w.id, `<div class="room-body">${head}<p class="room-note">No changes have been made.${w.near ? ` Nearest rank with room: <b>${esc(w.near.at)}</b>.` : ""}</p></div>
       <div class="eb-group">${w.near ? `<button class="btn primary" type="button" data-ed="room-move">Move to ${esc(w.near.at)}</button>` : ""}<button class="btn link" type="button" data-ed="close">OK</button></div>`);
     const box = $("ed-warn"); box.dataset.rank = w.near ? String(w.near.n) : ""; box.dataset.kind = w.kind;
@@ -10157,7 +10162,7 @@ body.editing #panel-rankings table td.val { width: 220px; min-width: 0; }   /* r
     }
     if (act === "move-rank") { const r = Number(box.dataset.rank); hideEdWarn(); moveOverall(id, r > me.rank ? r : r, { quiet: true }); return; }
     if (act === "recalc") { recalcPlayer(id); return; }
-    if (act === "room-move") { const r = Number(box.dataset.rank), k = box.dataset.kind; hideEdWarn(); if (r) { if (k === "pos") movePlayer(id, r); else moveOverall(id, r); } return; }
+    if (act === "room-move") { const r = Number(box.dataset.rank), k = box.dataset.kind; hideEdWarn(); const t = W_ROOM_TIER; if (r) { if (k === "pos") movePlayer(id, r, t != null ? t : undefined); else moveOverall(id, r, undefined, t != null ? t : undefined); } return; }
     if (act === "tier-cancel") { const t = box.dataset.tier; hideEdWarn(); if (t != null && me.posNum != null) movePlayer(id, me.posNum, t); return; }
   });
 
@@ -11578,7 +11583,10 @@ body.editing #panel-rankings table td.val { width: 220px; min-width: 0; }   /* r
     $("apply-both-sub").textContent = `Apply the ${list} ordering change to ${A.label} and ${o.label}.`;
     $("apply-only-label").textContent = `${A.label} only`;
     $("apply-only-sub").textContent = `Keep ${o.label} unchanged.`;
-    $("apply-both").disabled = !!blocked; $("apply-both").checked = both; $("apply-only").checked = !both;
+    // Both formats unavailable: nothing is chosen for you; publishing this board alone is an explicit pick (Alan, Dec 2)
+    const only = APPLY.where === "only", picked = both || only;
+    $("apply-both").disabled = !!blocked; $("apply-both").checked = both; $("apply-only").checked = only;
+    $("apply-confirm").disabled = !picked;
     const flags = [];
     if (blocked) flags.push(blocked);
     else if (plan.mirror.skipped.length) flags.push(`${plural(plan.mirror.skipped.length, "player stays", "players stay")} where ${plan.mirror.skipped.length === 1 ? "he is" : "they are"} on ${o.label}: ${plan.mirror.skipped.map(s => `${s.name} (${s.why})`).join("; ")}.`);
@@ -11600,7 +11608,7 @@ body.editing #panel-rankings table td.val { width: 220px; min-width: 0; }   /* r
     if (plan.ch.status.length) html += `<p>Out for season and values of 0 are set on each board separately: ${plan.ch.status.map(s => esc(s.name)).join(", ")} ${plan.ch.status.length === 1 ? "is" : "are"} not changed on ${esc(o.label)}.</p>`;
     $("apply-box").innerHTML = html; $("apply-box").hidden = !APPLY.open;
     $("apply-toggle").setAttribute("aria-expanded", String(APPLY.open));
-    $("apply-confirm").textContent = both ? "Publish to both formats" : `Publish ${A.label} only`;
+    $("apply-confirm").textContent = both ? "Publish to both formats" : only ? `Publish ${A.label} only` : `Choose ${A.label} only to publish`;
   }
   function openApply(plan) {
     APPLY.plan = plan; APPLY.where = "both"; APPLY.open = true; $("apply-error").textContent = "";
@@ -11612,7 +11620,9 @@ body.editing #panel-rankings table td.val { width: 220px; min-width: 0; }   /* r
   $("apply-cancel").addEventListener("click", () => { $("apply-dialog").close(); toast("Nothing was published. Your edits are still saved in this browser."); });
   $("apply-confirm").addEventListener("click", () => {
     const plan = APPLY.plan; if (!plan) return;
-    const both = APPLY.where === "both" && !applyBlocked(plan);
+    const blocked = applyBlocked(plan);
+    if (APPLY.where !== "only" && (APPLY.where !== "both" || blocked)) { renderApply(); return; }   // never fall back to one board silently
+    const both = APPLY.where === "both";
     $("apply-dialog").close(); APPLY.plan = null;
     publishLive({ both, key: plan.key });
   });
