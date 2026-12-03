@@ -230,7 +230,8 @@ with sync_playwright() as p:
     ok(press(pg) == "prompt", "E: an SF RB tier change asks at publish")
     pl = plan(pg)
     ok(pl["blocked"] and pl["tierBlocked"] and pg.is_disabled("#apply-both"), f"E: Both formats is off with the reason ({(pl['blocked'] or '')[:90]!r})")
-    ok(pg.is_checked("#apply-only"), "E: AM SF PPR TE+ only is selected")
+    ok(not pg.is_checked("#apply-only") and not pg.is_checked("#apply-both") and pg.is_disabled("#apply-confirm"),
+       "E: nothing is preselected and Publish stays off until AM SF PPR TE+ only is picked (#154)")
     n0 = len(repo.log()); ppr_before = block(repo.read("index.html").decode(), "ppr")
     msg = answer(pg, "only"); ov = overrides(repo)
     ok("Published and confirmed" in msg and len(repo.log()) == n0 + 1 and block(repo.read("index.html").decode(), "ppr") == ppr_before, "E: SF only publishes one commit and leaves AM PPR untouched")

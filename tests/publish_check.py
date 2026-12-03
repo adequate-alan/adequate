@@ -140,6 +140,18 @@ with sync_playwright() as p:
     def all_tab(pg):
         pg.click("#pos-chips button:has-text('All')"); pg.wait_for_timeout(300)
     def rows(pg): return pg.evaluate(ROWS)
+    def roomy(pg, i, d=-1):
+        # the first row from i on whose one-spot move has a whole number to land on: since Dec 2 a move with
+        # no room is refused when it is made (CLAUDE.md 10 Editor), so the live board's one-point gaps are skipped
+        return pg.evaluate("""([i, d]) => {
+            const rows = [...document.querySelectorAll('#rank-body tr.player')];
+            const v = r => +r.querySelector('.val .num, .val .num-btn').textContent.replace(/[^0-9]/g, '');
+            for (let k = Math.max(i, 2); k < rows.length - 2; k++) {
+                const [a, b] = d < 0 ? [rows[k - 2], rows[k - 1]] : [rows[k + 1], rows[k + 2]];
+                if (v(a) - v(b) >= 2) return k;
+            }
+            return i;
+        }""", [i, d])
     def arrow(pg, name, d):
         pg.locator("#rank-body tr.player", has_text=name).first.locator(f'.arrow[data-dir="{d}"]').click(force=True); pg.wait_for_timeout(350)
     def type_value(pg, name, v):
@@ -186,12 +198,12 @@ with sync_playwright() as p:
         ok(expect(ch), f"{label}: the intended fields changed {json.dumps({k: v for k, v in list(ch.items())[:4]})}")
         ok(not local_edits(pg) and pg.evaluate("() => document.getElementById('eb-local').hidden"), f"{label}: browser edits cleared, nothing pending")
         return ch
-    up = board[49]["name"]; up_above = board[48]["name"]
+    ui = roomy(pg, 49, -1); up = board[ui]["name"]; up_above = board[ui - 1]["name"]; ru, ra = str(ui + 1), str(ui)
     publish_step("Move up", lambda: arrow(pg, up, -1),
-                 lambda ch: any(v.get("rank") == ("50", "49") for v in ch.values()) and any(v.get("rank") == ("49", "50") for v in ch.values()) and len(ch) == 2)
-    all_tab(pg); board = rows(pg); down = board[79]["name"]
+                 lambda ch: any(v.get("rank") == (ru, ra) for v in ch.values()) and any(v.get("rank") == (ra, ru) for v in ch.values()) and len(ch) == 2)
+    all_tab(pg); board = rows(pg); di = roomy(pg, 79, 1); down = board[di]["name"]; rd, rb = str(di + 1), str(di + 2)
     publish_step("Move down", lambda: arrow(pg, down, 1),
-                 lambda ch: any(v.get("rank") == ("80", "81") for v in ch.values()) and any(v.get("rank") == ("81", "80") for v in ch.values()) and len(ch) == 2)
+                 lambda ch: any(v.get("rank") == (rd, rb) for v in ch.values()) and any(v.get("rank") == (rb, rd) for v in ch.values()) and len(ch) == 2)
     # tier change: in the WR tab, the first player of a lower tier moves up into the tier above
     pg.click("#pos-chips button:has-text('WR')"); pg.wait_for_timeout(400)
     TIERED = """() => [...document.querySelectorAll('#rank-body tr')].reduce((o, tr) => { if (tr.dataset.tier && !tr.classList.contains('player')) o.t = tr.dataset.tier;
@@ -208,15 +220,15 @@ with sync_playwright() as p:
     # 3. reopen the editor: the reload is served from the repository
     pg.reload(); pg.wait_for_selector("#rank-body tr.player"); pg.wait_for_timeout(1500); all_tab(pg)
     after_rows = rows(pg); names = [r["name"] for r in after_rows]
-    ok(names.index(up) == 48 and names.index(up_above) == 49 and names.index(down) == 80, f"Reload shows the published board ({up} #49, {down} #81)")
+    ok(names.index(up) == ui - 1 and names.index(up_above) == ui and names.index(down) == di + 1, f"Reload shows the published board ({up} #{ui}, {down} #{di + 2})")
     vrow = next(r for r in after_rows if r["name"] == vp["name"])
     ok(vrow["v"] == newv, f"Reload shows the published value ({vp['name']} {vrow['v']})")
     ok(pg.inner_text("#eb-count").strip() == "All saved" and pg.evaluate("() => document.getElementById('eb-local').hidden") and not local_edits(pg), "Reopened editor: nothing unsaved or unpublished")
-    nxt = after_rows[149]["name"]
+    nxt = after_rows[roomy(pg, 149)]["name"]
     publish_step("Edit after reopening", lambda: arrow(pg, nxt, -1), lambda ch: len(ch) == 2)
 
     # 4a. no change: an edit undone before saving publishes nothing
-    all_tab(pg); h0 = repo.head; mid = rows(pg)[99]["name"]
+    all_tab(pg); h0 = repo.head; mid = rows(pg)[roomy(pg, 99)]["name"]
     arrow(pg, mid, -1); arrow(pg, mid, 1)
     disabled = pg.evaluate("() => document.getElementById('eb-save').disabled")
     if not disabled: msg = save(pg)
@@ -225,7 +237,7 @@ with sync_playwright() as p:
     ok(not contents_calls(repo), f"The Contents API was never used ({len(repo.calls)} GitHub calls)")
 
     # 4b. edits already on GitHub (published from another tab): "Already live", no commit
-    rp = new_repo(); pga = open_page(rp); all_tab(pga); nm = rows(pga)[59]["name"]
+    rp = new_repo(); pga = open_page(rp); all_tab(pga); nm = rows(pga)[roomy(pga, 59)]["name"]
     rp.faults["patch"] = 500   # the first try fails, so the edit stays saved in this browser
     arrow(pga, nm, -1); save(pga); rp.faults.clear()
     edits = local_edits(pga)
@@ -244,7 +256,7 @@ with sync_playwright() as p:
         rp = new_repo(); pgf = open_page(rp); all_tab(pgf)
         if setup and after_load: setup(rp)   # the change lands on GitHub after the page loaded (another commit)
         if fault: rp.faults.update(fault)
-        nm = rows(pgf)[29]["name"]; arrow(pgf, nm, -1)
+        nm = rows(pgf)[roomy(pgf, 29)]["name"]; arrow(pgf, nm, -1)
         before = rp.read("index.html"); log0 = rp.log()
         msg = save(pgf)
         rank_commits = [m for m in rp.log()[len(log0):] if m.startswith("Rankings edit")]
@@ -297,11 +309,11 @@ with sync_playwright() as p:
         out = io.StringIO(); csv.writer(out, lineterminator="\n").writerows([h] + rs)
         r.commit_file("index.html", html[:CSV_RE.search(html).start(2)] + out.getvalue().rstrip("\n").encode() + html[CSV_RE.search(html).end(2):], "Weekly projections")
     rp.faults["concurrent"] = outside_commit
-    nm = rows(pgc)[39]["name"]; arrow(pgc, nm, -1); msg = save(pgc)
+    ci = roomy(pgc, 39); nm = rows(pgc)[ci]["name"]; arrow(pgc, nm, -1); msg = save(pgc)
     h, final = keyed(block(rp.read("index.html"))[1])
     mine = next(r for k, r in final.items() if k.startswith(nm.lower() + "|"))
     patches = [c for c in rp.calls if c[0] == "PATCH" and "/refs/heads/" in c[1]]
-    ok("Published and confirmed" in msg and mine[h.index("rank")] == "39" and any(r[h.index("proj_ppg")] == "1.23" for r in final.values()),
+    ok("Published and confirmed" in msg and mine[h.index("rank")] == str(ci) and any(r[h.index("proj_ppg")] == "1.23" for r in final.values()),
        f"Concurrent commit: retried ({len(patches)} branch updates) and kept both the edit and the other commit ({msg[:60]!r})")
     ok("Weekly projections" in rp.log() and sound(block(rp.read("index.html"))[1]), "Concurrent commit: history keeps the other commit, ranks still 1..N")
     pgc.context.close()

@@ -89,6 +89,15 @@ with sync_playwright() as p:
             for (let k = i; k + 2 < rows.length; k++) if (v(rows[k + 1]) - v(rows[k + 2]) >= 2) return rows[k].querySelector('.pl-name').textContent.trim();
             return rows[i].querySelector('.pl-name').textContent.trim();
         }""", i)
+    def roomy_up_at(pg, i):
+        # The same for a one-spot move up: the mover lands between rows k-2 and k-1, which need a whole number
+        # between them (since Dec 2 a move with no room is refused when it is made, CLAUDE.md 10 Editor).
+        return pg.evaluate("""(i) => {
+            const rows = [...document.querySelectorAll('#rank-body tr.player')];
+            const v = r => +r.querySelector('.val .num, .val .num-btn').textContent.replace(/[^0-9]/g, '');
+            for (let k = Math.max(i, 2); k < rows.length; k++) if (v(rows[k - 2]) - v(rows[k - 1]) >= 2) return rows[k].querySelector('.pl-name').textContent.trim();
+            return rows[i].querySelector('.pl-name').textContent.trim();
+        }""", i)
     def arrow(pg, name, d):
         pg.locator("#rank-body tr.player", has_text=name).first.locator(f'.arrow[data-dir="{d}"]').click(force=True); pg.wait_for_timeout(350)
     def type_value(pg, name, v):
@@ -236,7 +245,7 @@ with sync_playwright() as p:
     # 9. token storage
     def case_9():
         repo = new_repo(); pg = open_page(repo, token=None)
-        nm = name_at(pg, 36); arrow(pg, nm, -1); clear_toast(pg); pg.click("#eb-save"); pg.wait_for_timeout(1200)
+        nm = roomy_up_at(pg, 36); arrow(pg, nm, -1); clear_toast(pg); pg.click("#eb-save"); pg.wait_for_timeout(1200)
         pg.click("#eb-publish"); pg.wait_for_selector("#signin-dialog[open]")
         ok(pg.is_visible("#signin-remember") and not pg.is_checked("#signin-remember"), "Sign-in: 'Remember on this browser' is offered and off by default")
         pg.fill("#signin-token", TOKEN); clear_toast(pg); pg.click("#signin-submit"); msg = wait_msg(pg)
@@ -245,7 +254,7 @@ with sync_playwright() as p:
         ok(pg.input_value("#signin-token") == "", "The token field is cleared after sign-in")
         pg.click("#eb-signout"); pg.wait_for_timeout(300); st = stored(pg)
         ok(not st["local"] and not st["session"] and pg.evaluate("() => document.getElementById('eb-signout').hidden"), "Sign out clears the token everywhere")
-        nm = name_at(pg, 37); arrow(pg, nm, -1); clear_toast(pg); pg.click("#eb-save"); pg.wait_for_timeout(1200)
+        nm = roomy_up_at(pg, 37); arrow(pg, nm, -1); clear_toast(pg); pg.click("#eb-save"); pg.wait_for_timeout(1200)
         pg.click("#eb-publish"); pg.wait_for_selector("#signin-dialog[open]")
         pg.fill("#signin-token", TOKEN); pg.check("#signin-remember"); clear_toast(pg); pg.click("#signin-submit"); wait_msg(pg); st = stored(pg)
         ok(st["local"] == TOKEN and not st["session"], "'Remember on this browser' keeps it in localStorage")
