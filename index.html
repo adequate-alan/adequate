@@ -9469,7 +9469,8 @@ body.editing #panel-rankings table td.val { width: 220px; min-width: 0; }   /* r
   }
   function renderOvCheck() {
     if (!RV) RV = { open: false, tab: "warn" };
-    const b = $("eb-ovcheck"), st = rvShow() ? ovState() : null;
+    let st = null; const b = $("eb-ovcheck");
+    try { st = rvShow() ? ovState() : null; } catch (e) { st = null; }   // before the consistency code has run (first paint)
     b.hidden = !st;
     if (!st) return;
     const n = BOARD_OV.length, nStale = st.stale.length;

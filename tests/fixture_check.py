@@ -145,7 +145,8 @@ try:
         wr[i][c("tier")] = str(int(wr[i][c("tier")]) + 1)
     smoke("a split tier", split_tier, "split")
     smoke("a missing value", lambda t: t[5].__setitem__(c("value"), ""), "no value")
-    write(rows)   # back to the real block
+    write(rows)   # back to the real block (and the overrides file the swap scenario wrote)
+    subprocess.run(["git", "checkout", "-q", "HEAD", "--", "data/board_overrides.json"], cwd=d, check=True)
     rc, out = run("tests/static_check.py", "--base", "HEAD", "--frozen-rankings")
     ok(rc == 0, "The untouched copy passes static_check again")
 finally:
