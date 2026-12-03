@@ -110,7 +110,7 @@ ok(BC.diffs(SF0, PPR0) == [], "A: the fixture pair (SF after the Week 12 alignme
 sfv, pprv, sid = variant_tier_ppr(); d = BC.diffs(sfv, pprv)
 ok(d and all(x["kind"] == "tier" and sid in (x["sid"], x["other_sid"]) for x in d), f"A: an AM PPR RB tier change is a tier difference beside that RB ({len(d)}: the tier he joins and the one he leaves)")
 def ov_from(ds):   # the overrides the editor's "<board> only" answer writes for these differences
-    return [({"kind": "order", "sid": d["sid"], "vs": d["vs"]} if d["kind"] == "order" else
+    return [({"kind": "order", "sid": d["sid"], "pairs": d["pairs"]} if d["kind"] == "order" else
              {"kind": "tier", "sid": d["sid"], "other": d["other_sid"], "ppr": d["ppr"], "sf": d["sf"]}) for d in ds]
 ok(BC.diffs(sfv, pprv, ov_from(d)) == [], "A: overrides of exactly those pairs cover them")
 flip = [dict(o, ppr="new tier" if o["ppr"] == "same tier" else "same tier", sf="new tier" if o["sf"] == "same tier" else "same tier") for o in ov_from(d)]
@@ -124,7 +124,8 @@ sfv, pprv, sid = variant_tier_sf(); d = BC.diffs(sfv, pprv)
 ok(len(d) == 1 and d[0]["kind"] == "tier" and d[0]["sid"] == sid, "A: an SF WR tier break inside an AM PPR tier is one tier difference")
 sfv, pprv, sid = variant_order(); d = BC.diffs(sfv, pprv)
 ok(len(d) == 1 and d[0]["kind"] == "order" and len(d[0]["vs"]) == 1 and BC.diffs(sfv, pprv, ov_from(d)) == [], "A: two WRs swapped on SF is one order difference against one player, covered by an override of that pair")
-ok(BC.diffs(sfv, pprv, [{"kind": "order", "sid": d[0]["sid"], "vs": []}]) != [], "A: an order override without the pair (vs) covers nothing")
+ok(BC.diffs(sfv, pprv, [{"kind": "order", "sid": d[0]["sid"], "pairs": []}]) != [], "A: an order override without a pair covers nothing")
+ok(BC.diffs(sfv, pprv, [{"kind": "order", "sid": d[0]["sid"], "vs": d[0]["vs"]}]) != [], "A: an old-style override naming only the players (vs, no direction) covers nothing")
 # Alan's example (Dec 3): RB4 on AM PPR / RB5 on SF is recorded; RB4 / RB15 later is a new difference needing fresh approval
 def sf_rb_move(text, frm, to):   # move SF's RB at position frm (0-based) to position to, ranks and values follow the spots
     h, rows = table(text); rb = pos_rows(text, "RB"); spots = [(r["rank"], r["value"]) for r in rb]
@@ -139,7 +140,27 @@ s15, _ = sf_rb_move(SF0, 3, 14); d15 = BC.diffs(s15, PPR0, rec)
 ok(d15 and d15[0]["sid"] == walker["sleeper_id"] and d15[0]["sf"] == "RB15" and len(d15[0]["vs"]) == 10,
    f"A: the same player at RB15 on SF is a new difference the RB5 record doesn't cover ({[BC.describe(x) for x in d15][:1]})")
 ok(BC.analyse(s15, PPR0, rec)["stale"] == [], "A: …and the RB5 record still counts as in use (its pair is still inverted)")
-ok(BC.analyse(SF0, PPR0, rec)["stale"] == rec, "A: with him back at RB4 the record is stale")
+st = BC.analyse(SF0, PPR0, rec)["stale"]
+ok(len(st) == 1 and st[0]["ov"] is rec[0] and st[0]["all"] and BC.retire(rec, st) == [], "A: with him back at RB4 the record is stale, and retiring it leaves nothing")
+# Alan's Dec 3 correction: each approved pair is tracked on its own, with its direction
+s6, _ = sf_rb_move(SF0, 3, 5); d6 = BC.diffs(s6, PPR0); rec6 = ov_from(d6)
+ok(len(d6) == 1 and len(rec6[0]["pairs"]) == 2 and all(p["ppr"] == "above" for p in rec6[0]["pairs"]) and BC.diffs(s6, PPR0, rec6) == [],
+   f"P: {walker['player']} RB4 on AM PPR / RB6 on SF records two pairs, each with its direction (above on AM PPR), covered once recorded")
+a5 = BC.analyse(s5, PPR0, rec6); gone = a5["stale"]
+ok(a5["diffs"] == [] and len(gone) == 1 and not gone[0]["all"] and len(gone[0]["pairs"]) == 1, "P: at RB5 on SF exactly one of the two pairs is resolved (the record is partly stale)")
+kept = BC.retire(rec6, gone)
+ok(len(kept) == 1 and len(kept[0]["pairs"]) == 1 and kept[0]["pairs"][0] not in gone[0]["pairs"] and kept[0]["pairs"][0] in rec6[0]["pairs"],
+   "P: retiring removes only the resolved pair and keeps the other approved pair")
+ok(BC.analyse(s5, PPR0, kept) == {"diffs": [], "stale": [], "covered": kept}, "P: after retiring, the RB5 board passes the CI check with nothing stale")
+ok(BC.analyse(s5, PPR0, rec6)["covered"] == [] and BC.analyse(s6, PPR0, rec6)["covered"] == rec6, "P: a partly resolved record isn't counted as fully in use")
+back = BC.diffs(s6, PPR0, kept)
+ok(len(back) == 1 and back[0]["sid"] == walker["sleeper_id"] and [p["vs"] for p in back[0]["pairs"]] == [p["vs"] for p in gone[0]["pairs"]],
+   "P: the resolved pair returning (him back at RB6 on SF) is a new difference needing fresh approval")
+ppr5, _ = sf_rb_move(PPR0, 3, 4); rv = BC.analyse(SF0, ppr5, rec)
+ok(len(rv["diffs"]) == 1 and rv["diffs"][0]["pairs"] and len(rv["stale"]) == 1 and rv["stale"][0]["all"],
+   "P: the same two players reversed (above on SF, below on AM PPR) is an uncovered difference, and the old record is stale")
+rv2 = BC.analyse(SF0, ppr5, rec + ov_from(rv["diffs"]))
+ok(rv2["diffs"] == [] and len(rv2["stale"]) == 1 and rv2["stale"][0]["ov"] is rec[0], "P: once the reversal is approved it is covered, and the record of the old direction still has to be retired")
 ok(BC.diffs(*variant_qbte()[:2]) == [], "A: QB / TE tiers never count")
 with tempfile.TemporaryDirectory() as t:
     for name, html, want, ovs in (("ok", PAGE, 0, []), ("bad", put(PAGE, "ppr", variant_tier_ppr()[1]), 1, []), ("stale-override", PAGE, 1, rec)):
@@ -191,9 +212,12 @@ with sync_playwright() as p:
                               "SF order swap": variant_order()[:2], "QB / TE tiers": variant_qbte()[:2], "today's live boards": (block(LIVE, "sf-tep"), block(LIVE, "ppr"))}.items():
         js = pg.evaluate("([s, p]) => SPM.boardDiffs(s, p, [])", [sfv, pprv])
         ok(sig(js) == sig(BC.diffs(sfv, pprv)) and [d.get("vs") for d in js] == [d.get("vs") for d in BC.diffs(sfv, pprv)], f"A: the page's boardDiffs equals the CI check on the {name} ({len(js)} difference(s))")
-    for name, (sfv, pprv, ovs) in {"RB5 record vs RB15": (s15, PPR0, rec), "RB5 record vs RB5": (s5, PPR0, rec), "stale record": (SF0, PPR0, rec)}.items():
-        js = pg.evaluate("([s, p, o]) => { const a = SPM.boardAnalyse(s, p, o); return [a.diffs, a.stale.length]; }", [sfv, pprv, ovs]); py = BC.analyse(sfv, pprv, ovs)
-        ok(sig(js[0]) == sig(py["diffs"]) and js[1] == len(py["stale"]), f"A: the page and the CI check agree with overrides ({name})")
+    for name, (sfv, pprv, ovs) in {"RB5 record vs RB15": (s15, PPR0, rec), "RB5 record vs RB5": (s5, PPR0, rec), "stale record": (SF0, PPR0, rec),
+                                   "RB6 record vs RB6": (s6, PPR0, rec6), "RB6 record vs RB5 (one pair resolved)": (s5, PPR0, rec6), "RB6 record after retiring, back at RB6": (s6, PPR0, kept),
+                                   "reversed pair": (SF0, ppr5, rec), "reversal approved, old direction stale": (SF0, ppr5, rec + ov_from(rv["diffs"]))}.items():
+        js = pg.evaluate("([s, p, o]) => { const a = SPM.boardAnalyse(s, p, o); return [a.diffs, a.stale.map(x => [x.pairs, x.all]), SPM.retireOv(o, a.stale)]; }", [sfv, pprv, ovs]); py = BC.analyse(sfv, pprv, ovs)
+        ok(sig(js[0]) == sig(py["diffs"]) and [d.get("pairs") for d in js[0]] == [d.get("pairs") for d in py["diffs"]] and js[1] == [[x["pairs"], x["all"]] for x in py["stale"]]
+           and js[2] == BC.retire(ovs, py["stale"]), f"A: the page and the CI check agree with overrides, incl. which pairs are resolved and what retiring keeps ({name})")
     pg.context.close()
 
     # ---------- B. AM PPR RB tier change, Both formats
@@ -249,8 +273,8 @@ with sync_playwright() as p:
     ok(any(d["kind"] == "order" for d in plan(pg)["onlyDiffs"]), "D: AM PPR only would leave an order difference")
     n0 = len(repo.log()); msg = answer(pg, "only"); ov = overrides(repo)
     ok("Published and confirmed" in msg and len(repo.log()) == n0 + 1, "D: AM PPR only publishes in one commit")
-    ok(any(o["kind"] == "order" and str(o["sid"]) == mv[1] and o.get("vs") for o in ov) and live_diffs(repo) == [], f"D: an order override for {mv[2]} is recorded, naming the players he now stands differently against, and the pair passes the CI check")
-    vs0 = next(o["vs"] for o in ov if o["kind"] == "order")
+    ok(any(o["kind"] == "order" and str(o["sid"]) == mv[1] and o.get("pairs") and all(q["ppr"] in ("above", "below") for q in o["pairs"]) for o in ov) and live_diffs(repo) == [], f"D: an order override for {mv[2]} is recorded, naming the players he now stands differently against, and the pair passes the CI check")
+    pairs0 = next(o["pairs"] for o in ov if o["kind"] == "order")
 
     # ---------- G. a new discrepancy for the same player needs fresh approval; moving him back ends the record
     pg.evaluate("([id, n]) => SPM.edit.movePlayer(id, n)", [mv[0], 4]); pg.wait_for_timeout(400)
@@ -264,17 +288,29 @@ with sync_playwright() as p:
        "G: the Review panel lists every recorded difference as in use, with no Remove while the boards still differ")
     shot(pg, "board-differences-panel")
     pg.click("[data-rv-close]")
+    # P (editor): a move that resolves only some approved pairs retires those pairs alone, in the same single commit
+    nord = lambda ov: len([o for o in ov if o["kind"] == "order"])
+    npairs = lambda ov: sum(len(o.get("pairs") or []) for o in ov if o["kind"] == "order")
+    ov_before = overrides(repo); pg.evaluate("([id, n]) => SPM.edit.movePlayer(id, n)", [mv[0], 6]); pg.wait_for_timeout(400)
+    n0 = len(repo.log()); r = press(pg)
+    if r == "prompt":
+        ok(not [x for x in plan(pg)["onlyDiffs"] if x["kind"] == "order"] and any(x["ov"]["kind"] == "order" and not x["all"] and len(x["pairs"]) == 2 for x in plan(pg)["goneOnly"]), "P: WR4 → WR6 leaves no new order difference and resolves part of a record")
+        r = answer(pg, "only")
+    ov = overrides(repo)
+    ok("Published and confirmed" in r and len(repo.log()) == n0 + 1 and "retired" in r and nord(ov) == nord(ov_before) and npairs(ov) == npairs(ov_before) - 2 and live_diffs(repo) == []
+       and BC.analyse(block(repo.read('index.html').decode(), "sf-tep"), block(repo.read('index.html').decode(), "ppr"), ov)["stale"] == [],
+       f"P: WR4 → WR6 retires the two resolved pairs alone in one commit; both order records and the other {npairs(ov)} pairs stay (a tier grouping the move changes is recorded as usual) ({r[-110:]!r})")
     old_pos = int(by_sid(PPR0)[mv[1]]["pos_rank"])
     pg.evaluate("([id, n]) => SPM.edit.movePlayer(id, n)", [mv[0], old_pos]); pg.wait_for_timeout(400)
     n0 = len(repo.log()); r = press(pg)
     if r == "prompt": r = answer(pg, "only")
     ov = overrides(repo); new = repo.log()[n0:]
-    ok("Published and confirmed" in r and len(new) == 1 and ov == [] and "ended" in new[0] and "removed" in r,
+    ok("Published and confirmed" in r and len(new) == 1 and ov == [] and "ended" in new[0] and "retired" in r,
        f"G: moving him back ends both records in the same single commit, and the toast says so ({r[-120:]!r})")
     ok(live_diffs(repo) == [] and BC.analyse(block(repo.read('index.html').decode(), "sf-tep"), block(repo.read('index.html').decode(), "ppr"), ov)["stale"] == [], "G: the published pair passes the CI check (no stale record left)")
     pg.context.close()
     # a stale record (the boards agree there) can be removed from the Review panel, in one commit of that file alone
-    stale_ov = [{"kind": "order", "sid": mv[1], "name": mv[2], "pos": "WR", "vs": vs0, "board": "ppr", "reason": "test", "by": "tester", "at": "2026-12-03T00:00:00Z"}]
+    stale_ov = [{"kind": "order", "sid": mv[1], "name": mv[2], "pos": "WR", "pairs": pairs0, "board": "ppr", "reason": "test", "by": "tester", "at": "2026-12-03T00:00:00Z"}]
     repo.commit_file(OVF, json.dumps({"version": 1, "overrides": stale_ov}).encode())
     pg = page("ppr", repo); pg.wait_for_timeout(400)
     pg.click("#eb-ovcheck"); pg.wait_for_selector("[data-rv-ovrm]"); n0 = len(repo.log()); idx0 = repo.read("index.html")

@@ -217,15 +217,17 @@ def main():
         for o in ov.get("overrides") or []:
             if not (isinstance(o, dict) and o.get("kind") in ("order", "tier") and str(o.get("sid", "")).strip() and o.get("reason") and o.get("by") and o.get("at")):
                 ov_errs.append(f"entry {o} needs kind order/tier, sid, reason, by and at")
-            elif o["kind"] == "order" and not (isinstance(o.get("vs"), list) and o["vs"]):
-                ov_errs.append(f"order entry {o.get('sid')} needs vs: the players it may differ against (Dec 3: an override names one difference)")
+            elif o["kind"] == "order" and not (isinstance(o.get("pairs"), list) and o["pairs"] and all(
+                    isinstance(p, dict) and str(p.get("vs", "")).strip() and p.get("ppr") in ("above", "below") for p in o["pairs"])):
+                ov_errs.append(f"order entry {o.get('sid')} needs pairs: [{{vs, ppr: above | below}}], each approved difference with its direction (Dec 3)")
             elif o["kind"] == "tier" and not (str(o.get("other", "")).strip() and o.get("ppr") in ("same tier", "new tier") and o.get("sf") in ("same tier", "new tier")):
                 ov_errs.append(f"tier entry {o.get('sid')} needs other, ppr and sf (the exact pair and reading)")
         ok(not ov_errs, f"{BC.OVERRIDES} well formed {ov_errs[:3]}")
         res = BC.analyse(*BC.blocks(html), ov.get("overrides") or [])
         found = res["diffs"]
-        ok(not res["stale"], f"Every recorded board override still matches a live difference (a stale one was erased by an edit, sync or alignment; "
-                             f"remove it deliberately) {[BC.describe_override(o) for o in res['stale'][:3]]}")
+        stale_txt = [BC.describe_override(x["ov"]) + ("" if x["all"] else f" ({len(x['pairs'])} pair(s) resolved)") for x in res["stale"][:3]]
+        ok(not res["stale"], f"Every recorded board override still matches a live difference (a resolved pair was erased by an edit, sync or alignment; "
+                             f"retire it deliberately) {stale_txt}")
         ok(not found, f"Both boards share positional order and RB / WR tier membership apart from {len(ov.get('overrides') or [])} recorded override(s) "
                       f"{[BC.describe(d) for d in found[:4]]}{' …' if len(found) > 4 else ''}")
     except (OSError, ValueError, AttributeError) as e:

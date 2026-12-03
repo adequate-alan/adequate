@@ -9480,11 +9480,11 @@ body.editing #panel-rankings table td.val { width: 220px; min-width: 0; }   /* r
     b.setAttribute("aria-expanded", String(RV.open && RV.tab === "ov"));
   }
   function reviewOverrides() {
-    const st = ovState() || { diffs: [], stale: [], covered: [] }, stale = new Set(st.stale.map(ovKey));
-    const li = o => { const old = stale.has(ovKey(o));
+    const st = ovState() || { diffs: [], stale: [], covered: [] }, stale = new Map(st.stale.map(x => [ovKey(x.ov), x]));
+    const li = o => { const x = stale.get(ovKey(o)), old = !!x && x.all;
       return `<li class="rv-wrow ${old ? "rank" : ""}"><span class="rv-wk">${o.kind === "order" ? "Order" : "Tier"}</span><span>${esc(ovLabel(o))}`
-        + `<span class="rv-ovsub">${old ? "No longer needed: the boards agree here now." : "In use."} ${esc(o.reason || "")} · @${esc(String(o.by || ""))}${o.at ? " · " + esc(localDay(o.at)) : ""}</span>`
-        + (old ? `<button class="rv-more" type="button" data-rv-ovrm="${esc(ovKey(o))}">Remove</button>` : `<span class="rv-ovsub">To end it, make the boards agree there (publish with Both formats, or move him on the other board): that publish removes it.</span>`)
+        + `<span class="rv-ovsub">${old ? "No longer needed: the boards agree here now." : x ? `${plural(x.pairs.length, "pair is", "pairs are")} resolved; the rest are in use.` : "In use."} ${esc(o.reason || "")} · @${esc(String(o.by || ""))}${o.at ? " · " + esc(localDay(o.at)) : ""}</span>`
+        + (x ? `<button class="rv-more" type="button" data-rv-ovrm="${esc(ovKey(o))}">${old ? "Remove" : "Retire resolved pairs"}</button>` : `<span class="rv-ovsub">To end it, make the boards agree there (publish with Both formats, or move him on the other board): that publish retires it.</span>`)
         + `</span></li>`; };
     const unrec = st.diffs.map(d => `<li class="rv-wrow"><span class="rv-wk">${d.kind === "order" ? "Order" : "Tier"}</span>${esc(diffText(d))}</li>`);
     return `<div class="rv-summary"><p class="rv-lead">${BOARD_OV.length ? `${plural(BOARD_OV.length, "intentional difference", "intentional differences")} between AM PPR and AM SF PPR TE+` : "The boards agree: no intentional differences recorded."}</p>
@@ -9498,13 +9498,13 @@ body.editing #panel-rankings table td.val { width: 220px; min-width: 0; }   /* r
       const o = otherBoard(), base = await repoSnapshot([FILE, BOARD_OV_FILE]);
       const doc = parseOr(base.files[BOARD_OV_FILE].text || "", BOARD_OV_FILE, null), list = doc && Array.isArray(doc.overrides) ? doc.overrides : [];
       const idx = base.files[FILE].text, st = boardAnalyse(...pairOf(extractRankings(idx).csv, extractRankings(idx, o).csv), list);
-      const hit = list.find(x => ovKey(x) === key);
+      const hit = list.find(x => ovKey(x) === key), sx = st.stale.find(x => ovKey(x.ov) === key);
       if (!hit) { toast("That recorded difference is already gone on the live site."); BOARD_OV = list; renderReview(); renderOvCheck(); return; }
-      if (!st.stale.some(x => ovKey(x) === key)) { toast("The boards still differ there, so it can't be removed by itself: make the boards agree, and that publish removes it."); return; }
-      const next = list.filter(x => ovKey(x) !== key), text = JSON.stringify({ ...doc, version: 1, overrides: next }, null, 2) + "\n";
-      const res = await repoCommit(base, [{ path: BOARD_OV_FILE, text }], `Board difference removed by @${editor.login || "editor"}: ${ovLabel(hit)}`);
+      if (!sx) { toast("The boards still differ there, so it can't be removed by itself: make the boards agree, and that publish retires it."); return; }
+      const next = retireOv(list, [sx]), text = JSON.stringify({ ...doc, version: 1, overrides: next }, null, 2) + "\n";
+      const res = await repoCommit(base, [{ path: BOARD_OV_FILE, text }], `Board difference removed by @${editor.login || "editor"}: ${staleLabel(sx)}`);
       if (!res) { toast("The site changed while removing it; nothing was changed. Try again."); return; }
-      BOARD_OV = next; renderReview(); renderOvCheck(); toast(`Removed: ${ovLabel(hit)}.`);
+      BOARD_OV = next; renderReview(); renderOvCheck(); toast(`${sx.all ? "Removed" : "Retired"}: ${staleLabel(sx)}.`);
     } catch (err) { toast(`Nothing was removed: ${redact(err.message || String(err))}`); }
   }
   function openReview(tab) {
@@ -11527,21 +11527,22 @@ body.editing #panel-rankings table td.val { width: 220px; min-width: 0; }   /* r
   const orderKeep = () => BOARD_OV.filter(o => o.kind === "order").map(o => String(o.sid));   // the full order sync leaves these in place
   fetch(BOARD_OV_FILE, { cache: "no-cache" }).then(r => (r.ok ? r.json() : null)).then(d => { if (d && Array.isArray(d.overrides)) BOARD_OV = d.overrides; try { renderOvCheck(); } catch (e) {} }).catch(() => {});
   const sfBoard = () => BOARDS.find(b => b.block === "RANKINGS_CSV"), pprBoard = () => BOARDS.find(b => b.block === "RANKINGS_CSV_PPR");
-  /* An override authorizes one specific difference, never a player in general (Alan, Dec 3): an order override
-     { kind: "order", sid, vs } lets him stand in a different order against exactly the players in vs; a tier override
-     { kind: "tier", sid, other, ppr, sf } covers exactly that pair and reading. Any other difference needs fresh
-     approval, and an override whose difference is gone is stale (CI fails it; the publish that ends it removes it). */
+  /* An override authorizes specific differences, never a player in general (Alan, Dec 3): an order override
+     { kind: "order", sid, pairs: [{ vs, ppr: "above" | "below" }] } records each approved pair with its direction (on
+     AM PPR sid stands above / below vs, on SF the other way); every pair is tracked on its own, so a resolved pair is
+     retired alone and coming back, or reversing direction, needs fresh approval. A tier override
+     { kind: "tier", sid, other, ppr, sf } covers exactly that pair and reading. stale = [{ ov, pairs (resolved), all }]:
+     CI fails it; the publish that resolves a pair retires it. */
   function boardAnalyse(sfCsv, pprCsv, overrides) {
-    const vsMap = new Map(), tierOv = new Set(), tk = (sid, other, ppr, sf) => [sid, other, ppr, sf].map(String).join("|");
+    const approved = new Set(), tierOv = new Set(), tk = (sid, other, ppr, sf) => [sid, other, ppr, sf].map(String).join("|");
     (overrides || []).forEach(o => { if (!o || typeof o !== "object") return;
-      if (o.kind === "order") { const s = String(o.sid); if (!vsMap.has(s)) vsMap.set(s, new Set()); (o.vs || []).forEach(x => vsMap.get(s).add(String(x))); }
+      if (o.kind === "order") ovPairs(o).forEach(([k]) => approved.add(k));
       else if (o.kind === "tier") tierOv.add(tk(o.sid, o.other, o.ppr, o.sf)); });
     const read = csv => { const t = csvToTable(csv), ix = c => t.head.findIndex(h => h.toLowerCase() === c), m = new Map();
       t.rows.forEach(r => { const sid = String(r[ix("sleeper_id")] ?? "").trim(); if (sid) m.set(sid, { sid, name: r[ix("player")], pos: String(r[ix("pos")] || "").toUpperCase(),
         rank: Number(r[ix("rank")]), tier: String(r[ix("tier")] ?? "").trim(), value: Number(r[ix("value")]) || 0, manual: String(r[ix("source")] || "").trim() === "manual" }); });
       return m; };
     const S = read(sfCsv), P = read(pprCsv), status = r => Number(r.tier) >= 90 || !(r.value > 0), out = [], inverted = new Set(), tierSeen = new Set();
-    const has = (a, b) => (vsMap.get(a) || new Set()).has(b) || (vsMap.get(b) || new Set()).has(a);
     for (const pos of CONSIST_POS) {
       const both = r => S.has(r.sid) && P.has(r.sid) && S.get(r.sid).pos === pos && P.get(r.sid).pos === pos && !status(S.get(r.sid)) && !status(P.get(r.sid));
       const order = B => [...B.values()].filter(both).sort((a, b) => a.rank - b.rank).map(r => r.sid);
@@ -11549,7 +11550,7 @@ body.editing #panel-rankings table td.val { width: 220px; min-width: 0; }   /* r
       let open = [];
       for (let i = 0; i < po.length; i++) for (let j = i + 1; j < po.length; j++) {
         const a = po[i], b = po[j];
-        if (isf.get(a) > isf.get(b)) { inverted.add(a + "|" + b); inverted.add(b + "|" + a); if (!has(a, b)) open.push([a, b]); }
+        if (isf.get(a) > isf.get(b)) { inverted.add(a + "|" + b); if (!approved.has(a + "|" + b)) open.push([a, b]); }   // a above b on AM PPR, below him on SF
       }
       // name the players out of place: the one in the most unrecorded pairs, then the biggest move, then the higher AM PPR spot
       while (open.length) {
@@ -11557,7 +11558,8 @@ body.editing #panel-rankings table td.val { width: 220px; min-width: 0; }   /* r
         const mv = x => Math.abs(ip.get(x) - isf.get(x));
         const s = [...deg.keys()].sort((x, y) => (deg.get(y) - deg.get(x)) || (mv(y) - mv(x)) || (ip.get(x) - ip.get(y)))[0];
         const mates = [...new Set(open.filter(p => p.includes(s)).map(([a, b]) => (a === s ? b : a)))].sort((x, y) => ip.get(x) - ip.get(y));
-        out.push({ kind: "order", pos, sid: s, name: P.get(s).name, ppr: pos + (ip.get(s) + 1), sf: pos + (isf.get(s) + 1), vs: mates });
+        out.push({ kind: "order", pos, sid: s, name: P.get(s).name, ppr: pos + (ip.get(s) + 1), sf: pos + (isf.get(s) + 1), vs: mates,
+          pairs: mates.map(t => ({ vs: t, ppr: ip.get(s) < ip.get(t) ? "above" : "below" })) });
         open = open.filter(p => !p.includes(s));
       }
       if (!CONSIST_TIER_POS.includes(pos)) continue;
@@ -11573,12 +11575,21 @@ body.editing #panel-rankings table td.val { width: 220px; min-width: 0; }   /* r
     }
     const stale = [], covered = [];
     (overrides || []).forEach(o => { if (!o || typeof o !== "object") return;
-      const live = o.kind === "order" ? (o.vs || []).some(x => inverted.has(String(o.sid) + "|" + String(x))) : tierSeen.has(tk(o.sid, o.other, o.ppr, o.sf));
-      (live ? covered : stale).push(o); });
+      if (o.kind === "order") {
+        const prs = ovPairs(o), gone = prs.filter(([k]) => !inverted.has(k)).map(([, p]) => p);
+        if (gone.length || !prs.length) stale.push({ ov: o, pairs: gone, all: gone.length === prs.length }); else covered.push(o);
+      } else if (tierSeen.has(tk(o.sid, o.other, o.ppr, o.sf))) covered.push(o);
+      else stale.push({ ov: o, pairs: [], all: true }); });
     return { diffs: out, stale, covered };
   }
   const boardDiffs = (sfCsv, pprCsv, overrides) => boardAnalyse(sfCsv, pprCsv, overrides).diffs;
-  const dKey = d => [d.kind, d.pos, d.sid, d.other_sid || "", (d.vs || []).join(",")].join("|");
+  // an order override's approved pairs as ["higher on AM PPR|lower on AM PPR", pair]
+  function ovPairs(o) {
+    const s = String(o.sid);
+    return (o.pairs || []).filter(p => p && (p.ppr === "above" || p.ppr === "below") && String(p.vs ?? "").trim())
+      .map(p => [p.ppr === "above" ? s + "|" + String(p.vs) : String(p.vs) + "|" + s, p]);
+  }
+  const dKey = d => [d.kind, d.pos, d.sid, d.other_sid || "", (d.pairs || []).map(p => p.vs + ":" + p.ppr).join(",")].join("|");
   const diffText = d => d.kind === "order" ? `${d.name} is ${d.ppr} on AM PPR but ${d.sf} on AM SF PPR TE+`
     : `${d.other} and ${d.name} are ${d.ppr === "same tier" ? "in one tier" : "in different tiers"} on AM PPR but ${d.sf === "same tier" ? "in one tier" : "in different tiers"} on AM SF PPR TE+`;
   // the two boards as they'd be after a publish: this board's csv and the other board's, in (sf, ppr) order
@@ -11593,7 +11604,7 @@ body.editing #panel-rankings table td.val { width: 220px; min-width: 0; }   /* r
       if (!d.length) break;
       d.forEach(x => {
         const o = x.kind === "order"
-          ? { sid: String(x.sid), name: x.name, pos: x.pos, kind: "order", vs: x.vs.map(String), ppr: x.ppr, sf: x.sf }
+          ? { sid: String(x.sid), name: x.name, pos: x.pos, kind: "order", pairs: x.pairs.map(p => ({ vs: String(p.vs), ppr: p.ppr })), ppr: x.ppr, sf: x.sf }
           : { sid: String(x.sid), name: x.name, pos: x.pos, kind: "tier", other: String(x.other_sid), other_name: x.other, ppr: x.ppr, sf: x.sf };
         Object.assign(o, { board: ACTIVE_BOARD.id, reason: `Published on ${ACTIVE_BOARD.label} only: ${diffText(x)}`, by: editor.login || "editor", at });
         all.push(o); added.push(o);
@@ -11601,9 +11612,18 @@ body.editing #panel-rankings table td.val { width: 220px; min-width: 0; }   /* r
     }
     return added;
   }
-  const ovKey = o => JSON.stringify([o.kind, String(o.sid), (o.vs || []).map(String), o.other ? String(o.other) : "", o.ppr || "", o.sf || ""]);
+  const ovKey = o => JSON.stringify([o.kind, String(o.sid), (o.pairs || []).map(p => [String(p.vs), p.ppr]), o.other ? String(o.other) : "", o.ppr || "", o.sf || ""]);
+  const staleKey = x => JSON.stringify([ovKey(x.ov), x.pairs.map(p => [String(p.vs), p.ppr]), x.all]);
+  // the overrides with each resolved pair retired (an entry with nothing left goes); by content, so a fresh read matches
+  function retireOv(list, stale) {
+    const by = new Map(stale.map(x => [ovKey(x.ov), x]));
+    return list.flatMap(o => { const x = by.get(ovKey(o)); if (!x) return [o]; if (x.all) return [];
+      const g = new Set(x.pairs.map(p => String(p.vs) + ":" + p.ppr));
+      return [{ ...o, pairs: (o.pairs || []).filter(p => !g.has(String(p.vs) + ":" + p.ppr)) }]; });
+  }
+  const staleLabel = x => x.all ? ovLabel(x.ov) : `${ovLabel(x.ov)}: ${plural(x.pairs.length, "resolved pair", "resolved pairs")} retired, the rest stay`;
   const ovLabel = o => o.kind === "order"
-    ? `${o.name || o.sid} (${o.pos || ""}) may stand differently against ${(o.vs || []).length === 1 ? "1 player" : (o.vs || []).length + " players"}${o.ppr ? `: ${o.ppr} on AM PPR, ${o.sf} on AM SF PPR TE+` : ""}`
+    ? `${o.name || o.sid} (${o.pos || ""}) may stand differently against ${(o.pairs || []).length === 1 ? "1 player" : (o.pairs || []).length + " players"}${o.ppr ? `: ${o.ppr} on AM PPR, ${o.sf} on AM SF PPR TE+` : ""}`
     : `${o.other_name || o.other} / ${o.name || o.sid} (${o.pos || ""}): ${o.ppr === "same tier" ? "one tier" : "different tiers"} on AM PPR, ${o.sf === "same tier" ? "one tier" : "different tiers"} on AM SF PPR TE+`;
   const applyOff = () => window.__SPM_APPLY_OFF === true;   // tests of the plain publish: never ask, this board only
   /* What changed in the order inside each position between two versions of one board. Players who are Out for season
@@ -11762,8 +11782,8 @@ body.editing #panel-rankings table td.val { width: 220px; min-width: 0; }   /* r
     const onlyOv = onlyDiffs.length ? overridesFor(newCsv, destCsv, overrides, "", was) : [];
     // recorded differences this publish would end (the boards agree there again): named, and removed in the same commit
     const goneOnly = boardAnalyse(...pairOf(newCsv, destCsv), [...(overrides || []), ...onlyOv]).stale, goneBoth = boardAnalyse(...pairOf(newCsv, mirror.csv), overrides || []).stale;
-    return { ch, mirror, dest, onlyDiffs, bothDiffs, onlyOv, goneOnly, goneBoth, key: applyKey(ch, mirror, destCsv) + JSON.stringify(bothDiffs.map(dKey)) + JSON.stringify(goneBoth.map(ovKey)),
-      onlyKey: JSON.stringify([onlyOv.map(ovKey), goneOnly.map(ovKey)]) };
+    return { ch, mirror, dest, onlyDiffs, bothDiffs, onlyOv, goneOnly, goneBoth, key: applyKey(ch, mirror, destCsv) + JSON.stringify(bothDiffs.map(dKey)) + JSON.stringify(goneBoth.map(staleKey)),
+      onlyKey: JSON.stringify([onlyOv.map(ovKey), goneOnly.map(staleKey)]) };
   }
   const applyPlanNow = () => applyPlan(publishedCsv, savedCsv, boardCsv(otherBoard()).trim(), touchSaved, otherBoard());
   // why "Both formats" can't be offered right now ("" = it can)
@@ -11814,7 +11834,7 @@ body.editing #panel-rankings table td.val { width: 220px; min-width: 0; }   /* r
     }
     if (ovs.length && !both) html += `<p class="ap-warn">With ${esc(A.label)} only, ${ovs.length === 1 ? "this exact difference is" : "these exact differences are"} recorded as intentional (data/board_overrides.json): ${ovs.map(x => esc(ovLabel(x))).join("; ")}. A record covers only that difference: any other difference later needs a new choice. Without a record the release checks stop a publish that makes the boards differ.</p>`;
     const gone = both ? plan.goneBoth || [] : only ? plan.goneOnly || [] : [];
-    if (gone.length) html += `<p>The boards agree again here, so ${gone.length === 1 ? "this recorded difference ends" : "these recorded differences end"} and ${gone.length === 1 ? "is" : "are"} removed in the same publish: ${gone.map(x => esc(ovLabel(x))).join("; ")}.</p>`;
+    if (gone.length) html += `<p>The boards agree again here, so ${gone.length === 1 ? "this recorded difference ends" : "these recorded differences end"} and ${gone.length === 1 ? "is" : "are"} retired in the same publish (only the resolved pairs; the rest stay approved): ${gone.map(x => esc(staleLabel(x))).join("; ")}.</p>`;
     if (plan.mirror.skipped.length) html += `<p class="ap-warn">Not applied on ${esc(o.label)}: ${plan.mirror.skipped.map(s => `${esc(s.name)} (${esc(s.why)})`).join("; ")}.</p>`;
     if (plan.ch.status.length) html += `<p>Out for season and values of 0 are set on each board separately: ${plan.ch.status.map(s => esc(s.name)).join(", ")} ${plan.ch.status.length === 1 ? "is" : "are"} not changed on ${esc(o.label)}.</p>`;
     $("apply-box").innerHTML = html; $("apply-box").hidden = !APPLY.open;
@@ -11918,18 +11938,16 @@ body.editing #panel-rankings table td.val { width: 220px; min-width: 0; }   /* r
           const left = boardDiffs(...pairOf(csv, theirs), liveOv).filter(d => !was.has(dKey(d)));
           if (both && left.length) throw ghError("data", `with these moves the two boards would still differ (${left.slice(0, 2).map(diffText).join("; ")}), so nothing was published on either board. Your edits are still saved in this browser.`);
           if (!both && left.length) ovNew = overridesFor(csv, dcur, liveOv, ts, was);
-          // a recorded difference this publish ends (the boards agree there again) is removed in the same commit and named;
-          // one that was already stale before it stays for Alan to remove (CI reports it)
-          const staleBefore = new Set(boardAnalyse(...pairOf(cur.csv, dcur), liveOv).stale.map(ovKey));
-          ovGone = boardAnalyse(...pairOf(csv, theirs), [...liveOv, ...ovNew]).stale.filter(o => !staleBefore.has(ovKey(o)));
-          if (choice && !both && JSON.stringify([ovNew.map(ovKey), ovGone.map(ovKey)]) !== choice.onlyKey) {
+          // each recorded pair this publish resolves (the boards agree there again) is retired alone, in the same commit, and
+          // named; the override's other pairs stay approved (Alan, Dec 3)
+          ovGone = boardAnalyse(...pairOf(csv, theirs), [...liveOv, ...ovNew]).stale;
+          if (choice && !both && JSON.stringify([ovNew.map(ovKey), ovGone.map(staleKey)]) !== choice.onlyKey) {
             throw ghError("data", `the live rankings changed since this preview was made, so nothing was published. Your edits are still saved in this browser. Publish again to see where the changes go.`);
           }
           if (!both && left.length && !choice) throw ghError("data", `this publish would leave the two boards different (${left.slice(0, 2).map(diffText).join("; ")}) without a choice, so nothing was published. Your edits are still saved in this browser.`);
           if (ovNew.length || ovGone.length) {
             const doc = ovDoc && typeof ovDoc === "object" ? ovDoc : { version: 1, note: "Intentional differences between AM PPR and AM SF PPR TE+ (CLAUDE.md 2.16d).", overrides: [] };
-            const goneK = new Set(ovGone.map(ovKey));
-            ovFile = JSON.stringify({ ...doc, version: 1, overrides: [...liveOv, ...ovNew].filter(o => !goneK.has(ovKey(o))) }, null, 2) + "\n";
+            ovFile = JSON.stringify({ ...doc, version: 1, overrides: retireOv([...liveOv, ...ovNew], ovGone) }, null, 2) + "\n";
           }
         }
         if (same && !h.r.changed) { done = { csv, same, h }; break; }   // already live (e.g. published from another tab)
@@ -11948,7 +11966,7 @@ body.editing #panel-rankings table td.val { width: 220px; min-width: 0; }   /* r
           + (twin && twin.h.r.changed ? `\n${other.label}: ${historySummary(twin.h.r.ev) || "exact snapshot"}` : "");
         diag("publish", `attempt ${attempt + 1} on ${base.head.slice(0, 7)}: ${changes.map(c => c.path).join(" + ")}`);
         const res = await repoCommit(base, changes, msg, sha => writePublish({ id, commit: sha, at: ts, start: startCsv, ...(twin ? { twin: other.id } : {}) }));
-        if (res) { done = { csv, same, h, twin }; if (ovNew.length || ovGone.length) { const g = new Set(ovGone.map(ovKey)); BOARD_OV = [...BOARD_OV, ...ovNew].filter(o => !g.has(ovKey(o))); done.ovGone = ovGone; } }   // null: the branch moved underneath us, so read and merge again
+        if (res) { done = { csv, same, h, twin }; if (ovNew.length || ovGone.length) { BOARD_OV = retireOv([...BOARD_OV, ...ovNew], ovGone); done.ovGone = ovGone; } }   // null: the branch moved underneath us, so read and merge again
         else diag("publish", "branch moved, re-reading");
       }
       if (!done) throw ghError("server", "the site kept changing while publishing. Your edits are still saved in this browser; try again.");
@@ -11960,7 +11978,7 @@ body.editing #panel-rankings table td.val { width: 220px; min-width: 0; }   /* r
       const s = done.h.r.changed && historySummary(done.h.r.ev), snapNote = (done.twin ? ` ${plural(done.twin.n, "player", "players")} also moved on ${done.twin.board.label}.` : choice && choice.both && !done.same ? ` ${other.label} already had that order: unchanged.` : "") + (s ? ` Ranking history: ${s}.` : "");
       const leftNote = left ? ` ${left} edit${left === 1 ? "" : "s"} made while publishing ${left === 1 ? "is" : "are"} still unsaved.` : "";
       toast(settledNote + (done.same ? "Already live: these edits were already in the published rankings." : "Published and confirmed. The live site updates in about a minute.") + snapNote + leftNote
-        + (done.ovGone && done.ovGone.length ? ` The boards agree again, so ${plural(done.ovGone.length, "recorded difference was", "recorded differences were")} removed: ${done.ovGone.slice(0, 2).map(ovLabel).join("; ")}.` : ""));
+        + (done.ovGone && done.ovGone.length ? ` The boards agree again, so ${plural(done.ovGone.length, "recorded difference was", "recorded differences were")} retired: ${done.ovGone.slice(0, 2).map(staleLabel).join("; ")}.` : ""));
     } catch (err) {
       if (err.kind === "auth") { editor.token = null; editor.login = ""; clearToken(); }
       // keep the record of a commit that may have landed (no clear answer); anything else definitely didn't publish it
@@ -21085,6 +21103,7 @@ body.editing #panel-rankings table td.val { width: 220px; min-width: 0; }   /* r
       tierBlocked: p.mirror.tierBlocked || "", onlyDiffs: p.onlyDiffs, bothDiffs: p.bothDiffs, onlyOv: p.onlyOv, goneOnly: p.goneOnly, goneBoth: p.goneBoth }; };
   if (window.__SPM_TEST_HOOKS === true) SPM.boardDiffs = (sf, ppr, ov) => boardDiffs(sf, ppr, ov || []);
   if (window.__SPM_TEST_HOOKS === true) SPM.boardAnalyse = (sf, ppr, ov) => boardAnalyse(sf, ppr, ov || []);
+  if (window.__SPM_TEST_HOOKS === true) SPM.retireOv = (list, stale) => retireOv(list, stale);
   if (window.__SPM_TEST_HOOKS === true) SPM.edit = Object.assign(EDIT_API, { draft: () => tableToCsv(draft), unsaved: () => changedRows().length,
     reset: () => { for (const k of Object.keys(TIER_EMPTY)) delete TIER_EMPTY[k]; REVALUED.clear(); RECALC_TAG.clear(); hideEdWarn(); draft = csvToTable(savedCsv); touchDraft = new Map(touchSaved); resetEditSession(); rebuild(); } });
 
