@@ -1,5 +1,5 @@
 {
   "version": 1,
-  "note": "Intentional differences between AM PPR and AM SF PPR TE+ (CLAUDE.md 2.16d). Positional order and RB/WR tier membership match across the boards by default; an entry here lets one player differ. kind: order (his position order may differ) or tier (his RB/WR tier membership may differ). Written only by the editor's '<board> only' publish choice or by hand at Alan's request; never added automatically. Remove an entry to make him follow the shared order again.",
+  "note": "Intentional differences between AM PPR and AM SF PPR TE+ (CLAUDE.md 2.16d). Positional order and RB/WR tier membership match across the boards by default. Each entry authorizes one exact difference: kind order (sid may stand in a different order against the players in vs) or kind tier (the pair other -> sid reads ppr on AM PPR and sf on SF). Any other difference needs a fresh choice; an entry whose difference is gone is stale and fails CI. Written only by the editor's '<board> only' publish choice or by hand at Alan's request; never added automatically.",
   "overrides": []
 }
