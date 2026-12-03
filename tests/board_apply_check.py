@@ -130,7 +130,7 @@ with sync_playwright() as p:
     r = press(pg)
     ok(r == "prompt" and len(repo.log()) == n0, "A: the prompt opens at publish, and nothing is committed before the answer")
     txt = pg.inner_text("#apply-dialog")
-    ok("Apply positional changes to both formats?" .lower() in txt.lower() and "WR positional order on AM PPR" in txt, "A: it names the position and the board ('You've changed the WR positional order on AM PPR')")
+    ok("Apply positional changes to both formats?" .lower() in txt.lower() and "WR positional order" in txt and "on AM PPR." in txt, "A: it names the position and the board ('You've changed the WR positional order on AM PPR')")
     ok(pg.is_checked("#apply-both") and not pg.is_checked("#apply-only") and "suggested" in txt.lower(), "A: Both formats is the suggested, preselected option")
     ok("AM PPR only" in txt and "Keep AM SF PPR TE+ unchanged" in txt, "A: the other option is 'AM PPR only · Keep AM SF PPR TE+ unchanged'")
     ok(pg.inner_text("#apply-confirm") == "Publish to both formats", "A: the button says what it will do (Publish to both formats)")
@@ -186,7 +186,7 @@ with sync_playwright() as p:
     move(pg, rb[14][0], 10); move(pg, rb[3][0], 6); move(pg, te[8][0], 5)
     ok(not dlg(pg), "B: three moves, no prompt yet")
     r = press(pg); pl = plan(pg); txt = pg.inner_text("#apply-dialog")
-    ok(r == "prompt" and pl["positions"] == ["RB", "TE"] and "RB and TE positional order on AM SF PPR TE+" in txt and "AM SF PPR TE+ only" in txt, "B: one prompt for the whole publish, naming RB and TE on AM SF PPR TE+")
+    ok(r == "prompt" and pl["positions"] == ["RB", "TE"] and "RB and TE positional order" in txt and "on AM SF PPR TE+." in txt and "AM SF PPR TE+ only" in txt, "B: one prompt for the whole publish, naming RB and TE on AM SF PPR TE+")
     ok({m["sid"] for m in pl["movers"]} == {rb[14][1], rb[3][1], te[8][1]}, f"B: the movers are the three players moved ({[m['name'] for m in pl['movers']]})")
     ok(not pl["blocked"] and len(pl["applied"]) + len(pl["skipped"]) == 3, f"B: Both formats is offered ({len(pl['applied'])} applied, {len(pl['skipped'])} left in place)")
     orc = oracle("ppr", pl["steps"])
@@ -281,7 +281,7 @@ with sync_playwright() as p:
     n0 = len(repo.log()); msg = answer(pg, btn="#apply-cancel")
     # a stale preview: the other board changes on GitHub while the prompt is open
     r = press(pg); pl = plan(pg)
-    ok(r == "prompt" and not pg.is_disabled("#apply-both") and len(pl["applied"]) == 1, "E: with those gone Both formats is offered again")
+    ok(r == "prompt" and not pg.is_disabled("#apply-both") and len([m for m in pl["applied"] if not m.get("note")]) == 1, "E: with those gone Both formats is offered again")
     html = repo.read("index.html"); sfb = block(html, "sf-tep"); t = table(sfb); msid = pl["applied"][0]["sid"]
     rows = sfb.split("\n"); h = rows[0].split(","); vi = h.index("value")
     vals = {int(r_["value"]) for r_ in t.values()}; v0 = int(t[msid]["value"]); v1 = v0 - 1 if v0 - 1 not in vals else v0 + 1

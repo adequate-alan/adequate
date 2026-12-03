@@ -41,6 +41,8 @@ def main():
     if len(SF_RE.findall(html)) != 1 or len(PPR_RE.findall(html)) != 1:
         sys.exit("index.html needs exactly one RANKINGS_CSV and one RANKINGS_CSV_PPR block; nothing was changed.")
     sf, ppr = SF_RE.search(html)[2], PPR_RE.search(html)[2]
+    ov_path = os.path.join(root, "data/board_overrides.json")   # players with a recorded order override stay in place (§2.16d)
+    keep = [str(o["sid"]) for o in (json.load(open(ov_path, encoding="utf-8")).get("overrides", []) if os.path.exists(ov_path) else []) if o.get("kind") == "order"]
     hist_path = os.path.join(root, HIST)
     hist = json.load(open(hist_path, encoding="utf-8"))
     month = a.ts[:7]
@@ -68,15 +70,15 @@ def main():
             pg.route("**/*", lambda r: r.abort() if not r.request.url.startswith(url.rsplit("/", 1)[0]) else r.continue_())
             pg.goto(url)
             pg.wait_for_function("(() => { try { return Object.keys(window.SPM.rankingSnapshot()).length > 0; } catch (e) { return false; } })()", timeout=90_000)
-            out = pg.evaluate("""([ppr, sf, hist, snaps, prev, ts, by, only]) => {
-                const s = SPM.syncOrder(ppr, sf, only);
+            out = pg.evaluate("""([ppr, sf, hist, snaps, prev, ts, by, only, keep]) => {
+                const s = SPM.syncOrder(ppr, sf, only, keep);
                 if (!s.moved.length) return { moved: [] };
                 const errs = SPM.validateRankings(s.csv, sf, new Set(s.moved.map(m => `${m.name}|${m.pos}`.toLowerCase())));
                 const h = SPM.normalizeHistory(hist);
                 const r = SPM.recordPublish(h, snaps, prev, SPM.snapshotOf(s.csv, "sf-tep"), ts, "O", by, null, "ppr");
                 return { moved: s.moved, kept: s.kept, csv: s.csv, errs, msg: SPM.historyMessage(r.ev), changed: r.changed, snapshot: r.snapshot,
                          text: SPM.historyText(h), snap: SPM.boardSnapText(snaps) };
-            }""", [ppr, sf, hist, snaps, prev, a.ts, a.by, only])
+            }""", [ppr, sf, hist, snaps, prev, a.ts, a.by, only, keep])
             b.close()
     finally:
         srv.shutdown()
