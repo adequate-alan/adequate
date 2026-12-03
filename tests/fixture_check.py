@@ -99,9 +99,10 @@ try:
     #  "AM SF PPR TE+ only" answer does (Alan, Dec 2, CLAUDE.md §2.16d); AM PPR stays as it is)
     ovp = os.path.join(d, "data", "board_overrides.json")
     ovd = json.load(open(ovp, encoding="utf-8")) if os.path.exists(ovp) else {"version": 1, "overrides": []}
-    for r in (A, B):
-        ovd["overrides"].append({"sid": r[c("sleeper_id")], "name": r[c("player")], "pos": r[c("pos")], "kind": "order",
-                                 "board": "sf-tep", "reason": "fixture_check swap", "by": "test", "at": "2026-12-02T00:00:00Z"})
+    sys.path.insert(0, os.path.join(ROOT, "pipeline")); import board_consistency as BC
+    for x in BC.diffs(*BC.blocks(open(os.path.join(d, "index.html"), encoding="utf-8").read())):   # exactly the differences the swap made (Dec 3)
+        ovd["overrides"].append({"sid": x["sid"], "name": x["name"], "pos": x["pos"], "kind": x["kind"], "board": "sf-tep", "reason": "fixture_check swap", "by": "test", "at": "2026-12-02T00:00:00Z",
+                                 **({"vs": x["vs"]} if x["kind"] == "order" else {"other": x["other_sid"], "ppr": x["ppr"], "sf": x["sf"]})})
     json.dump(ovd, open(ovp, "w", encoding="utf-8"), indent=1)
     rc, out = run("tests/static_check.py", "--base", "HEAD")
     ok(rc == 0, f"A legitimate edit of the live rankings ({pair[0][c('player')]} ↔ {pair[1][c('player')]}, a value −1, a tier renamed) still passes static_check")

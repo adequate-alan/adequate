@@ -13,14 +13,19 @@ Run from the repo root:  CHROMIUM=/path/to/chromium python3 tests/board_consiste
 Checks:
 A. pipeline/board_consistency.py and the page's boardDiffs() agree on every variant (the consistent pair, a swapped
    order, an RB / WR tier change on either board, today's live boards); QB / TE tiers, values, Out for season and value 0
-   never count; an override exempts exactly its player; the module exits 1 / 0.
+   never count; an override covers exactly the difference it records (Dec 3: RB4 / RB5 recorded doesn't cover RB4 /
+   RB15), an override whose difference is gone is stale, in both; the module exits 1 / 0 and 1 on a stale override.
 B. An AM PPR RB tier change (same rank, no order change) asks at publish. Both formats moves SF's RB tier boundary with
    SF's own editor code: only that RB's tier and value change on SF, every QB and TE row and every other value stays;
    ONE commit; the two published boards have no difference; no override is written.
 C. AM PPR only: the publish records the intentional difference in data/board_overrides.json in the same single commit
    (name, kind, board, reason, by, time), the other board's block is untouched, and the published pair passes the CI
    check with that file.
-D. An AM PPR order change with AM PPR only records an order override the same way.
+D. An AM PPR order change with AM PPR only records an order override the same way, naming the players he now stands
+   differently against.
+G. A further move of the same player is a new difference: the prompt asks again. Moving him back ends the record: the
+   publish removes it in the same commit and says so. The Review panel lists every override with its status; Remove
+   works only for one that is no longer needed.
 E. An SF-side RB tier change can't be carried onto AM PPR's overall tiers: Both formats is off with the reason, and
    AM SF PPR TE+ only records the override.
 F. Phone and dark theme: the prompt fits the screen. No page errors.
@@ -104,17 +109,41 @@ BASE = f"http://127.0.0.1:{srv.server_address[1]}"
 ok(BC.diffs(SF0, PPR0) == [], "A: the fixture pair (SF after the Week 12 alignment, AM PPR then) has no difference")
 sfv, pprv, sid = variant_tier_ppr(); d = BC.diffs(sfv, pprv)
 ok(d and all(x["kind"] == "tier" and sid in (x["sid"], x["other_sid"]) for x in d), f"A: an AM PPR RB tier change is a tier difference beside that RB ({len(d)}: the tier he joins and the one he leaves)")
-ok(BC.diffs(sfv, pprv, [{"kind": "tier", "sid": sid}]) == [], "A: a tier override for him exempts it")
+def ov_from(ds):   # the overrides the editor's "<board> only" answer writes for these differences
+    return [({"kind": "order", "sid": d["sid"], "vs": d["vs"]} if d["kind"] == "order" else
+             {"kind": "tier", "sid": d["sid"], "other": d["other_sid"], "ppr": d["ppr"], "sf": d["sf"]}) for d in ds]
+ok(BC.diffs(sfv, pprv, ov_from(d)) == [], "A: overrides of exactly those pairs cover them")
+flip = [dict(o, ppr="new tier" if o["ppr"] == "same tier" else "same tier", sf="new tier" if o["sf"] == "same tier" else "same tier") for o in ov_from(d)]
+ok(BC.diffs(sfv, pprv, flip) != [], "A: a tier override with another reading of the same pair doesn't cover it")
+ok(BC.diffs(sfv, pprv, [{"kind": "tier", "sid": sid}]) != [], "A: a tier override naming only the player (no pair) covers nothing (Dec 3)")
 other = next(r["sleeper_id"] for r in pos_rows(PPR0, "RB")[-5:])
-ok(BC.diffs(sfv, pprv, [{"kind": "tier", "sid": other}]) != [], "A: a tier override for another RB doesn't exempt it")
+ok(BC.diffs(sfv, pprv, [{"kind": "tier", "sid": other, "other": sid, "ppr": "same tier", "sf": "new tier"}]) != [], "A: a tier override for another RB doesn't cover it")
+st = BC.analyse(SF0, PPR0, ov_from(d))["stale"]
+ok(len(st) == len(d), "A: the same overrides on the consistent pair are stale (the difference they record is gone)")
 sfv, pprv, sid = variant_tier_sf(); d = BC.diffs(sfv, pprv)
 ok(len(d) == 1 and d[0]["kind"] == "tier" and d[0]["sid"] == sid, "A: an SF WR tier break inside an AM PPR tier is one tier difference")
 sfv, pprv, sid = variant_order(); d = BC.diffs(sfv, pprv)
-ok(len(d) == 1 and d[0]["kind"] == "order" and BC.diffs(sfv, pprv, [{"kind": "order", "sid": d[0]["sid"]}]) == [], "A: two WRs swapped on SF is one order difference, exempted by an order override for the player named")
+ok(len(d) == 1 and d[0]["kind"] == "order" and len(d[0]["vs"]) == 1 and BC.diffs(sfv, pprv, ov_from(d)) == [], "A: two WRs swapped on SF is one order difference against one player, covered by an override of that pair")
+ok(BC.diffs(sfv, pprv, [{"kind": "order", "sid": d[0]["sid"], "vs": []}]) != [], "A: an order override without the pair (vs) covers nothing")
+# Alan's example (Dec 3): RB4 on AM PPR / RB5 on SF is recorded; RB4 / RB15 later is a new difference needing fresh approval
+def sf_rb_move(text, frm, to):   # move SF's RB at position frm (0-based) to position to, ranks and values follow the spots
+    h, rows = table(text); rb = pos_rows(text, "RB"); spots = [(r["rank"], r["value"]) for r in rb]
+    order = [r["sleeper_id"] for r in rb]; order.insert(to, order.pop(frm))
+    nb = {s: spots[i] for i, s in enumerate(order)}
+    for r in rows:
+        if r["sleeper_id"] in nb: r["rank"], r["value"] = nb[r["sleeper_id"]]
+    return to_csv(h, rows), rb[frm]
+s5, walker = sf_rb_move(SF0, 3, 4); d5 = BC.diffs(s5, PPR0); rec = ov_from(d5)
+ok(len(d5) == 1 and BC.diffs(s5, PPR0, rec) == [], f"A: {walker['player']} RB4 on AM PPR / RB5 on SF is one difference, covered once recorded")
+s15, _ = sf_rb_move(SF0, 3, 14); d15 = BC.diffs(s15, PPR0, rec)
+ok(d15 and d15[0]["sid"] == walker["sleeper_id"] and d15[0]["sf"] == "RB15" and len(d15[0]["vs"]) == 10,
+   f"A: the same player at RB15 on SF is a new difference the RB5 record doesn't cover ({[BC.describe(x) for x in d15][:1]})")
+ok(BC.analyse(s15, PPR0, rec)["stale"] == [], "A: …and the RB5 record still counts as in use (its pair is still inverted)")
+ok(BC.analyse(SF0, PPR0, rec)["stale"] == rec, "A: with him back at RB4 the record is stale")
 ok(BC.diffs(*variant_qbte()[:2]) == [], "A: QB / TE tiers never count")
 with tempfile.TemporaryDirectory() as t:
-    for name, html, want in (("ok", PAGE, 0), ("bad", put(PAGE, "ppr", variant_tier_ppr()[1]), 1)):
-        p = os.path.join(t, name + ".html"); open(p, "w").write(html); ov = os.path.join(t, "ov.json"); open(ov, "w").write('{"version":1,"overrides":[]}')
+    for name, html, want, ovs in (("ok", PAGE, 0, []), ("bad", put(PAGE, "ppr", variant_tier_ppr()[1]), 1, []), ("stale-override", PAGE, 1, rec)):
+        p = os.path.join(t, name + ".html"); open(p, "w").write(html); ov = os.path.join(t, "ov.json"); open(ov, "w").write(json.dumps({"version": 1, "overrides": ovs}))
         rc = subprocess.run([sys.executable, os.path.join(ROOT, "pipeline/board_consistency.py"), p, "--overrides", ov], capture_output=True).returncode
         ok(rc == want, f"A: the command line exits {want} on the {name} pair")
 
@@ -161,7 +190,10 @@ with sync_playwright() as p:
     for name, (sfv, pprv) in {"fixture pair": (SF0, PPR0), "AM PPR tier change": variant_tier_ppr()[:2], "SF tier break": variant_tier_sf()[:2],
                               "SF order swap": variant_order()[:2], "QB / TE tiers": variant_qbte()[:2], "today's live boards": (block(LIVE, "sf-tep"), block(LIVE, "ppr"))}.items():
         js = pg.evaluate("([s, p]) => SPM.boardDiffs(s, p, [])", [sfv, pprv])
-        ok(sig(js) == sig(BC.diffs(sfv, pprv)), f"A: the page's boardDiffs equals the CI check on the {name} ({len(js)} difference(s))")
+        ok(sig(js) == sig(BC.diffs(sfv, pprv)) and [d.get("vs") for d in js] == [d.get("vs") for d in BC.diffs(sfv, pprv)], f"A: the page's boardDiffs equals the CI check on the {name} ({len(js)} difference(s))")
+    for name, (sfv, pprv, ovs) in {"RB5 record vs RB15": (s15, PPR0, rec), "RB5 record vs RB5": (s5, PPR0, rec), "stale record": (SF0, PPR0, rec)}.items():
+        js = pg.evaluate("([s, p, o]) => { const a = SPM.boardAnalyse(s, p, o); return [a.diffs, a.stale.length]; }", [sfv, pprv, ovs]); py = BC.analyse(sfv, pprv, ovs)
+        ok(sig(js[0]) == sig(py["diffs"]) and js[1] == len(py["stale"]), f"A: the page and the CI check agree with overrides ({name})")
     pg.context.close()
 
     # ---------- B. AM PPR RB tier change, Both formats
@@ -217,7 +249,38 @@ with sync_playwright() as p:
     ok(any(d["kind"] == "order" for d in plan(pg)["onlyDiffs"]), "D: AM PPR only would leave an order difference")
     n0 = len(repo.log()); msg = answer(pg, "only"); ov = overrides(repo)
     ok("Published and confirmed" in msg and len(repo.log()) == n0 + 1, "D: AM PPR only publishes in one commit")
-    ok(any(o["kind"] == "order" and str(o["sid"]) == mv[1] for o in ov) and live_diffs(repo) == [], f"D: an order override for {mv[2]} is recorded and the pair passes the CI check")
+    ok(any(o["kind"] == "order" and str(o["sid"]) == mv[1] and o.get("vs") for o in ov) and live_diffs(repo) == [], f"D: an order override for {mv[2]} is recorded, naming the players he now stands differently against, and the pair passes the CI check")
+    vs0 = next(o["vs"] for o in ov if o["kind"] == "order")
+
+    # ---------- G. a new discrepancy for the same player needs fresh approval; moving him back ends the record
+    pg.evaluate("([id, n]) => SPM.edit.movePlayer(id, n)", [mv[0], 4]); pg.wait_for_timeout(400)
+    r = press(pg)
+    ok(r == "prompt" and plan(pg)["onlyDiffs"], f"G: moving {mv[2]} further (WR8 → WR4) is a new difference: the prompt asks again ({r[:80]!r})")
+    ok(not pg.is_checked("#apply-only"), "G: and nothing is recorded without picking AM PPR only")
+    n0 = len(repo.log()); msg = answer(pg, "only"); ov = overrides(repo)
+    ok("Published and confirmed" in msg and len(repo.log()) == n0 + 1 and len(ov) >= 2 and live_diffs(repo) == [], f"G: AM PPR only records the new difference beside the first ({len(ov)} record(s))")
+    pg.click("#eb-ovcheck"); pg.wait_for_selector("#rv-panel:not([hidden])"); pg.wait_for_timeout(200); panel = pg.inner_text("#rv-panel")
+    ok("Board differences" in panel and panel.count("In use.") == len(ov) and pg.query_selector("[data-rv-ovrm]") is None,
+       "G: the Review panel lists every recorded difference as in use, with no Remove while the boards still differ")
+    shot(pg, "board-differences-panel")
+    pg.click("[data-rv-close]")
+    old_pos = int(by_sid(PPR0)[mv[1]]["pos_rank"])
+    pg.evaluate("([id, n]) => SPM.edit.movePlayer(id, n)", [mv[0], old_pos]); pg.wait_for_timeout(400)
+    n0 = len(repo.log()); r = press(pg)
+    if r == "prompt": r = answer(pg, "only")
+    ov = overrides(repo); new = repo.log()[n0:]
+    ok("Published and confirmed" in r and len(new) == 1 and ov == [] and "ended" in new[0] and "removed" in r,
+       f"G: moving him back ends both records in the same single commit, and the toast says so ({r[-120:]!r})")
+    ok(live_diffs(repo) == [] and BC.analyse(block(repo.read('index.html').decode(), "sf-tep"), block(repo.read('index.html').decode(), "ppr"), ov)["stale"] == [], "G: the published pair passes the CI check (no stale record left)")
+    pg.context.close()
+    # a stale record (the boards agree there) can be removed from the Review panel, in one commit of that file alone
+    stale_ov = [{"kind": "order", "sid": mv[1], "name": mv[2], "pos": "WR", "vs": vs0, "board": "ppr", "reason": "test", "by": "tester", "at": "2026-12-03T00:00:00Z"}]
+    repo.commit_file(OVF, json.dumps({"version": 1, "overrides": stale_ov}).encode())
+    pg = page("ppr", repo); pg.wait_for_timeout(400)
+    pg.click("#eb-ovcheck"); pg.wait_for_selector("[data-rv-ovrm]"); n0 = len(repo.log()); idx0 = repo.read("index.html")
+    ok("No longer needed" in pg.inner_text("#rv-panel"), "G: a stale record reads 'No longer needed' with Remove")
+    pg.click("[data-rv-ovrm]"); pg.wait_for_function("() => /Removed|Nothing was removed/.test(document.getElementById('toast').textContent)", timeout=30000)
+    ok(overrides(repo) == [] and len(repo.log()) == n0 + 1 and repo.read("index.html") == idx0 and "removed by @tester" in repo.log()[-1], "G: Remove writes ONE commit of data/board_overrides.json alone")
     pg.context.close()
 
     # ---------- E. SF-side RB tier change: Both formats off, SF only records it

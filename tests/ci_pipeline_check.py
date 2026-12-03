@@ -488,11 +488,16 @@ try:
     # Dec 2 (§2.16d): positional order is the same on both boards unless Alan recorded the difference as intentional
     rc, o = static(d); ok(rc == 1 and "Both boards share positional order" in o, f"static_check: a reorder inside a position on AM SF PPR TE+ alone fails (#{n2} ↔ #{n2 + 1}: the boards would differ)")
     sid_i = cols.index("sleeper_id"); ovp = os.path.join(d, "data/board_overrides.json"); ov0 = open(ovp).read()
-    sw_sid = swapped(n2)[0][at(swapped(n2)[0], n2)].split(",")[sid_i]
-    open(ovp, "w").write(json.dumps({"version": 1, "overrides": [{"sid": sw_sid, "kind": "order", "board": "sf-tep", "reason": "test", "by": "t", "at": "2026-12-02T00:00:00.000Z"}]}))
+    sw_sid = swapped(n2)[0][at(swapped(n2)[0], n2)].split(",")[sid_i]; mate = swapped(n2)[0][at(swapped(n2)[0], n2 + 1)].split(",")[sid_i]
+    open(ovp, "w").write(json.dumps({"version": 1, "overrides": [{"sid": sw_sid, "kind": "order", "vs": [mate], "board": "sf-tep", "reason": "test", "by": "t", "at": "2026-12-02T00:00:00.000Z"}]}))
     rc, o = static(d); ok(rc == 0, f"static_check: …and passes once the difference is recorded in data/board_overrides.json{'' if rc == 0 else o[-400:]}")
-    open(ovp, "w").write(json.dumps({"version": 1, "overrides": [{"sid": sw_sid, "kind": "order"}]}))
+    open(ovp, "w").write(json.dumps({"version": 1, "overrides": [{"sid": sw_sid, "kind": "order", "vs": [mate]}]}))
     rc, o = static(d); ok(rc == 1, "static_check: an override with no reason, author or time fails")
+    open(ovp, "w").write(json.dumps({"version": 1, "overrides": [{"sid": sw_sid, "kind": "order", "board": "sf-tep", "reason": "test", "by": "t", "at": "2026-12-02T00:00:00.000Z"}]}))
+    rc, o = static(d); ok(rc == 1, "static_check: an order override that doesn't name the exact difference (vs) fails (Dec 3)")
+    open(os.path.join(d, "index.html"), "w").write(with_csv(swapped(n)[0]))
+    open(ovp, "w").write(json.dumps({"version": 1, "overrides": [{"sid": sw_sid, "kind": "order", "vs": [mate], "board": "sf-tep", "reason": "test", "by": "t", "at": "2026-12-02T00:00:00.000Z"}]}))
+    rc, o = static(d); ok(rc == 1 and "still matches a live difference" in o, "static_check: a recorded difference the boards no longer have (stale: erased by a sync or alignment) fails")
     open(ovp, "w").write(ov0)
     open(os.path.join(d, "index.html"), "w").write(with_csv(swapped(n)[0]))
     rc, o = static(d, "--base", "HEAD", "--frozen-rankings"); ok(rc == 1 and "No ranking field changed" in o, "static_check: the same edit fails for an automated job (--frozen-rankings)")
