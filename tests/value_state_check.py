@@ -259,8 +259,10 @@ with sync_playwright() as p:
        f"Deep tail: every Auto value moves at most max(10 pts, 10%), none drops to 0 ({autoch[:6]})")
     pd.evaluate("() => SPM.edit.cancel()"); pd.wait_for_timeout(300)
     ok({x["name"]: x["value"] for x in pd.evaluate("() => SPM.edit.board()")} == {n: b1[n]["value"] for n in b1}, "Cancel undoes the recalculation")
-    first = min((x for x in b1.values() if x["source"] == "auto"), key=lambda x: x["rank"])
-    above = next(x for x in b1.values() if x["rank"] == first["rank"] - 1)
+    # the first Auto player whose spot one up has a whole number free (Dec 2: a move with no room is refused, at any value)
+    byr = {x["rank"]: x for x in b1.values()}
+    first = min((x for x in b1.values() if x["source"] == "auto" and x["rank"] > 2 and byr[x["rank"] - 2]["value"] - byr[x["rank"] - 1]["value"] >= 2), key=lambda x: x["rank"])
+    above = byr[first["rank"] - 1]
     pd.evaluate("([id, r]) => SPM.edit.moveOverall(id, r)", [first["id"], first["rank"] - 1]); pd.wait_for_timeout(300)
     b3 = {x["name"]: x for x in pd.evaluate("() => SPM.edit.board()")}
     ok(b3[first["name"]]["source"] == "manual" and b3[above["name"]]["source"] == above["source"],

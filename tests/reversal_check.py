@@ -82,7 +82,7 @@ with sync_playwright() as p:
     ok(n > 250 and pg.evaluate("() => SPM.edit.unsaved()") == 0, f"Board loaded with nothing unsaved ({n} players)")
 
     # 1. single All-view moves undone
-    r1 = pg.evaluate("""() => { const R = __R, E = R.E, ref = R.state(), B = R.byRank(), N = B.length, bad = []; let n = 0, tierX = 0, autoN = 0, autoOk = 0, tailSteps = 0; const nonLocal = []; let over400 = 0;
+    r1 = pg.evaluate("""() => { const R = __R, E = R.E, ref = R.state(), B = R.byRank(), N = B.length, bad = []; let n = 0, tierX = 0, autoN = 0, autoOk = 0, tailSteps = 0, refused = 0; const nonLocal = []; let over400 = 0;
       for (let k = 0; k < N; k += 3) for (const d of [1, 3, 5, 10, -3, -5]) {
         const r = B[k], to = r.rank + d; if (to < 1 || to > N) continue; n++;
         E.overall(r.id, to);
@@ -93,13 +93,14 @@ with sync_playwright() as p:
         over400 += others.filter(x => v0.get(x.id) >= 400).length;
         if (others.some(x => Math.abs(x.value - v0.get(x.id)) > 1)) nonLocal.push(`#${r.rank} ${d}: ${others.slice(0, 3).map(x => x.id + " " + v0.get(x.id) + "→" + x.value).join(", ")}`);
         tailSteps += others.length;
+        if (mid.rank === r.rank) { refused++; if (!R.same(ref)) bad.push(`#${r.rank} ${d}: a refused move changed the board`); continue; }   // no whole-number room (Dec 2)
         if (r.source === "auto") { autoN++; if (mid.source === "manual" && R.rows().filter(x => x.source !== B.find(y => y.id === x.id).source).length === 1) autoOk++; }
         E.overall(r.id, r.rank);
         if (!R.same(ref)) { bad.push(`#${r.rank} ${d > 0 ? "+" : ""}${d}: ${R.diff(ref)}`); E.reset(); }
       }
-      return { n, bad, tierX, autoN, autoOk, nonLocal, tailSteps, over400 }; }""")
-    ok(r1["autoN"] >= 50 and r1["autoOk"] == r1["autoN"], f"An Auto player is Manual while his own move stands, and nobody else's flag changes ({r1['autoOk']}/{r1['autoN']} moves of Auto players)")
-    ok(not r1["nonLocal"], f"Value locality: while a move stands only the mover's value changes, others at most one point for whole-number room ({r1['tailSteps']} one-point steps in 511 moves, {r1['over400']} of them above 400) {r1['nonLocal'][:3]}")
+      return { n, bad, tierX, autoN, autoOk, nonLocal, tailSteps, over400, refused }; }""")
+    ok(r1["autoN"] >= 5 and r1["autoOk"] == r1["autoN"], f"An Auto player is Manual while his own move stands, and nobody else's flag changes ({r1['autoOk']}/{r1['autoN']} moves of Auto players)")
+    ok(not r1["nonLocal"] and r1["tailSteps"] == 0, f"Value locality: while a move stands only the mover's value changes; a move with no whole-number room is refused instead (Dec 2: {r1['refused']} of 511 refused, {r1['tailSteps']} other values stepped) {r1['nonLocal'][:3]}")
     ok(r1["n"] == 511 and not r1["bad"], f"511 single moves undone in the All view restore the board exactly ({r1['n']} cases, {r1['tierX']} crossed a tier boundary on the way) {r1['bad'][:3]}")
 
     # 2. position tabs: arrows (derived tiers) and drops into another tier band (a deliberate tier) undone

@@ -1621,6 +1621,11 @@ td.val { width: 42%; min-width: 230px; padding-left: 14px; }
 .rv-tag { font-size: 0.6rem; font-weight: 650; letter-spacing: 0.04em; color: var(--muted); white-space: nowrap; }
 .ed-warn p { margin: 0; flex: 1 1 320px; line-height: 1.4; }
 .ed-warn .eb-group { flex: 0 0 auto; }
+.ed-warn .room-body { flex: 1 1 320px; display: grid; gap: 5px; }
+.ed-warn .room-body p { flex: none; }
+.ed-warn .room-gap { list-style: none; margin: 0; padding: 0 0 0 10px; border-left: 2px solid var(--border); display: grid; gap: 2px; font-variant-numeric: tabular-nums; }
+.ed-warn .room-gap .room-none { color: var(--warn-text); font-size: 0.76rem; font-weight: 600; }
+.ed-warn .room-note { color: var(--text-secondary); }
 #eb-count, #eb-local-text {
   font-size: 0.72rem; font-weight: 600; letter-spacing: 0.04em; color: var(--ink-2);
   font-variant-numeric: tabular-nums; margin-right: 4px; white-space: nowrap;
@@ -9349,6 +9354,10 @@ body.editing #panel-rankings table td.val { width: 220px; min-width: 0; }   /* r
   var MIRRORING = null;   // set while another board's moves are worked out (mirrorOn): no drawing, no notices
   function rebuild() {
     LAST_FIT = reprice();
+    if (MOVE_GUARD) {   // a move being tried (guardedMove): stop here, before anything is drawn, when it can't stand or is only a trial
+      const G = MOVE_GUARD, bad = fitBreaks(LAST_FIT).filter(k => !G.before.has(k));
+      if (bad.length || G.dry) { G.hit = { bad, fit: LAST_FIT, players: LAST_FIT.players }; throw G; }
+    }
     players = LAST_FIT.players; LAST_FIT.players = null;
     byId = new Map(players.map(p => [p.id, p]));
     maxValue = Math.max(1, ...players.map(p => p.value));
@@ -9855,9 +9864,96 @@ body.editing #panel-rankings table td.val { width: 220px; min-width: 0; }   /* r
 
   const overallOrder = () => players.filter(p => isPlayerRow(p) && p.rank != null).sort((a, b) => a.rank - b.rank);
 
+
+  /* A move with no whole-number room is refused, never forced (Alan, Dec 2: "Choose A: Refuse and explain"). Values are
+     whole numbers strictly down the board, so a player dropped between two neighbours one point apart (Shough 1,664 /
+     Loveland 1,663) has no value of his own there, and the fit used to step a player nobody edited down a point, only
+     for the publish check to refuse it later. Now every move (drag, arrows, Move to rank, a tier drop, and the other
+     board's moves in "Apply to both formats") is tried first: when it would change the value of a player without an
+     edit of his own beyond the whole-point tail steps the publish allows (5 points, under 1,000), it is refused before
+     anything changes: the board, the unsaved edits, the undo bookkeeping and the save state stay exactly as they were,
+     and a notice names both neighbours, their values and the nearest rank with room. The valuation is unchanged. */
+  var MOVE_GUARD = null;
+  /* untouched players whose value a fit changed. A move never steps anyone it didn't touch, at any value (Alan, Dec 2:
+     "the integer constraint exists regardless of how valuable the players are"): 796 / 795 is refused like 1,664 / 1,663.
+     The publish check's small tail allowance stays for Recalculate Auto players, which isn't a move. */
+  function fitBreaks(fit) {
+    if (!fit || !fit.moved || !fit.moved.length) return [];
+    const base = pubState().base;
+    return fit.moved.filter(k => { const a = base.get(k), b = fit.values.get(k); return a != null && b != null && a !== b; });
+  }
+  function editSnap() {
+    const S = EDIT_SESSION, mapA = m => new Map([...m].map(([k, v]) => [k, Array.isArray(v) ? v.slice() : v]));
+    return { head: draft.head.slice(), rows: draft.rows.map(r => r.slice()), session: EDIT_SESSION,
+      S: S && { ...S, touch: new Map(S.touch), memo: mapA(S.memo), drops: mapA(S.drops), moves: mapA(S.moves), base: new Map(S.base), pinned: new Set(S.pinned), kept: new Set(S.kept), autoRecalc: new Set(S.autoRecalc) },
+      touch: new Map([...touchDraft].map(([k, v]) => [k, { ...v }])), revalued: [...REVALUED], recalc: [...RECALC_TAG],
+      empty: Object.entries(TIER_EMPTY).map(([k, v]) => [k, v.map(x => ({ ...x }))]), players, byId, maxValue, LAST_FIT };
+  }
+  function editRestore(s) {
+    draft.head = s.head; draft.rows = s.rows; EDIT_SESSION = s.S; touchDraft = s.touch;
+    REVALUED.clear(); s.revalued.forEach(x => REVALUED.add(x)); RECALC_TAG.clear(); s.recalc.forEach(x => RECALC_TAG.add(x));
+    Object.keys(TIER_EMPTY).forEach(k => delete TIER_EMPTY[k]); s.empty.forEach(([k, v]) => { TIER_EMPTY[k] = v; });
+    ({ players, byId, maxValue, LAST_FIT } = s);
+  }
+  // kind "overall" (moveOverall) or "pos" (movePlayer); dry: only try it (the board is put back either way)
+  function guardedMove(kind, id, n, forceTier, run, dry) {
+    if (MOVE_GUARD) return run();   // nested: the outer move decides
+    const snap = editSnap(), G = MOVE_GUARD = { before: new Set(fitBreaks(LAST_FIT)), dry: !!dry, hit: null };
+    try { run(); }
+    catch (e) { if (e !== G) throw e; }
+    finally { MOVE_GUARD = null; }
+    if (!G.hit) return { ok: true, same: true };   // nothing to rebuild (a move onto his own spot)
+    if (dry) { editRestore(snap); return { ok: !G.hit.bad.length, hit: G.hit }; }
+    if (!G.hit.bad.length) return { ok: true };
+    editRestore(snap);
+    const why = roomProblem(kind, id, n, G.hit);
+    if (MIRRORING) { (MIRRORING.refused || (MIRRORING.refused = [])).push(why); return { ok: false, why }; }
+    why.near = nearestRoom(kind, id, n, forceTier); why.tier = forceTier != null ? String(forceTier) : null;
+    renderRankings();   // a drop already showed him in the new slot: back where he was
+    roomNotice(why);
+    return { ok: false, why };
+  }
+  // what stops it: his neighbours at the new spot, and the players nobody edited whose value would have to change
+  function roomProblem(kind, id, n, hit) {
+    const me = byId.get(id), L = hit.players.filter(p => isPlayerRow(p) && p.rank != null).sort((a, b) => a.rank - b.rank);
+    const i = L.findIndex(p => p.id === id), was = p => p && (byId.get(p.id) || p);
+    const up = was(L[i - 1]), dn = was(L[i + 1]), keys = new Set(hit.bad);
+    const stepped = players.filter(p => keys.has(valueKey(p))).map(p => ({ name: p.name, from: p.value, to: hit.fit.values.get(valueKey(p)) }));
+    const at = kind === "overall" ? `#${n}` : `${me ? me.pos : ""}${n}`;
+    return { id, kind, n, at, name: me ? me.name : "", up: up && { name: up.name, value: up.value, rank: up.rank }, dn: dn && { name: dn.name, value: dn.value, rank: dn.rank },
+      tight: !!(up && dn && up.value - dn.value < 2), stepped,
+      text: up && dn && up.value - dn.value < 2 ? `no whole number left between ${up.name} (${fmt(up.value)}) and ${dn.name} (${fmt(dn.value)}) for ${me ? me.name : "him"} at ${at}`
+        : `${me ? me.name : "he"} at ${at} would change the value of ${stepped.map(s => `${s.name} (${fmt(s.from)} → ${fmt(s.to)})`).join(", ")}, who wasn't edited` };
+  }
+  // the closest rank (in the same terms as the move) where he fits; tried the same way, so it is a rank that works
+  function nearestRoom(kind, id, n, forceTier) {
+    const me = byId.get(id); if (!me) return null;
+    const max = kind === "overall" ? overallOrder().length : players.filter(p => p.pos === me.pos && p.posNum != null).length, cur = kind === "overall" ? me.rank : me.posNum;
+    const t0 = performance.now();
+    for (let d = 1; d < max && performance.now() - t0 < 400; d++) for (const c of [n - d, n + d]) {
+      if (c < 1 || c > max || c === cur) continue;
+      const r = kind === "overall" ? guardedMove(kind, id, c, forceTier, () => moveOverallRaw(id, c, { quiet: true }, forceTier), true)
+        : guardedMove(kind, id, c, forceTier, () => movePlayerRaw(id, c, forceTier), true);
+      if (r.ok && !r.same) return { n: c, at: kind === "overall" ? `#${c}` : `${me.pos}${c}` };
+    }
+    return null;
+  }
+  let W_ROOM_TIER = null;   // a refused tier move: its Move to #N keeps the tier it asked for (the move nearestRoom tried)
+  function roomNotice(w) {
+    const row = x => x ? `<li><b>${esc(x.name)}</b> ${fmt(x.value)}</li>` : "";
+    const head = w.tight ? `<p><b>Not enough room at ${esc(w.at)}</b> for ${esc(w.name)}:</p><ul class="room-gap">${row(w.up)}<li class="room-none">No available whole-number value</li>${row(w.dn)}</ul>
+      <p>No whole-number value is available between these players. Choose another rank or adjust a neighbouring value first.</p>`
+      : `<p><b>${esc(w.name)} can't move to ${esc(w.at)}</b>: it would change the value of ${w.stepped.map(s => `<b>${esc(s.name)}</b> (${fmt(s.from)} → ${fmt(s.to)})`).join(", ")}, who wasn't edited. Choose another rank or adjust a neighbouring value first.</p>`;
+    W_ROOM_TIER = w.tier;
+    edWarn(w.id, `<div class="room-body">${head}<p class="room-note">No changes have been made.${w.near ? ` Nearest rank with room: <b>${esc(w.near.at)}</b>.` : ""}</p></div>
+      <div class="eb-group">${w.near ? `<button class="btn primary" type="button" data-ed="room-move">Move to ${esc(w.near.at)}</button>` : ""}<button class="btn link" type="button" data-ed="close">OK</button></div>`);
+    const box = $("ed-warn"); box.dataset.rank = w.near ? String(w.near.n) : ""; box.dataset.kind = w.kind;
+  }
+
   // All view: move a player to overall rank targetRank
   // forceTier (overall tiers, Oct 14): dropped next to a player or on a tier header on the All view, he goes into that tier
-  function moveOverall(id, targetRank, opts, forceTier) {
+  function moveOverall(id, targetRank, opts, forceTier) { return guardedMove("overall", id, targetRank, forceTier, () => moveOverallRaw(id, targetRank, opts, forceTier)); }
+  function moveOverallRaw(id, targetRank, opts, forceTier) {
     editSession();
     const me = byId.get(id);
     if (!me || me.rank == null) return;
@@ -9899,7 +9995,8 @@ body.editing #panel-rankings table td.val { width: 220px; min-width: 0; }   /* r
     const now = byId.get(me.id);
     toast(`${me.name} is out for the season: #${now ? now.rank : order.length} overall, ${now ? now.posRank : ""}, value 0.`);
   }
-  function movePlayer(id, targetNum, forceTier) {
+  function movePlayer(id, targetNum, forceTier) { return guardedMove("pos", id, targetNum, forceTier, () => movePlayerRaw(id, targetNum, forceTier)); }
+  function movePlayerRaw(id, targetNum, forceTier) {
     editSession();
     const me = byId.get(id);
     if (!me || me.posNum == null) return;
@@ -10065,6 +10162,7 @@ body.editing #panel-rankings table td.val { width: 220px; min-width: 0; }   /* r
     }
     if (act === "move-rank") { const r = Number(box.dataset.rank); hideEdWarn(); moveOverall(id, r > me.rank ? r : r, { quiet: true }); return; }
     if (act === "recalc") { recalcPlayer(id); return; }
+    if (act === "room-move") { const r = Number(box.dataset.rank), k = box.dataset.kind; hideEdWarn(); const t = W_ROOM_TIER; if (r) { if (k === "pos") movePlayer(id, r, t != null ? t : undefined); else moveOverall(id, r, undefined, t != null ? t : undefined); } return; }
     if (act === "tier-cancel") { const t = box.dataset.tier; hideEdWarn(); if (t != null && me.posNum != null) movePlayer(id, me.posNum, t); return; }
   });
 
@@ -10209,7 +10307,18 @@ body.editing #panel-rankings table td.val { width: 220px; min-width: 0; }   /* r
     inp.max = String(t.max);
     $("mv-now").textContent = `Now #${me.rank ?? "–"} overall · ${me.posRank || me.pos}` + (me.tier !== "" && me.tier != null ? ` · ${isTagTier(me.tier) ? tierLabel(me.pos, me.tier) : "Tier " + me.tier}` : "");
     const to = $("mv-to"); to.textContent = t.error && inp.value !== "" ? t.error : t.text || `Type a rank from 1 to ${t.max}.`; to.classList.toggle("err", !!t.error && inp.value !== "");
-    $("mv-apply").disabled = !!t.error;
+    let blocked = false;
+    if (!t.error && editor.on) {   // tried before it's offered: a rank with no whole-number room is named here, and Move stays off
+      const id = me.id, n = t.n, r = MV.mode === "overall" ? guardedMove("overall", id, n, null, () => moveOverallRaw(id, n, { quiet: true }), true)
+        : guardedMove("pos", id, n, null, () => movePlayerRaw(id, n), true);
+      if (r.hit && !r.ok) {
+        const w = roomProblem(MV.mode, id, n, r.hit), near = nearestRoom(MV.mode, id, n, null);
+        to.textContent = (w.tight ? `Not enough room at ${w.at}: ${w.up.name} ${fmt(w.up.value)} / ${w.dn.name} ${fmt(w.dn.value)}, no whole-number value between them.` : `Can't move to ${w.at}: ${w.text}.`)
+          + (near ? ` Nearest rank with room: ${near.at}.` : "") + " Choose another rank or adjust a neighbouring value first.";
+        to.classList.add("err"); blocked = true;
+      }
+    }
+    $("mv-apply").disabled = !!t.error || blocked;
     const isOut = String(me.tier) === String(OUT_TIER);   // already out: the plain status; move him back with a rank
     $("mv-status-set").hidden = me.posNum == null || isOut; $("mv-status-out").hidden = !isOut;
     mvPlace();
@@ -11412,7 +11521,11 @@ body.editing #panel-rankings table td.val { width: 220px; min-width: 0; }   /* r
           const group = players.filter(p => p.pos === pos && p.posNum != null).sort((x, y) => x.posNum - y.posNum), rest = group.filter(p => p !== me);
           const to = ahead ? rest.indexOf(ahead) + 1 : rest.indexOf(behind), from = group.indexOf(me);
           const note = ahead && behind && rest.indexOf(behind) < rest.indexOf(ahead) ? `${b.label} ranks ${behind.name} ahead of ${ahead.name}, so he goes right behind ${ahead.name}` : "";
-          if (to !== from) { movePlayer(me.id, to + 1); done.push({ m, key: valueKey(me), note }); res.steps.push([m.sid, to + 1]); }
+          if (to !== from) {
+            const r = movePlayer(me.id, to + 1);   // refused (no whole-number room there): he stays, and the reason stops "Both formats"
+            if (r && r.ok === false) continue;
+            done.push({ m, key: valueKey(me), note }); res.steps.push([m.sid, to + 1]);
+          }
         }
       }
       const now = new Map(players.map(p => [valueKey(p), p])), moved = new Set(done.map(d => d.key));
@@ -11433,6 +11546,7 @@ body.editing #panel-rankings table td.val { width: 220px; min-width: 0; }   /* r
       Object.keys(TIER_EMPTY).forEach(k => delete TIER_EMPTY[k]); keep.empty.forEach(([k, v]) => { TIER_EMPTY[k] = v; });
     }
     if (res.csv !== csv) res.problems = validateRankings(res.csv, csv, res.touched, b);
+    if (res.refused) res.problems = [...res.refused.map(w => w.text), ...res.problems];
     return res;
   }
   // everything a preview showed and a two-board publish would write: this board's new order at the changed positions,
@@ -11455,6 +11569,7 @@ body.editing #panel-rankings table td.val { width: 220px; min-width: 0; }   /* r
     const o = plan.dest, has = k => { try { const v = JSON.parse(localStorage.getItem(boardKey(k, o)) || "null"); return !!v && Object.keys(v).length > 0; } catch (e) { return false; } };
     if (has("spm_local_edits")) return `This browser has unpublished ${o.label} edits. Publish or discard them on that board first, so they aren't mixed with these moves.`;
     if (has("spm_publish_pending")) return `An earlier ${o.label} publish from this browser isn't confirmed yet. Settle it on that board first.`;
+    if (plan.mirror.refused && plan.mirror.refused.length) return `${o.label} can't take ${plan.mirror.refused.length === 1 ? "this move" : "these moves"}: ${plan.mirror.refused.slice(0, 2).map(w => w.text).join("; ")}. Nothing has been published. Publish ${ACTIVE_BOARD.label} only, or adjust a neighbouring value on ${o.label} first.`;
     if (plan.mirror.problems.length) return `${o.label} can't take ${plan.mirror.applied.length === 1 ? "this move" : "these moves"} as ${plan.mirror.applied.length === 1 ? "it is" : "they are"}: ${plan.mirror.problems.slice(0, 2).join("; ")}. Make the move on ${o.label} by hand.`;
     if (!plan.mirror.applied.length) return plan.mirror.skipped.length ? `Nothing can be applied to ${o.label}: ${plan.mirror.skipped.map(x => `${x.name} (${x.why})`).join("; ")}.` : `${o.label} already has this order.`;
     return "";
@@ -11468,7 +11583,10 @@ body.editing #panel-rankings table td.val { width: 220px; min-width: 0; }   /* r
     $("apply-both-sub").textContent = `Apply the ${list} ordering change to ${A.label} and ${o.label}.`;
     $("apply-only-label").textContent = `${A.label} only`;
     $("apply-only-sub").textContent = `Keep ${o.label} unchanged.`;
-    $("apply-both").disabled = !!blocked; $("apply-both").checked = both; $("apply-only").checked = !both;
+    // Both formats unavailable: nothing is chosen for you; publishing this board alone is an explicit pick (Alan, Dec 2)
+    const only = APPLY.where === "only", picked = both || only;
+    $("apply-both").disabled = !!blocked; $("apply-both").checked = both; $("apply-only").checked = only;
+    $("apply-confirm").disabled = !picked;
     const flags = [];
     if (blocked) flags.push(blocked);
     else if (plan.mirror.skipped.length) flags.push(`${plural(plan.mirror.skipped.length, "player stays", "players stay")} where ${plan.mirror.skipped.length === 1 ? "he is" : "they are"} on ${o.label}: ${plan.mirror.skipped.map(s => `${s.name} (${s.why})`).join("; ")}.`);
@@ -11490,7 +11608,7 @@ body.editing #panel-rankings table td.val { width: 220px; min-width: 0; }   /* r
     if (plan.ch.status.length) html += `<p>Out for season and values of 0 are set on each board separately: ${plan.ch.status.map(s => esc(s.name)).join(", ")} ${plan.ch.status.length === 1 ? "is" : "are"} not changed on ${esc(o.label)}.</p>`;
     $("apply-box").innerHTML = html; $("apply-box").hidden = !APPLY.open;
     $("apply-toggle").setAttribute("aria-expanded", String(APPLY.open));
-    $("apply-confirm").textContent = both ? "Publish to both formats" : `Publish ${A.label} only`;
+    $("apply-confirm").textContent = both ? "Publish to both formats" : only ? `Publish ${A.label} only` : `Choose ${A.label} only to publish`;
   }
   function openApply(plan) {
     APPLY.plan = plan; APPLY.where = "both"; APPLY.open = true; $("apply-error").textContent = "";
@@ -11502,7 +11620,9 @@ body.editing #panel-rankings table td.val { width: 220px; min-width: 0; }   /* r
   $("apply-cancel").addEventListener("click", () => { $("apply-dialog").close(); toast("Nothing was published. Your edits are still saved in this browser."); });
   $("apply-confirm").addEventListener("click", () => {
     const plan = APPLY.plan; if (!plan) return;
-    const both = APPLY.where === "both" && !applyBlocked(plan);
+    const blocked = applyBlocked(plan);
+    if (APPLY.where !== "only" && (APPLY.where !== "both" || blocked)) { renderApply(); return; }   // never fall back to one board silently
+    const both = APPLY.where === "both";
     $("apply-dialog").close(); APPLY.plan = null;
     publishLive({ both, key: plan.key });
   });
@@ -11539,7 +11659,7 @@ body.editing #panel-rankings table td.val { width: 220px; min-width: 0; }   /* r
       if (!(choice && typeof choice === "object" && "both" in choice)) {
         choice = null;
         const plan = other && !applyOff() ? applyPlanNow() : null;
-        if (plan && plan.ch.positions.length && (plan.mirror.applied.length || plan.mirror.skipped.length)) { editor.saving = false; updateEditorBar(); openApply(plan); return; }
+        if (plan && plan.ch.positions.length && (plan.mirror.applied.length || plan.mirror.skipped.length || (plan.mirror.refused || []).length)) { editor.saving = false; updateEditorBar(); openApply(plan); return; }
       }
       const both = !!(choice && choice.both && other);
       const count = Object.keys(localEdits).length;
