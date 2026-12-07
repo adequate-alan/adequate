@@ -91,6 +91,8 @@ with sync_playwright() as p:
         pg.route(re.compile(re.escape(BASE) + r"/(index\.html)?([?#].*)?$"), lambda r: r.fulfill(status=200, content_type="text/html; charset=utf-8", body=repo.read("index.html")))
         pg.route(re.compile(re.escape(BASE) + r"/data/(rank_history\.json|rank_snapshots/|boards/ppr/).*"), lambda r: (lambda b: r.fulfill(status=200, content_type="application/json", body=b) if b is not None else r.fulfill(status=404, body=""))(
             repo.read(r.request.url.split(BASE + "/")[1].split("?")[0])))
+        # the sync mechanics on their own: no recorded board difference holds a player in place (tests/board_consistency_check.py covers overrides)
+        pg.route(re.compile(re.escape(BASE) + r"/data/board_overrides\.json.*"), lambda r: r.fulfill(status=200, content_type="application/json", body='{"version": 1, "overrides": []}'))
         init = "window.__SPM_TEST_HOOKS = true;"
         if token: init += " localStorage.setItem('spm_editor_token', 'test-token');"
         if board: init += f" localStorage.setItem('spm_edit_board', '{board}'); localStorage.setItem('spm_rk_board', '{board}');"

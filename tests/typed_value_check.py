@@ -3,8 +3,8 @@
 Found while verifying free editing on both boards: D'Andre Swift typed at 4,945, another RB moved past him before
 saving, and Swift read 4,836 with no notice. A typed value was anchored at the curve of the spot he held when it was
 typed, and another player moving past him shifts that spot by one. Now the typed value is kept exactly while he doesn't
-move himself; the mover still follows the curve; a typed value that can't be kept (no whole number left between his
-neighbours) or whose player changes tier is said in the notice, never silent.
+move himself; the mover still follows the curve; when no whole number is left beside a typed value the nearest untyped
+values are nudged instead (Dec 7), named in the notice, and a player whose tier changes is said in the notice, never silent.
 
 The page's real editor and publishing code runs against an in-memory GitHub repository (tests/gh_mock.py) holding this
 checkout's files. Players are picked from the board as it is, so a rankings publish never breaks the suite.
@@ -174,8 +174,10 @@ with sync_playwright() as p:
         edit("setValue", X["id"], up["value"] - 1)
         ok(cur(X["sid"])["value"] == up["value"] - 1, f"{L}: typed one point under {up['name']} ({up['value'] - 1})")
         edit("moveOverall", m["id"], xr["rank"]); t6 = toast(); c6 = by_sid(board())
-        ok(c6[m["sid"]]["rank"] == xr["rank"] and c6[X["sid"]]["value"] != up["value"] - 1, f"{L}: {m['name']} moved between them: no whole number left, his value steps to {c6[X['sid']]['value']}")
-        ok(X["name"] in t6 and "typed value" in t6 and f"{up['value'] - 1:,}" in t6, f"{L}: …and the notice says so ({t6[-110:]!r})")
+        # Dec 7 (Alan): no whole number left makes room by nudging the nearest untyped values; a typed value is never nudged
+        ok(c6[m["sid"]]["rank"] == xr["rank"] and c6[X["sid"]]["value"] == up["value"] - 1 and c6[up["sid"]]["value"] > up["value"],
+           f"{L}: {m['name']} moved between them: no whole number left, the typed {up['value'] - 1:,} stays and {up['name']} steps {up['value']:,} → {c6[up['sid']]['value']:,}")
+        ok("Made room for " + m["name"] in t6 and up["name"] in t6 and X["name"] not in t6.split(":", 1)[-1], f"{L}: …and the notice names the nudge ({t6[-110:]!r})")
         vals = [r["value"] for r in board()]
         ok(all(a > b or (a == 0 and b == 0) for a, b in zip(vals, vals[1:])), f"{L}: values still run strictly down the board")
         pg.click("#eb-cancel"); pg.wait_for_timeout(500)

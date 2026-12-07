@@ -446,7 +446,9 @@ try:
     def repo_copy():
         d = os.path.join(tmp, "copy"); shutil.rmtree(d, ignore_errors=True)
         subprocess.run(["git", "clone", "-q", "--no-hardlinks", ROOT, d], check=True)
-        for f in ("tests/static_check.py", "pipeline/board_consistency.py", "data/board_overrides.json"): shutil.copy(os.path.join(ROOT, f), os.path.join(d, f))
+        for f in ("tests/static_check.py", "pipeline/board_consistency.py"): shutil.copy(os.path.join(ROOT, f), os.path.join(d, f))
+        # no recorded differences: the live overrides describe the live boards, not the fixture pair below
+        open(os.path.join(d, "data/board_overrides.json"), "w").write(json.dumps({"version": 1, "note": "test", "overrides": []}))
         # the two boards as a consistent pair (§2.16d), so these checks never depend on whether today's live boards agree
         page = open(os.path.join(ROOT, "index.html")).read()
         for name, fx in (("RANKINGS_CSV", "after.csv"), ("RANKINGS_CSV_PPR", "ppr.csv")):

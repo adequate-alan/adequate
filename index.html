@@ -6311,7 +6311,8 @@ body.editing #panel-rankings table td.val { width: 220px; min-width: 0; }   /* r
     const fixedVal = new Map();
     items.forEach(o => {
       const t = touch.get(o.k), b = base.get(o.k);
-      if (t) { o.free = true; o.value = t.pv > 0 && o.p.curve != null ? t.v * o.p.curve / t.pv : t.v; o.exact = !!t.edit && (o.p.curve == null || Math.abs(o.p.curve - t.pv) < 1e-9); }
+      if (t && t.model) o.free = true;   // back from Out for season (Dec 7): valued from the curve at his spot, at his neighbours' level
+      else if (t) { o.free = true; o.value = t.pv > 0 && o.p.curve != null ? t.v * o.p.curve / t.pv : t.v; o.exact = !!t.edit && (o.p.curve == null || Math.abs(o.p.curve - t.pv) < 1e-9); }
       else if (b != null && isFinite(b)) { o.value = b; fixedVal.set(o.k, b); }
       else o.free = true;
     });
@@ -6332,11 +6333,39 @@ body.editing #panel-rankings table td.val { width: 220px; min-width: 0; }   /* r
     items.forEach(o => { if (o.exact) o.free = false; });   // a value you set at his current spot is kept exactly (it was checked to fit)
     keepOverallOrder(items);
     // whole numbers, strictly down the board (only 0s may tie): free players take the room between their fixed
-    // neighbours; only when there is no whole-number room left does a fixed player below step down a point
+    // neighbours. When there is no whole number left (Shough 1,664 / Loveland 1,663), the fewest neighbours are
+    // nudged a point or two to make room (Alan, Dec 7: "reallocate the values just slightly"): the players above
+    // step up or the players below step down, whichever changes fewer players and fewer points; order is kept and
+    // a value of 0 is never moved. They are derived from the move, so undoing it gives every value back.
     const out = items.map(o => Math.max(0, Math.round(o.value)));
+    const nudgeRoom = (i, j, need) => {
+      let best = null;
+      for (let u = 0; u <= need; u++) {
+        const d = need - u, t = out.slice(); let ok = true;
+        if (u) {
+          if (i === 0 || t[i - 1] <= 0) continue;
+          t[i - 1] += u;
+          for (let m = i - 2; m >= 0; m--) { if (t[m] > t[m + 1]) break; t[m] = t[m + 1] + 1; }
+        }
+        if (d) {
+          if (j >= t.length || t[j] <= 0) continue;
+          t[j] -= d; if (t[j] <= 0) ok = false;
+          for (let m = j + 1; ok && m < t.length; m++) { if (t[m] <= 0 || t[m] < t[m - 1]) break; t[m] = t[m - 1] - 1; if (t[m] <= 0) ok = false; }
+        }
+        if (!ok) continue;
+        let n = 0, pts = 0; t.forEach((v, m) => { if (v !== out[m]) { n++; pts += Math.abs(v - out[m]); if (items[m].exact) ok = false; } });   // a value you typed stays exact
+        if (!ok) continue;
+        const c = [n, pts, u];   // fewest players, then fewest points, then lower the ones below rather than lift the ones above
+        if (!best || c[0] < best.c[0] || (c[0] === best.c[0] && (c[1] < best.c[1] || (c[1] === best.c[1] && c[2] < best.c[2])))) best = { c, t };
+      }
+      if (best) best.t.forEach((v, m) => { out[m] = v; });
+    };
     for (let i = 0; i < items.length;) {
       if (!items[i].free) { i++; continue; }
       let j = i; while (j < items.length && items[j].free) j++;
+      { const n0 = j - i, hi0 = i > 0 ? out[i - 1] : Infinity, lo0 = j < items.length ? out[j] : 0;
+        const want = items.slice(i, j).some(o => o.value >= 0.5);   // a free run headed for 0 needs no room
+        if (want && hi0 !== Infinity) { const need = lo0 > 0 ? n0 - (hi0 - lo0 - 1) : n0 - (hi0 - 1); if (need > 0) nudgeRoom(i, j, need); } }
       const hi = i > 0 ? out[i - 1] : Infinity, lo = j < items.length ? out[j] : 0, n = j - i;
       if (lo > 0 ? hi - lo - 1 >= n : true) {
         for (let m = i; m < j; m++) out[m] = Math.min(out[m], hi === Infinity ? Infinity : hi - (m - i + 1));
@@ -7209,7 +7238,7 @@ body.editing #panel-rankings table td.val { width: 220px; min-width: 0; }   /* r
     return `<div class="valbar stack" style="--c: var(--${p.pos.toLowerCase()}, var(--ink))">
       <div class="track"><div class="fill" style="width:${pct.toFixed(1)}%"></div></div>
       <button class="num-btn" type="button" data-id="${p.id}" aria-label="Edit the value of ${esc(p.name)}">${fmt(p.value)}</button>
-      <span class="val-extra">${REVALUED.has(p.id) ? `<span class="rv-tag" title="His value follows his new spot (players who only shifted keep theirs)">Revalued</span>` : ""}</span></div>`;
+      <span class="val-extra">${REVALUED.has(p.id) ? `<span class="rv-tag" title="His value follows his new spot (players who only shifted keep theirs)">Revalued</span>` : NUDGED && NUDGED.has(valueKey(p)) ? `<span class="rv-tag nudge-tag" title="Nudged from ${fmt(NUDGED.get(valueKey(p))[0])} to make whole-number room for a player moved next to him; undoing that move gives his value back">Nudged</span>` : ""}</span></div>`;
   }
 
 
@@ -9362,6 +9391,7 @@ body.editing #panel-rankings table td.val { width: 220px; min-width: 0; }   /* r
   const CSV_RE = new RegExp(`(const ${ACTIVE_BOARD.block} = \`\\n)([\\s\\S]*?)(\\n\`;)`);   // this board's block, exactly one
   const EDIT_COLS = ["rank", "pos_rank", "tier", "value", "source", "tier_name"];
   const LOCAL_KEY = boardKey("spm_local_edits");
+  var NUDGED = NUDGED || new Map();   // valueKey → [published value, value now] for players nobody edited whose value a move nudged
   var LAST_FIT = null;   // the last stateValues result (proposed values, tail steps)
   let publishedCsv = boardCsv(ACTIVE_BOARD).trim();   // what everyone sees on the live site
   // savedCsv = published + edits saved in this browser; draft = unsaved work on top of that
@@ -9379,10 +9409,7 @@ body.editing #panel-rankings table td.val { width: 220px; min-width: 0; }   /* r
   var MIRRORING = null;   // set while another board's moves are worked out (mirrorOn): no drawing, no notices
   function rebuild() {
     LAST_FIT = reprice();
-    if (MOVE_GUARD) {   // a move being tried (guardedMove): stop here, before anything is drawn, when it can't stand or is only a trial
-      const G = MOVE_GUARD, bad = fitBreaks(LAST_FIT).filter(k => !G.before.has(k));
-      if (bad.length || G.dry) { G.hit = { bad, fit: LAST_FIT, players: LAST_FIT.players }; throw G; }
-    }
+    NUDGED = nudgeMap(LAST_FIT);
     players = LAST_FIT.players; LAST_FIT.players = null;
     byId = new Map(players.map(p => [p.id, p]));
     maxValue = Math.max(1, ...players.map(p => p.value));
@@ -9941,89 +9968,36 @@ body.editing #panel-rankings table td.val { width: 220px; min-width: 0; }   /* r
   const overallOrder = () => players.filter(p => isPlayerRow(p) && p.rank != null).sort((a, b) => a.rank - b.rank);
 
 
-  /* A move with no whole-number room is refused, never forced (Alan, Dec 2: "Choose A: Refuse and explain"). Values are
-     whole numbers strictly down the board, so a player dropped between two neighbours one point apart (Shough 1,664 /
-     Loveland 1,663) has no value of his own there, and the fit used to step a player nobody edited down a point, only
-     for the publish check to refuse it later. Now every move (drag, arrows, Move to rank, a tier drop, and the other
-     board's moves in "Apply to both formats") is tried first: when it would change the value of a player without an
-     edit of his own beyond the whole-point tail steps the publish allows (5 points, under 1,000), it is refused before
-     anything changes: the board, the unsaved edits, the undo bookkeeping and the save state stay exactly as they were,
-     and a notice names both neighbours, their values and the nearest rank with room. The valuation is unchanged. */
+  /* A move with no whole-number room nudges its neighbours, never refused (Alan, Dec 7, replacing the Dec 2 refusal:
+     "it should reallocate the values just slightly to make it fit"). Values are whole numbers strictly down the board,
+     so a player moved between two neighbours one point apart (Fant 29 / Njoku 28) has no value of his own there:
+     stateValues steps the fewest neighbours a point or two (up above him or down below him, order kept, 0 never moved).
+     Those nudges are derived from the move: undoing it gives every value back, and the move's toast and a Nudged tag
+     on each row say who moved and by how much. */
   var MOVE_GUARD = null;
-  /* untouched players whose value a fit changed. A move never steps anyone it didn't touch, at any value (Alan, Dec 2:
-     "the integer constraint exists regardless of how valuable the players are"): 796 / 795 is refused like 1,664 / 1,663.
-     The publish check's small tail allowance stays for Recalculate Auto players, which isn't a move. */
+  // untouched players whose value the current fit changed (the nudges), against the published board
   function fitBreaks(fit) {
     if (!fit || !fit.moved || !fit.moved.length) return [];
     const base = pubState().base;
     return fit.moved.filter(k => { const a = base.get(k), b = fit.values.get(k); return a != null && b != null && a !== b; });
   }
-  function editSnap() {
-    const S = EDIT_SESSION, mapA = m => new Map([...m].map(([k, v]) => [k, Array.isArray(v) ? v.slice() : v]));
-    return { head: draft.head.slice(), rows: draft.rows.map(r => r.slice()), session: EDIT_SESSION,
-      S: S && { ...S, touch: new Map(S.touch), memo: mapA(S.memo), drops: mapA(S.drops), moves: mapA(S.moves), base: new Map(S.base), pinned: new Set(S.pinned), kept: new Set(S.kept), autoRecalc: new Set(S.autoRecalc) },
-      touch: new Map([...touchDraft].map(([k, v]) => [k, { ...v }])), revalued: [...REVALUED], recalc: [...RECALC_TAG],
-      empty: Object.entries(TIER_EMPTY).map(([k, v]) => [k, v.map(x => ({ ...x }))]), players, byId, maxValue, LAST_FIT };
+  function nudgeMap(fit) {
+    const base = pubState().base;
+    return new Map(fitBreaks(fit).map(k => [k, [base.get(k), fit.values.get(k)]]));
   }
-  function editRestore(s) {
-    draft.head = s.head; draft.rows = s.rows; EDIT_SESSION = s.S; touchDraft = s.touch;
-    REVALUED.clear(); s.revalued.forEach(x => REVALUED.add(x)); RECALC_TAG.clear(); s.recalc.forEach(x => RECALC_TAG.add(x));
-    Object.keys(TIER_EMPTY).forEach(k => delete TIER_EMPTY[k]); s.empty.forEach(([k, v]) => { TIER_EMPTY[k] = v; });
-    ({ players, byId, maxValue, LAST_FIT } = s);
-  }
-  // kind "overall" (moveOverall) or "pos" (movePlayer); dry: only try it (the board is put back either way)
-  function guardedMove(kind, id, n, forceTier, run, dry) {
-    if (MOVE_GUARD) return run();   // nested: the outer move decides
-    const snap = editSnap(), G = MOVE_GUARD = { before: new Set(fitBreaks(LAST_FIT)), dry: !!dry, hit: null };
-    try { run(); }
-    catch (e) { if (e !== G) throw e; }
-    finally { MOVE_GUARD = null; }
-    if (!G.hit) return { ok: true, same: true };   // nothing to rebuild (a move onto his own spot)
-    if (dry) { editRestore(snap); return { ok: !G.hit.bad.length, hit: G.hit }; }
-    if (!G.hit.bad.length) return { ok: true };
-    editRestore(snap);
-    const why = roomProblem(kind, id, n, G.hit);
-    if (MIRRORING) { (MIRRORING.refused || (MIRRORING.refused = [])).push(why); return { ok: false, why }; }
-    why.near = nearestRoom(kind, id, n, forceTier); why.tier = forceTier != null ? String(forceTier) : null;
-    renderRankings();   // a drop already showed him in the new slot: back where he was
-    roomNotice(why);
-    return { ok: false, why };
-  }
-  // what stops it: his neighbours at the new spot, and the players nobody edited whose value would have to change
-  function roomProblem(kind, id, n, hit) {
-    const me = byId.get(id), L = hit.players.filter(p => isPlayerRow(p) && p.rank != null).sort((a, b) => a.rank - b.rank);
-    const i = L.findIndex(p => p.id === id), was = p => p && (byId.get(p.id) || p);
-    const up = was(L[i - 1]), dn = was(L[i + 1]), keys = new Set(hit.bad);
-    const stepped = players.filter(p => keys.has(valueKey(p))).map(p => ({ name: p.name, from: p.value, to: hit.fit.values.get(valueKey(p)) }));
-    const at = kind === "overall" ? `#${n}` : `${me ? me.pos : ""}${n}`;
-    return { id, kind, n, at, name: me ? me.name : "", up: up && { name: up.name, value: up.value, rank: up.rank }, dn: dn && { name: dn.name, value: dn.value, rank: dn.rank },
-      tight: !!(up && dn && up.value - dn.value < 2), stepped,
-      text: up && dn && up.value - dn.value < 2 ? `no whole number left between ${up.name} (${fmt(up.value)}) and ${dn.name} (${fmt(dn.value)}) for ${me ? me.name : "him"} at ${at}`
-        : `${me ? me.name : "he"} at ${at} would change the value of ${stepped.map(s => `${s.name} (${fmt(s.from)} → ${fmt(s.to)})`).join(", ")}, who wasn't edited` };
-  }
-  // the closest rank (in the same terms as the move) where he fits; tried the same way, so it is a rank that works
-  function nearestRoom(kind, id, n, forceTier) {
-    const me = byId.get(id); if (!me) return null;
-    const max = kind === "overall" ? overallOrder().length : players.filter(p => p.pos === me.pos && p.posNum != null).length, cur = kind === "overall" ? me.rank : me.posNum;
-    const t0 = performance.now();
-    for (let d = 1; d < max && performance.now() - t0 < 400; d++) for (const c of [n - d, n + d]) {
-      if (c < 1 || c > max || c === cur) continue;
-      const r = kind === "overall" ? guardedMove(kind, id, c, forceTier, () => moveOverallRaw(id, c, { quiet: true }, forceTier), true)
-        : guardedMove(kind, id, c, forceTier, () => movePlayerRaw(id, c, forceTier), true);
-      if (r.ok && !r.same) return { n: c, at: kind === "overall" ? `#${c}` : `${me.pos}${c}` };
+  const nudgeName = k => { const p = players.find(q => valueKey(q) === k); return p ? p.name : k.split("|")[0]; };
+  const nudgeText = list => list.slice(0, 4).map(([k, [a, b]]) => `${nudgeName(k)} ${fmt(a)} → ${fmt(b)}`).join(", ") + (list.length > 4 ? ` and ${list.length - 4} more` : "");
+  // kind "overall" (moveOverall) or "pos" (movePlayer)
+  function guardedMove(kind, id, n, forceTier, run) {
+    if (MOVE_GUARD) return run();   // nested: the outer move reports
+    const before = NUDGED; MOVE_GUARD = true;
+    try { run(); } finally { MOVE_GUARD = null; }
+    const fresh = [...NUDGED].filter(([k, v]) => { const w = before.get(k); return !w || w[1] !== v[1]; });
+    if (fresh.length && !MIRRORING) {
+      const me = byId.get(id);
+      toast(`Made room for ${me ? me.name : "him"} at ${kind === "overall" ? "#" + n : (me ? me.pos : "") + n}: ${nudgeText(fresh)} (no whole number was left between his neighbours).`, 10000);
     }
-    return null;
-  }
-  let W_ROOM_TIER = null;   // a refused tier move: its Move to #N keeps the tier it asked for (the move nearestRoom tried)
-  function roomNotice(w) {
-    const row = x => x ? `<li><b>${esc(x.name)}</b> ${fmt(x.value)}</li>` : "";
-    const head = w.tight ? `<p><b>Not enough room at ${esc(w.at)}</b> for ${esc(w.name)}:</p><ul class="room-gap">${row(w.up)}<li class="room-none">No available whole-number value</li>${row(w.dn)}</ul>
-      <p>No whole-number value is available between these players. Choose another rank or adjust a neighbouring value first.</p>`
-      : `<p><b>${esc(w.name)} can't move to ${esc(w.at)}</b>: it would change the value of ${w.stepped.map(s => `<b>${esc(s.name)}</b> (${fmt(s.from)} → ${fmt(s.to)})`).join(", ")}, who wasn't edited. Choose another rank or adjust a neighbouring value first.</p>`;
-    W_ROOM_TIER = w.tier;
-    edWarn(w.id, `<div class="room-body">${head}<p class="room-note">No changes have been made.${w.near ? ` Nearest rank with room: <b>${esc(w.near.at)}</b>.` : ""}</p></div>
-      <div class="eb-group">${w.near ? `<button class="btn primary" type="button" data-ed="room-move">Move to ${esc(w.near.at)}</button>` : ""}<button class="btn link" type="button" data-ed="close">OK</button></div>`);
-    const box = $("ed-warn"); box.dataset.rank = w.near ? String(w.near.n) : ""; box.dataset.kind = w.kind;
+    return { ok: true, nudged: fresh };
   }
 
   // All view: move a player to overall rank targetRank
@@ -10041,6 +10015,8 @@ body.editing #panel-rankings table td.val { width: 220px; min-width: 0; }   /* r
       return;
     }
     order.splice(from, 1); order.splice(to, 0, me);
+    if (forceTier == null && returnsOut(me, "rank", to + 1)) { writeOrder(order, me, String(OUT_TIER), opts); settleOut(me); return; }
+    if (forceTier == null) { const P = order.filter(p => p.pos === me.pos && p.posNum != null), j = P.indexOf(me); if (leavesOut(me, P[j - 1], P[j + 1])) leaveOut(me, P[j - 1], P[j + 1]); }
     writeOrder(order, me, forceTier != null ? String(forceTier) : null, opts);
   }
 
@@ -10059,6 +10035,31 @@ body.editing #panel-rankings table td.val { width: 220px; min-width: 0; }   /* r
     const ps = loadPlayers(tableToCsv(t)), r = stateValues(ps, pubState().base, touchDraft);
     touchDraft = saved;
     return r.proposed.get(valueKey(me));
+  }
+  /* Back from Out for season (Alan, Dec 7: "move someone from out for the season and remove that tag and move them
+     freely if they somehow come back"). A player in Out for season moved to a spot among ranked players (neither
+     neighbour at his position in a tag tier) leaves the tag: his tier comes from his new neighbours and his value from
+     the position curve at his new spot at the level of the players around him (the way a new row is valued), not the
+     0 he had. Moved within the Out for season block he stays out. */
+  function leavesOut(me, above, below) {
+    return String(me.tier) === String(OUT_TIER) && !!(above || below) && ![above, below].some(q => q && isTagTier(q.tier));
+  }
+  function leaveOut(me, above, below) {
+    const S = editSession(), nb = above || below;
+    S.base.set(me.id, String(nb.tier)); S.pinned.delete(me.id);
+    touchDraft.set(valueKey(me), { v: null, pv: null, edit: false, model: true });
+  }
+  /* …and moved straight back to the spot he was published at, he is out for the season again, exactly as published
+     (value 0, no edit of his own), so a move and its undo leave the board as it was. */
+  function returnsOut(me, col, at) {
+    const S = editSession(), x = S.refRow.get(me.id);
+    return !!x && S.base0.get(me.id) === String(OUT_TIER) && String(me.tier) !== String(OUT_TIER) && String(x[colOf(S.refTable, col)]) === String(at);
+  }
+  function settleOut(me) {
+    const S = editSession(), k = valueKey(me), t = touchDraft.get(k);
+    S.base.set(me.id, String(OUT_TIER)); S.pinned.delete(me.id);
+    if (t && t.model) touchDraft.delete(k);
+    pruneRevalued(); rebuild();
   }
   /* Out for season (Alan, Oct 6): a tag tier every position has, always shown at the bottom of each position tab.
      Putting a player there sends him to the very bottom of the board with a value of 0 (a 0 higher up would pull
@@ -10081,12 +10082,20 @@ body.editing #panel-rankings table td.val { width: 220px; min-width: 0; }   /* r
     const from = group.indexOf(me), to = Math.max(0, Math.min(group.length - 1, targetNum - 1));
     if (from === to && (forceTier == null || String(forceTier) === String(me.tier))) return;
     const newGroup = group.filter(p => p !== me); newGroup.splice(to, 0, me);
+    if (from !== to && forceTier == null && returnsOut(me, "pos_rank", to + 1)) {   // back at his published spot: out again
+      const order = overallOrder(), slots = order.map((p, k) => p.pos === me.pos ? k : -1).filter(k => k >= 0);
+      if (slots.length !== newGroup.length) return;
+      slots.forEach((k, n) => { order[k] = newGroup[n]; });
+      writeOrder(order, me, String(OUT_TIER)); settleOut(me); return;
+    }
+    const back = from !== to && forceTier == null && leavesOut(me, newGroup[to - 1], newGroup[to + 1]);
+    if (back) leaveOut(me, newGroup[to - 1], newGroup[to + 1]);
     // the position keeps its overall spots (tag tiers, and the first estimate of his new value)
     const order = overallOrder(), slots = order.map((p, k) => p.pos === me.pos ? k : -1).filter(k => k >= 0);
     if (slots.length !== newGroup.length) return;
     slots.forEach((k, n) => { order[k] = newGroup[n]; });
     const tier = forceTier != null ? String(forceTier)
-      : isTagTier(me.tier) ? String(me.tier) : (deriveTiers(scopeAll() ? order.filter(p => inTier(p, "ALL")) : newGroup, me, false).get(me.id) ?? String(me.tier));
+      : isTagTier(me.tier) && !back ? String(me.tier) : (deriveTiers(scopeAll() ? order.filter(p => inTier(p, "ALL")) : newGroup, me, false).get(me.id) ?? String(me.tier));
     const F = forceTier != null ? tier : null;   // a dropped-into tier is deliberate; an arrow move's tier is derived
     if (from === to) { writeOrder(overallOrder(), me, F, { sameRankTier: true }); return; }   // a new tier, same spot: rank kept
     if (isTagTier(tier) || me.rank == null) { writeOrder(order, me, F); return; }
@@ -10238,7 +10247,6 @@ body.editing #panel-rankings table td.val { width: 220px; min-width: 0; }   /* r
     }
     if (act === "move-rank") { const r = Number(box.dataset.rank); hideEdWarn(); moveOverall(id, r > me.rank ? r : r, { quiet: true }); return; }
     if (act === "recalc") { recalcPlayer(id); return; }
-    if (act === "room-move") { const r = Number(box.dataset.rank), k = box.dataset.kind; hideEdWarn(); const t = W_ROOM_TIER; if (r) { if (k === "pos") movePlayer(id, r, t != null ? t : undefined); else moveOverall(id, r, undefined, t != null ? t : undefined); } return; }
     if (act === "tier-cancel") { const t = box.dataset.tier; hideEdWarn(); if (t != null && me.posNum != null) movePlayer(id, me.posNum, t); return; }
   });
 
@@ -10383,18 +10391,7 @@ body.editing #panel-rankings table td.val { width: 220px; min-width: 0; }   /* r
     inp.max = String(t.max);
     $("mv-now").textContent = `Now #${me.rank ?? "–"} overall · ${me.posRank || me.pos}` + (me.tier !== "" && me.tier != null ? ` · ${isTagTier(me.tier) ? tierLabel(me.pos, me.tier) : "Tier " + me.tier}` : "");
     const to = $("mv-to"); to.textContent = t.error && inp.value !== "" ? t.error : t.text || `Type a rank from 1 to ${t.max}.`; to.classList.toggle("err", !!t.error && inp.value !== "");
-    let blocked = false;
-    if (!t.error && editor.on) {   // tried before it's offered: a rank with no whole-number room is named here, and Move stays off
-      const id = me.id, n = t.n, r = MV.mode === "overall" ? guardedMove("overall", id, n, null, () => moveOverallRaw(id, n, { quiet: true }), true)
-        : guardedMove("pos", id, n, null, () => movePlayerRaw(id, n), true);
-      if (r.hit && !r.ok) {
-        const w = roomProblem(MV.mode, id, n, r.hit), near = nearestRoom(MV.mode, id, n, null);
-        to.textContent = (w.tight ? `Not enough room at ${w.at}: ${w.up.name} ${fmt(w.up.value)} / ${w.dn.name} ${fmt(w.dn.value)}, no whole-number value between them.` : `Can't move to ${w.at}: ${w.text}.`)
-          + (near ? ` Nearest rank with room: ${near.at}.` : "") + " Choose another rank or adjust a neighbouring value first.";
-        to.classList.add("err"); blocked = true;
-      }
-    }
-    $("mv-apply").disabled = !!t.error || blocked;
+    $("mv-apply").disabled = !!t.error;
     const isOut = String(me.tier) === String(OUT_TIER);   // already out: the plain status; move him back with a rank
     $("mv-status-set").hidden = me.posNum == null || isOut; $("mv-status-out").hidden = !isOut;
     mvPlace();
@@ -11120,13 +11117,13 @@ body.editing #panel-rankings table td.val { width: 220px; min-width: 0; }   /* r
   function readTouch() {
     try {
       const o = JSON.parse(localStorage.getItem(TOUCH_KEY) || "null");
-      if (o && typeof o === "object") return new Map(Object.entries(o).map(([k, a]) => [k, { v: Number(a[0]), pv: Number(a[1]), edit: !!a[2] }]));
+      if (o && typeof o === "object") return new Map(Object.entries(o).map(([k, a]) => [k, a[3] ? { v: null, pv: null, edit: false, model: true } : { v: Number(a[0]), pv: Number(a[1]), edit: !!a[2] }]));
     } catch (e) {}
     return null;
   }
   function writeTouch(m) {
     try {
-      if (m.size) localStorage.setItem(TOUCH_KEY, JSON.stringify(Object.fromEntries([...m].map(([k, t]) => [k, [t.v, t.pv, t.edit ? 1 : 0]]))));
+      if (m.size) localStorage.setItem(TOUCH_KEY, JSON.stringify(Object.fromEntries([...m].map(([k, t]) => [k, t.model ? [0, 0, 0, 1] : [t.v, t.pv, t.edit ? 1 : 0]]))));
       else localStorage.removeItem(TOUCH_KEY);
     } catch (e) {}
   }
@@ -11685,7 +11682,7 @@ body.editing #panel-rankings table td.val { width: 220px; min-width: 0; }   /* r
      { csv, applied: [{ sid, key, name, pos, from, to, note }], skipped: [{ sid, name, pos, why }], values: [{ name, pos, from, to }]
        (players other than the movers whose value changes), shifted (others whose rank or position rank changes), touched }. */
   function mirrorOn(b, csv, ch, src = ACTIVE_BOARD) {
-    const keep = { ACTIVE_BOARD, CALC_BOARD, publishedCsv, savedCsv, draft, localEdits, touchSaved, touchDraft, PUB_STATE, EDIT_SESSION, SESSION_AT_SAVE, players, byId, maxValue, LAST_FIT,
+    const keep = { ACTIVE_BOARD, CALC_BOARD, publishedCsv, savedCsv, draft, localEdits, touchSaved, touchDraft, PUB_STATE, EDIT_SESSION, SESSION_AT_SAVE, players, byId, maxValue, LAST_FIT, nudged: NUDGED,
       revalued: [...REVALUED], recalc: [...RECALC_TAG], empty: Object.entries(TIER_EMPTY) };
     const res = { csv, applied: [], skipped: [], values: [], shifted: 0, touched: new Set(), problems: [], steps: [], tierBlocked: "" }, done = [];
     try {
@@ -11713,7 +11710,7 @@ body.editing #panel-rankings table td.val { width: 220px; min-width: 0; }   /* r
           const to = ahead ? rest.indexOf(ahead) + 1 : rest.indexOf(behind), from = group.indexOf(me);
           const note = ahead && behind && rest.indexOf(behind) < rest.indexOf(ahead) ? `${b.label} ranks ${behind.name} ahead of ${ahead.name}, so he goes right behind ${ahead.name}` : "";
           if (to !== from) {
-            const r = movePlayer(me.id, to + 1);   // refused (no whole-number room there): he stays, and the reason stops "Both formats"
+            const r = movePlayer(me.id, to + 1);   // no whole-number room there: neighbours on that board are nudged (Dec 7), listed in the preview
             if (r && r.ok === false) continue;
             done.push({ m, key: valueKey(me), note }); res.steps.push([m.sid, to + 1]);
           }
@@ -11768,13 +11765,14 @@ body.editing #panel-rankings table td.val { width: 220px; min-width: 0; }   /* r
         else if (f.rank !== p.rank || f.pos_rank !== p.posNum) res.shifted++;
       });
       const edits = diffEdits(csv, draft);
-      res.touched = new Set([...touchDraft.keys(), ...moved]);
+      res.touched = new Set([...touchDraft.keys(), ...moved, ...fitBreaks(LAST_FIT)]);   // nudged neighbours too (Dec 7)
       if (Object.keys(edits).length) res.csv = tableToCsv(applyEdits(csv, edits));   // only the fields that changed, as a publish writes them
     } finally {
       MIRRORING = null;
       ({ ACTIVE_BOARD, CALC_BOARD, publishedCsv, savedCsv, draft, localEdits, touchSaved, touchDraft, PUB_STATE, EDIT_SESSION, SESSION_AT_SAVE, players, byId, maxValue, LAST_FIT } = keep);
       REVALUED.clear(); keep.revalued.forEach(x => REVALUED.add(x)); RECALC_TAG.clear(); keep.recalc.forEach(x => RECALC_TAG.add(x));
       Object.keys(TIER_EMPTY).forEach(k => delete TIER_EMPTY[k]); keep.empty.forEach(([k, v]) => { TIER_EMPTY[k] = v; });
+      NUDGED = keep.nudged;
     }
     if (res.csv !== csv) res.problems = validateRankings(res.csv, csv, res.touched, b);
     if (res.refused) res.problems = [...res.refused.map(w => w.text), ...res.problems];
@@ -11924,7 +11922,7 @@ body.editing #panel-rankings table td.val { width: 220px; min-width: 0; }   /* r
         const cur = extractRankings(index.text);
         const { csv, conflicts } = mergeInto(cur.csv);
         if (conflicts.length) throw conflictError(conflicts);
-        const problems = validateRankings(csv, cur.csv, touchSaved);
+        const problems = validateRankings(csv, cur.csv, new Set([...touchSaved.keys(), ...fitBreaks(LAST_FIT)]));   // nudged neighbours are part of the edit (Dec 7)
         if (problems.length) throw ghError("data", `the rankings didn't pass the pre-publish checks, so nothing was changed (${problems.slice(0, 3).join("; ")}${problems.length > 3 ? `; +${problems.length - 3} more` : ""}). Your edits are still saved in this browser.`);
         const ts = new Date().toISOString(), h = await historyUpdate(base, cur.csv, csv, ts);
         const hp = checkPublication(h, ts);

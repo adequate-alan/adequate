@@ -100,7 +100,7 @@ with sync_playwright() as p:
       }
       return { n, bad, tierX, autoN, autoOk, nonLocal, tailSteps, over400, refused }; }""")
     ok(r1["autoN"] >= 5 and r1["autoOk"] == r1["autoN"], f"An Auto player is Manual while his own move stands, and nobody else's flag changes ({r1['autoOk']}/{r1['autoN']} moves of Auto players)")
-    ok(not r1["nonLocal"] and r1["tailSteps"] == 0, f"Value locality: while a move stands only the mover's value changes; a move with no whole-number room is refused instead (Dec 2: {r1['refused']} of 511 refused, {r1['tailSteps']} other values stepped) {r1['nonLocal'][:3]}")
+    ok(not r1["nonLocal"] and r1["refused"] == 0, f"Value locality: while a move stands only the mover's value changes, except whole-point nudges where no whole number is left (Dec 7: nothing refused, {r1['tailSteps']} nudges, none over 1 point here) {r1['nonLocal'][:3]}")
     ok(r1["n"] == 511 and not r1["bad"], f"511 single moves undone in the All view restore the board exactly ({r1['n']} cases, {r1['tierX']} crossed a tier boundary on the way) {r1['bad'][:3]}")
 
     # 2. position tabs: arrows (derived tiers) and drops into another tier band (a deliberate tier) undone
