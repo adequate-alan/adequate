@@ -10015,6 +10015,7 @@ body.editing #panel-rankings table td.val { width: 220px; min-width: 0; }   /* r
       return;
     }
     order.splice(from, 1); order.splice(to, 0, me);
+    if (forceTier == null && returnsOut(me, "rank", to + 1)) { writeOrder(order, me, String(OUT_TIER), opts); settleOut(me); return; }
     if (forceTier == null) { const P = order.filter(p => p.pos === me.pos && p.posNum != null), j = P.indexOf(me); if (leavesOut(me, P[j - 1], P[j + 1])) leaveOut(me, P[j - 1], P[j + 1]); }
     writeOrder(order, me, forceTier != null ? String(forceTier) : null, opts);
   }
@@ -10048,6 +10049,18 @@ body.editing #panel-rankings table td.val { width: 220px; min-width: 0; }   /* r
     S.base.set(me.id, String(nb.tier)); S.pinned.delete(me.id);
     touchDraft.set(valueKey(me), { v: null, pv: null, edit: false, model: true });
   }
+  /* …and moved straight back to the spot he was published at, he is out for the season again, exactly as published
+     (value 0, no edit of his own), so a move and its undo leave the board as it was. */
+  function returnsOut(me, col, at) {
+    const S = editSession(), x = S.refRow.get(me.id);
+    return !!x && S.base0.get(me.id) === String(OUT_TIER) && String(me.tier) !== String(OUT_TIER) && String(x[colOf(S.refTable, col)]) === String(at);
+  }
+  function settleOut(me) {
+    const S = editSession(), k = valueKey(me), t = touchDraft.get(k);
+    S.base.set(me.id, String(OUT_TIER)); S.pinned.delete(me.id);
+    if (t && t.model) touchDraft.delete(k);
+    pruneRevalued(); rebuild();
+  }
   /* Out for season (Alan, Oct 6): a tag tier every position has, always shown at the bottom of each position tab.
      Putting a player there sends him to the very bottom of the board with a value of 0 (a 0 higher up would pull
      everyone ranked below him to 0, since values follow rank). */
@@ -10069,6 +10082,12 @@ body.editing #panel-rankings table td.val { width: 220px; min-width: 0; }   /* r
     const from = group.indexOf(me), to = Math.max(0, Math.min(group.length - 1, targetNum - 1));
     if (from === to && (forceTier == null || String(forceTier) === String(me.tier))) return;
     const newGroup = group.filter(p => p !== me); newGroup.splice(to, 0, me);
+    if (from !== to && forceTier == null && returnsOut(me, "pos_rank", to + 1)) {   // back at his published spot: out again
+      const order = overallOrder(), slots = order.map((p, k) => p.pos === me.pos ? k : -1).filter(k => k >= 0);
+      if (slots.length !== newGroup.length) return;
+      slots.forEach((k, n) => { order[k] = newGroup[n]; });
+      writeOrder(order, me, String(OUT_TIER)); settleOut(me); return;
+    }
     const back = from !== to && forceTier == null && leavesOut(me, newGroup[to - 1], newGroup[to + 1]);
     if (back) leaveOut(me, newGroup[to - 1], newGroup[to + 1]);
     // the position keeps its overall spots (tag tiers, and the first estimate of his new value)
