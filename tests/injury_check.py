@@ -133,9 +133,13 @@ with sync_playwright() as p:
     pg = page("?debug=1")
     open_daniels(pg); game_log(pg)
     ok(row(pg, 1).locator(".inj-ov").inner_text() == "Mark injury" and row(pg, 2).locator(".inj-ov").inner_text() == "Clear flag", "?debug: Mark injury / Clear flag on each played game")
+    def foot_count():   # live data: other weeks may be flagged too (Week 13 on Dec 7), so count relative to before
+        m = re.search(r"(\d+) injury-shortened", pg.inner_text("#player-modal tfoot"))
+        return int(m.group(1)) if m else 0
+    before = foot_count()
     row(pg, 1).locator(".inj-ov").click(); pg.wait_for_timeout(500)
     ok(row(pg, 1).locator(".inj-tag").count() == 1 and "marked by AM" in row(pg, 1).locator(".inj-tag").get_attribute("title"), "Mark injury: Week 1 now Left early (marked by AM)")
-    ok("2 injury-shortened" in pg.inner_text("#player-modal tfoot"), "Game Log footer counts 2 injury-shortened games")
+    ok(before >= 1 and foot_count() == before + 1, f"Game Log footer counts one more injury-shortened game ({before} -> {foot_count()})")
     row(pg, 2).locator(".inj-ov").click(); pg.wait_for_timeout(500)
     ok(row(pg, 2).locator(".inj-tag").count() == 0, "Clear flag: Week 2 no longer flagged")
     pg.reload(); pg.wait_for_selector("#rank-body tr.player"); pg.wait_for_timeout(1200)
