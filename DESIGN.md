@@ -250,7 +250,10 @@ From the 30-principle UI/UX audit (Dec 7, 2026). These rules are shared by Adequ
 - **Theme:** the existing 200ms View Transition, unchanged.
 - **Confirmations:** `rowFlash` for edits.
 - **Buttons:** primary buttons press to 0.97; rows, chips and tabs never move.
-- **Reduced motion:** removes all transitions and animations, including the sliding selection and the section fade.
+- **Opening things** (pending the UI/UX audit's open PR): whatever opens fades in over `--dur-pop` (120ms, opacity only): details sections, Power Rankings teams, Rosters rows, Trade Finder full analysis and trade history. Closing stays instant.
+- **Toast:** rises in over `--dur-pop`; it still hides at once, and an inert copy fades out over `--dur-pop-out`.
+- **Phone Player sections sheet:** rises in over `--dur-panel` while its scrim fades; it closes instantly.
+- **Reduced motion:** removes all transitions and animations, including the sliding selection, the section fade, the opening fades, the toast and the sheet.
 - **Never:** stagger on the board, Week view, Waiver Wire, Trade Finder or any table; animation on value changes, sorts or drag beyond what exists.
 
 ## UI checklist exceptions
