@@ -238,7 +238,7 @@ From the 30-principle UI/UX audit (Dec 7, 2026). These rules are shared by Adequ
 - **Come from somewhere.** A menu, popover or overlay arrives from its trigger and leaves toward it. Nothing scales from 0: start at 0.95 or more, or at the source element's own size.
 - **No bounce, squash, arcs or rubber-banding.** Scroll overscroll stays native.
 - **The theme switch is one crossfade** through View Transitions, never a transition on every element.
-- **Sliding selection** (pending the UI/UX audit's open PRs): on tab bars, segmented switches and chip rows, the highlight slides from the old option to the new one (180ms, `--dur-slide`, `cubic-bezier(.16,1,.3,1)`). The state changes at once and only an inert copy of the highlight moves. Section switches (main tabs, sub-tabs, drawer tabs) fade the new section in (160ms, `--dur-swap`, opacity only). Tables, sorts, filters and search results never fade. Reduced motion: no slide.
+- **Sliding selection**: on tab bars, segmented switches and chip rows, the highlight slides from the old option to the new one (180ms, `--dur-slide`, `cubic-bezier(.16,1,.3,1)`). The state changes at once and only an inert copy of the highlight moves. Section switches (main tabs, sub-tabs, drawer tabs) fade the new section in (160ms, `--dur-swap`, opacity only). Tables, sorts, filters and search results never fade. Reduced motion: no slide.
 - **Precision:** tabular figures for numbers that compare or change; concentric radii (inner = outer − padding); masked edges on sideways scrollers, never on data tables; `text-wrap: balance` on multi-line headings.
 - **Targets:** 44px on touch (visible or an invisible hit margin), unchanged desktop density.
 - **Animate `transform` and `opacity` only**, list transitioned properties explicitly (never `transition: all`), and keep animations interruptible.
@@ -250,7 +250,7 @@ From the 30-principle UI/UX audit (Dec 7, 2026). These rules are shared by Adequ
 - **Theme:** the existing 200ms View Transition, unchanged.
 - **Confirmations:** `rowFlash` for edits.
 - **Buttons:** primary buttons press to 0.97; rows, chips and tabs never move.
-- **Opening things** (pending the UI/UX audit's open PR): whatever opens fades in over `--dur-pop` (120ms, opacity only): details sections, Power Rankings teams, Rosters rows, Trade Finder full analysis and trade history. Closing stays instant.
+- **Opening things**: whatever opens fades in over `--dur-pop` (120ms, opacity only): details sections, Power Rankings teams, Rosters rows, Trade Finder full analysis and trade history. Closing stays instant.
 - **Toast:** rises in over `--dur-pop`; it still hides at once, and an inert copy fades out over `--dur-pop-out`.
 - **Phone Player sections sheet:** rises in over `--dur-panel` while its scrim fades; it closes instantly.
 - **Reduced motion:** removes all transitions and animations, including the sliding selection, the section fade, the opening fades, the toast and the sheet.
