@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#08090B" id="theme-color">
+<script>
+  /* Same theme rule as the app: saved choice (spm_theme), else the device setting, else dark */
+  (function () {
+    var t = null;
+    try { t = localStorage.getItem("spm_theme"); } catch (e) {}
+    if (t !== "light" && t !== "dark") t = window.matchMedia && matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+    document.documentElement.setAttribute("data-theme", t);
+    var m = document.getElementById("theme-color"); if (m) m.content = t === "light" ? "#ECEEF2" : "#08090B";
+  })();
+</script>
+<meta name="description" content="Adequate's privacy note, terms of use, and data sources and attributions.">
+<link rel="canonical" href="https://adequate-alan.github.io/adequate/legal.html">
+<link rel="icon" href="favicon.svg?v=adq2" type="image/svg+xml">
+<title>Privacy, terms and data · Adequate</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..900&display=swap">
+<link rel="stylesheet" href="https://use.typekit.net/pov0agu.css">
+<style>
+  /* Tokens from DESIGN.md (dark default, light via [data-theme="light"]) */
+  :root, :root[data-theme="dark"] {
+    --page-bg: #08090B; --surface: #14161B; --border: #2B2F36; --border-soft: #202329;
+    --text: #F6F7F9; --text-secondary: #A7ABB3; --text-muted: #878D96; --am-red: #C83B4B; --link: #F6F7F9; --focus: #A7ABB3;
+    color-scheme: dark;
+  }
+  :root[data-theme="light"] {
+    --page-bg: #ECEEF2; --surface: #FFFFFF; --border: #D2D6DD; --border-soft: #E3E6EB;
+    --text: #101114; --text-secondary: #50545C; --text-muted: #62676F; --link: #101114; --focus: #50545C;
+    color-scheme: light;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--page-bg); color: var(--text-secondary); font: 500 0.95rem/1.6 "proxima-nova", "Proxima Nova", Arial, sans-serif; }
+  .wrap { max-width: 760px; margin: 0 auto; padding-inline: clamp(16px, 4vw, 40px); }
+  header { border-bottom: 1px solid var(--border-soft); }
+  header .wrap { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-block: 18px; max-width: 1720px; }
+  .brand { font-family: "Archivo", "Helvetica Neue", Arial, sans-serif; font-weight: 850; font-stretch: 112%; font-size: 1.5rem; line-height: 1; letter-spacing: -0.035em; text-transform: uppercase; color: var(--text); text-decoration: none; }
+  .brand::after { content: ""; display: inline-block; width: 0.2em; height: 0.2em; margin-left: 0.07em; background: var(--am-red); border-radius: 1px; }
+  .back { color: var(--text-secondary); font-size: 0.85rem; text-decoration: underline; text-underline-offset: 3px; }
+  a { color: var(--link); text-underline-offset: 3px; }
+  a:hover { color: var(--text); }
+  a:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 2px; }
+  main { padding-block: 32px 48px; }
+  h1 { color: var(--text); font-size: 1.6rem; font-weight: 600; letter-spacing: -0.02em; margin: 0 0 6px; }
+  .updated { color: var(--text-muted); font-size: 0.8rem; margin: 0 0 20px; }
+  .toc { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0 0 8px; padding: 0; list-style: none; font-size: 0.85rem; }
+  section { background: var(--surface); border: 1px solid var(--border-soft); border-radius: 8px; padding: 20px 22px; margin-top: 16px; scroll-margin-top: 16px; }
+  h2 { color: var(--text); font-size: 0.66rem; font-weight: 600; letter-spacing: 0.09em; text-transform: uppercase; margin: 0 0 10px; }
+  h3 { color: var(--text); font-size: 0.95rem; font-weight: 600; margin: 18px 0 4px; }
+  p, ul { margin: 0 0 10px; }
+  ul { padding-left: 1.2em; }
+  li { margin-bottom: 4px; }
+  strong { color: var(--text); font-weight: 600; }
+  footer { border-top: 1px solid var(--border-soft); color: var(--text-muted); font-size: 0.75rem; padding-block: 16px 32px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <a class="brand" href="./" aria-label="Adequate home">Adequate</a>
+    <a class="back" href="./">Back to rankings</a>
+  </div>
+</header>
+
+<main class="wrap">
+  <h1>Privacy, terms and data</h1>
+  <p class="updated">Last updated December 7, 2026</p>
+  <ul class="toc" aria-label="On this page">
+    <li><a href="#privacy">Privacy</a></li>
+    <li><a href="#terms">Terms</a></li>
+    <li><a href="#data">Data &amp; attributions</a></li>
+  </ul>
+
+  <section id="privacy" aria-labelledby="privacy-title">
+    <h2 id="privacy-title">Privacy</h2>
+    <p>Adequate is a personal, noncommercial project. It has no accounts, analytics, advertising or cookies, and I don't receive anything you enter.</p>
+    <h3>What stays in your browser</h3>
+    <p>Your theme, table and format settings, recent searches, and any league you import (your Sleeper username and that league's rosters, scoring and matchups) are saved in your browser's local storage so the site remembers them. They never leave your device except as described below. You can remove them at any time by clearing this site's data in your browser settings.</p>
+    <h3>Services your browser contacts</h3>
+    <ul>
+      <li><strong>Sleeper</strong>, for league data you ask to import, player photos, trending adds and projections. Your browser sends your Sleeper username to Sleeper directly.</li>
+      <li><strong>ESPN</strong>, for NFL team logos and, only if you import an ESPN league, that public league's data.</li>
+      <li><strong>Google Fonts</strong> and <strong>Adobe Fonts</strong>, for the site's typefaces.</li>
+      <li><strong>GitHub Pages</strong>, which hosts the site and keeps standard server logs.</li>
+    </ul>
+    <p>Like any website request, these services can see your IP address and browser details, under their own privacy policies.</p>
+    <h3>Contact</h3>
+    <p>Questions or requests: <a href="mailto:al085086@ucf.edu">al085086@ucf.edu</a>.</p>
+  </section>
+
+  <section id="terms" aria-labelledby="terms-title">
+    <h2 id="terms-title">Terms</h2>
+    <p>Adequate is free to use for personal, noncommercial purposes.</p>
+    <ul>
+      <li><strong>Opinion, not advice.</strong> Rankings, tiers and values are my own opinions. Projections, trade verdicts and other estimates come from statistical models and can be wrong. Nothing here is professional, financial or betting advice.</li>
+      <li><strong>No warranty.</strong> The site and its data are provided as is, without any guarantee of accuracy, completeness or availability. Third-party data can be late, missing or incorrect. Use it at your own risk.</li>
+      <li><strong>Third-party services.</strong> Imported league data comes from the platforms you connect, under their own terms.</li>
+      <li><strong>Ownership.</strong> The site's code and rankings are &copy; 2026 Alan Muniz. Player names, photos, team names and logos belong to their respective owners and are used only to identify players and teams.</li>
+      <li><strong>Not affiliated.</strong> Adequate is not affiliated with or endorsed by the NFL, its teams, the NFLPA, or any data provider named on this page.</li>
+    </ul>
+    <p>If you own content shown here and want it removed, email <a href="mailto:al085086@ucf.edu">al085086@ucf.edu</a> and I'll take care of it promptly.</p>
+  </section>
+
+  <section id="data" aria-labelledby="data-title">
+    <h2 id="data-title">Data &amp; attributions</h2>
+    <p>AM rankings, tiers and values are set by hand. Everything else comes from these sources:</p>
+    <ul>
+      <li><strong>Sleeper</strong>: league data, player IDs, player photos, trending adds and kicker and defense projections, through Sleeper's public API (<a href="https://docs.sleeper.com/" target="_blank" rel="noopener">docs.sleeper.com</a>).</li>
+      <li><strong>nflverse</strong>: game statistics, schedules, injury and practice reports, depth charts and play-by-play data (<a href="https://github.com/nflverse" target="_blank" rel="noopener">github.com/nflverse</a>).</li>
+      <li><strong>ffverse ffopportunity</strong>: expected fantasy points from opportunity (<a href="https://github.com/ffverse/ffopportunity" target="_blank" rel="noopener">github.com/ffverse/ffopportunity</a>).</li>
+      <li><strong>DynastyProcess</strong>: player ID mappings across platforms (<a href="https://github.com/dynastyprocess/data" target="_blank" rel="noopener">github.com/dynastyprocess/data</a>).</li>
+      <li><strong>FantasyCalc</strong>: market trade values (<a href="https://www.fantasycalc.com/" target="_blank" rel="noopener">fantasycalc.com</a>).</li>
+      <li><strong>Flock Fantasy</strong>: redraft rankings used as a second market reference.</li>
+      <li><strong>ESPN</strong>: NFL team logos and public ESPN league data.</li>
+    </ul>
+    <p>Market values are shown beside AM values for comparison and are never blended into them. Projections never change AM ranks, tiers or values.</p>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">An independent, noncommercial fantasy football project. &copy; 2026 Alan Muniz</div>
+</footer>
+</body>
+</html>

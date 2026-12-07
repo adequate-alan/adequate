@@ -4301,6 +4301,17 @@ footer { border-top: 1px solid var(--line-soft); padding-block: 16px 32px; color
 .footer-row { display: flex; flex-wrap: wrap; gap: 8px 16px; justify-content: space-between; align-items: center; }
 .footer-link { background: none; border: 0; padding: 0; color: var(--muted); font-size: 0.78rem; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .footer-link:hover { color: var(--cream); }
+/* Footer legal row (Alan, Dec 7: site review): wordmark + tagline, policy links, non-affiliation note. Same muted
+   type as the footer line above it; links to legal.html (Privacy, Terms, Data & attributions). No popups. */
+.footer-legal { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 20px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line-soft); }
+.footer-id { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.footer-mark { font-family: var(--font-logo); font-weight: 850; font-stretch: 104%; letter-spacing: -0.02em; text-transform: uppercase; font-size: 0.82rem; color: var(--cream); }
+.footer-mark::after { content: ""; display: inline-block; width: 0.2em; height: 0.2em; margin-left: 0.07em; background: var(--brand-accent); border-radius: 1px; }
+.footer-nav { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-left: auto; }
+.footer-nav a { color: var(--muted); font-size: 0.78rem; text-decoration: underline; text-underline-offset: 3px; padding-block: 4px; }
+.footer-nav a:hover { color: var(--cream); }
+.footer-note { flex-basis: 100%; margin: 2px 0 0; max-width: 72ch; line-height: 1.5; }
+@media (max-width: 640px) { .footer-nav { margin-left: 0; flex-basis: 100%; gap: 4px 18px; } .footer-nav a { padding-block: 8px; } }
 dialog.signin {
   border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); color: var(--ink);
   padding: 26px; width: min(460px, calc(100vw - 32px)); box-shadow: 0 30px 70px -24px var(--shadow-color);
@@ -5464,6 +5475,7 @@ body.editing #panel-rankings table td.val { width: 220px; min-width: 0; }   /* r
 :root[data-theme="light"] :is(.league-chip, .fmt-chip):not(.custom) :is(.lc-format, .fc-label) { color: var(--text-secondary); }   /* league chip format, "League settings": 4.28 on the control fill */
 .face-i { color: var(--text-secondary); }                                          /* photo fallback initials on the face fill: 4.0 dark / 4.3 light */
 #rank-body tr.player:is(.mine, :hover) .tier-tag { color: var(--text-secondary); }  /* "Tier 1" on your rows' red wash and on the hover fill: 4.16 dark */
+:root:not([data-theme="light"]) :is(.tier-tag, #rank-body .tier-tag) { opacity: 1; }   /* "Tier 1" tags in dark (Dec 7 review): 4.25 at .85 opacity → 5.4 */
 </style>
 </head>
 <body>
@@ -5832,6 +5844,16 @@ body.editing #panel-rankings table td.val { width: 220px; min-width: 0; }   /* r
   <div class="wrap footer-row">
     <span id="footer-text"></span>
     <button class="footer-link" id="editor-signin" type="button" hidden>Editor sign-in</button>
+  </div>
+  <div class="wrap footer-legal">
+    <div class="footer-id"><span class="footer-mark">Adequate</span><span>Independent fantasy football analytics</span></div>
+    <nav class="footer-nav" aria-label="Site information">
+      <a href="legal.html#privacy">Privacy</a>
+      <a href="legal.html#terms">Terms</a>
+      <a href="legal.html#data">Data &amp; attributions</a>
+      <a href="https://github.com/adequate-alan/adequate" target="_blank" rel="noopener">GitHub</a>
+    </nav>
+    <p class="footer-note">An independent, noncommercial fantasy football project. Not affiliated with or endorsed by the NFL, its teams, the NFLPA, or the data providers named on this site. Player photos and team logos belong to their owners. &copy; 2026 Alan Muniz</p>
   </div>
 </footer>
 
@@ -7939,8 +7961,8 @@ body.editing #panel-rankings table td.val { width: 220px; min-width: 0; }   /* r
     const RAIL_MOVERS = 6;
     const up = moves.filter(m => m.d > 0).sort((a, b) => b.d - a.d).slice(0, RAIL_MOVERS), dn = moves.filter(m => m.d < 0).sort((a, b) => a.d - b.d).slice(0, RAIL_MOVERS);
     const when = since ? ` <span class="rr-when">since ${esc(sinceText(since))}</span>` : "";
-    if (up.length) parts.push(`<section class="rr-sec rr-moves rr-up"><h3 class="rr-label">Biggest risers${when}</h3><ul class="rr-list">${up.map(row).join("")}</ul></section>`);
-    if (dn.length) parts.push(`<section class="rr-sec rr-moves rr-down"><h3 class="rr-label">Biggest fallers${when}</h3><ul class="rr-list">${dn.map(row).join("")}</ul></section>`);
+    if (up.length) parts.push(`<section class="rr-sec rr-moves rr-up"><h2 class="rr-label">Biggest risers${when}</h2><ul class="rr-list">${up.map(row).join("")}</ul></section>`);
+    if (dn.length) parts.push(`<section class="rr-sec rr-moves rr-down"><h2 class="rr-label">Biggest fallers${when}</h2><ul class="rr-list">${dn.map(row).join("")}</ul></section>`);
     // Ranking insights (Alan, Oct 9): the biggest AM vs market gaps in the active format, straight from the Market edge
     // engine (mkAll: FantasyCalc + Flock consensus); read-only context, never changes ranks or values
     try {
@@ -7949,7 +7971,7 @@ body.editing #panel-rankings table td.val { width: 220px; min-width: 0; }   /* r
         const gaps = [...all.map.values()].filter(r => r.lvl >= 1 && r.p.rank != null);
         const hi = gaps.filter(r => r.dir > 0).sort((a, b) => b.e - a.e).slice(0, 3), lo = gaps.filter(r => r.dir < 0).sort((a, b) => a.e - b.e).slice(0, 3);
         const gRow = r => `<li><span class="rr-mv ${r.dir > 0 ? "up" : "down"}" title="${r.split ? "Nearer end of the market range" : "Consensus position rank"} minus AM position rank">${r.dir > 0 ? "+" : "−"}${Math.abs(r.mRank - r.ap)}</span><button class="rr-name rr-jump" type="button" data-jump="${r.p.id}" title="Show ${esc(r.p.name)} in the rankings">${esc(r.p.name)}</button><span class="rr-sub" data-hc="am:${r.p.id}" data-hc-side="left"><span class="rr-pos ${esc(r.p.pos)}">${esc(r.p.pos + r.ap)}</span><span>Mkt ${esc(mkRankTxt(r))}</span></span></li>`;
-        if (hi.length || lo.length) parts.push(`<section class="rr-sec rr-moves rr-ins"><h3 class="rr-label">Ranking insights <span class="rr-when">AM vs market</span></h3>
+        if (hi.length || lo.length) parts.push(`<section class="rr-sec rr-moves rr-ins"><h2 class="rr-label">Ranking insights <span class="rr-when">AM vs market</span></h2>
           ${hi.length ? `<p class="rr-sublabel">AM higher than the market</p><ul class="rr-list">${hi.map(gRow).join("")}</ul>` : ""}
           ${lo.length ? `<p class="rr-sublabel">Market higher than AM</p><ul class="rr-list">${lo.map(gRow).join("")}</ul>` : ""}
           <p class="rr-src" title="${esc(mkFresh(all.srcs))}">${esc(all.srcs.map(s => `${s.name} ${s.id === "fl" ? (s.site ? "exported" : "imported") : "synced"} ${ago(Date.parse(s.at))}${s.notes.length ? " (approx.)" : ""}`).join(" · "))} · ${mkCredit(all.srcs)}</p></section>`);
@@ -16449,7 +16471,7 @@ body.editing #panel-rankings table td.val { width: 220px; min-width: 0; }   /* r
       <td class="fa-fit">${f ? `<span class="fa-fit-t ${f.cls}">${esc(f.text)}</span>` : `<span class="muted">—</span>`}</td></tr>`;
     }).join("")
       : `<tr><td class="empty" colspan="10">No ranked players available${faPos !== "ALL" ? " at " + faPos : ""}.</td></tr>`;
-    $("fa-count").textContent = `${list.length} ranked player${list.length === 1 ? "" : "s"} available in ${d.league.name}. Projections are AM's (rescored for this league), not matchup-adjusted. Trending = adds across all Sleeper leagues in the last 24 hours (Sleeper's public data has no roster %). Click a row for the player page.`;
+    $("fa-count").textContent = `${list.length} ranked player${list.length === 1 ? "" : "s"} available in ${d.league.name}. Projections are AM's (rescored for this league), not matchup-adjusted. Trending data from Sleeper: adds across all Sleeper leagues in the last 24 hours (Sleeper's public data has no roster %). Click a row for the player page.`;
   }
 
   /* Trade calculator: pick teams and click players from their rosters */

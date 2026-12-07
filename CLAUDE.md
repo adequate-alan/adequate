@@ -447,6 +447,7 @@ Code changes go straight to `main` (see the workflow note at the top). Before pu
   - nflverse data releases and DynastyProcess player IDs (pipeline).
   - Google Fonts.
 - Pages source: **GitHub Actions** (`Build and deploy site` workflow). Custom domain: none.
+- **Legal and privacy pages (Alan, Dec 7, site review; preservation-first: nothing removed, no popups or cookie banner).** `legal.html` (one static page, no app code: Privacy, Terms, Data & attributions at `#privacy` / `#terms` / `#data`; DESIGN.md tokens, follows `spm_theme`) and a second footer row in `index.html` (`.footer-legal`: wordmark + "Independent fantasy football analytics", links, the non-affiliation note, "© 2026 Alan Muniz"). The Waiver Wire count line credits Sleeper for trending adds (Sleeper's API docs ask for that attribution). When a data source or a browser-storage use is added or dropped, update `legal.html` in the same commit.
 
 ## 13. Working agreement for AI assistants
 
