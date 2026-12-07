@@ -100,6 +100,15 @@ with sync_playwright() as p:
 
     pg = page(FRESH, debug=True)
     snap0 = pg.evaluate("() => SPM.rankingSnapshot()")
+    # 0. Rankings rail (Alan, Dec 7): every Biggest risers / fallers and Ranking insights row shows the player's headshot
+    # (the shared face(): Sleeper photo by Sleeper ID, initials when it's missing) right before his name
+    rail = pg.evaluate("""() => [...document.querySelectorAll('#rk-rail .rr-moves .rr-list li')].map(li => {
+      const f = li.querySelector(':scope > .face'), n = li.querySelector(':scope > .rr-name');
+      return { sec: li.closest('section').className, face: !!f, before: !!(f && n && f.nextElementSibling === n), pid: f ? f.dataset.player || '' : '',
+               ini: f ? (f.querySelector('.face-i') || {}).textContent || '' : '', h: f ? f.getBoundingClientRect().height : 0 }; })""")
+    ins = [x for x in rail if "rr-ins" in x["sec"]]
+    ok(ins and all(x["face"] and x["before"] and x["pid"].isdigit() and x["ini"] and 20 <= x["h"] <= 28 for x in rail),
+       f"Rail rows show a headshot before each name ({len(rail)} rows, {len(ins)} insights): {[x for x in rail if not (x['face'] and x['before'] and x['pid'])][:2]}")
     # 1. Board, FantasyCalc only
     sort(pg, "mkbuy")
     ok(not pg.locator("#mk-bar").is_hidden() and "FantasyCalc" in pg.inner_text("#mk-bar"), "Market edge sort shows the market bar with FantasyCalc")

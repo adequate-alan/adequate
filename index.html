@@ -5339,7 +5339,8 @@ body.editing #panel-rankings table td.val { width: 220px; min-width: 0; }   /* r
 .rr-me-txt span { font-size: 0.72rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rr-label { margin: 0 0 5px; font-size: 0.58rem; letter-spacing: 0.09em; color: var(--muted); }
 .rr-moves .rr-label { margin-bottom: 4px; }
-.rr-moves .rr-list li { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center; gap: 6px; padding: 5px 0; border-top: 1px solid var(--line-soft); }
+.rr-moves .rr-list li { display: grid; grid-template-columns: 34px 24px minmax(0, 1fr) auto; align-items: center; gap: 6px; padding: 4px 0; border-top: 1px solid var(--line-soft); }
+.rr-moves .rr-list li > .face { margin-right: 2px; }   /* player headshot beside the name (Alan, Dec 7): the shared face() with its initials fallback */
 .rr-moves .rr-list li:first-child { border-top: 0; }
 .rr-moves .rr-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .rr-moves .rr-sub { display: inline-flex; align-items: center; gap: 6px; font-size: 0.68rem; color: var(--muted); font-variant-numeric: tabular-nums; }
@@ -8141,7 +8142,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     const mv = boardMoves(), moves = [];
     let since = "";
     players.forEach(p => { const m = mv.get(p.id); if (m && m.d) { moves.push({ p, d: m.d }); if (m.since > since) since = m.since; } });
-    const row = m => `<li><span class="rr-mv ${m.d > 0 ? "up" : "down"}">${m.d > 0 ? "▲" : "▼"}${Math.abs(m.d)}</span><button class="rr-name rr-jump" type="button" data-jump="${m.p.id}" title="Show ${esc(m.p.name)} in the rankings">${esc(m.p.name)}</button><span class="rr-sub"><span class="rr-pos ${esc(m.p.pos)}">${esc(m.p.posRank || m.p.pos)}</span> #${m.p.rank}</span></li>`;
+    const row = m => `<li><span class="rr-mv ${m.d > 0 ? "up" : "down"}">${m.d > 0 ? "▲" : "▼"}${Math.abs(m.d)}</span>${face(m.p.sleeperId, m.p.name, "sm")}<button class="rr-name rr-jump" type="button" data-jump="${m.p.id}" title="Show ${esc(m.p.name)} in the rankings">${esc(m.p.name)}</button><span class="rr-sub"><span class="rr-pos ${esc(m.p.pos)}">${esc(m.p.posRank || m.p.pos)}</span> #${m.p.rank}</span></li>`;
     // the original Biggest risers / Biggest fallers (same calculation and names), stacked as two cards under the
     // context card so the rail keeps going down the page; up to RAIL_MOVERS each
     const RAIL_MOVERS = 6;
@@ -8156,7 +8157,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       if (all.srcs.length) {
         const gaps = [...all.map.values()].filter(r => r.lvl >= 1 && r.p.rank != null);
         const hi = gaps.filter(r => r.dir > 0).sort((a, b) => b.e - a.e).slice(0, 3), lo = gaps.filter(r => r.dir < 0).sort((a, b) => a.e - b.e).slice(0, 3);
-        const gRow = r => `<li><span class="rr-mv ${r.dir > 0 ? "up" : "down"}" title="${r.split ? "Nearer end of the market range" : "Consensus position rank"} minus AM position rank">${r.dir > 0 ? "+" : "−"}${Math.abs(r.mRank - r.ap)}</span><button class="rr-name rr-jump" type="button" data-jump="${r.p.id}" title="Show ${esc(r.p.name)} in the rankings">${esc(r.p.name)}</button><span class="rr-sub" data-hc="am:${r.p.id}" data-hc-side="left"><span class="rr-pos ${esc(r.p.pos)}">${esc(r.p.pos + r.ap)}</span><span>Mkt ${esc(mkRankTxt(r))}</span></span></li>`;
+        const gRow = r => `<li><span class="rr-mv ${r.dir > 0 ? "up" : "down"}" title="${r.split ? "Nearer end of the market range" : "Consensus position rank"} minus AM position rank">${r.dir > 0 ? "+" : "−"}${Math.abs(r.mRank - r.ap)}</span>${face(r.p.sleeperId, r.p.name, "sm")}<button class="rr-name rr-jump" type="button" data-jump="${r.p.id}" title="Show ${esc(r.p.name)} in the rankings">${esc(r.p.name)}</button><span class="rr-sub" data-hc="am:${r.p.id}" data-hc-side="left"><span class="rr-pos ${esc(r.p.pos)}">${esc(r.p.pos + r.ap)}</span><span>Mkt ${esc(mkRankTxt(r))}</span></span></li>`;
         if (hi.length || lo.length) parts.push(`<section class="rr-sec rr-moves rr-ins"><h2 class="rr-label">Ranking insights <span class="rr-when">AM vs market</span></h2>
           ${hi.length ? `<p class="rr-sublabel">AM higher than the market</p><ul class="rr-list">${hi.map(gRow).join("")}</ul>` : ""}
           ${lo.length ? `<p class="rr-sublabel">Market higher than AM</p><ul class="rr-list">${lo.map(gRow).join("")}</ul>` : ""}
