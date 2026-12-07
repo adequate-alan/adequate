@@ -2174,12 +2174,15 @@ input[type="checkbox"]:disabled:checked { background-color: var(--disabled-borde
 .dd-btn.select[aria-expanded="true"] { border-color: var(--accent-primary); }
 .dd-btn:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .dd-btn:disabled { color: var(--disabled-text); background-color: var(--disabled-bg); border-color: var(--disabled-border); cursor: default; opacity: 1; }
-.dd-menu {
+.dd-menu, .dd-ghost {
   position: fixed; z-index: 1000; display: flex; flex-direction: column; min-width: 200px; max-width: min(380px, calc(100vw - 16px));
   background: var(--surface-raised); color: var(--text-primary); border: 1px solid var(--border-strong); border-radius: var(--radius);
   box-shadow: 0 22px 44px -18px var(--shadow-color), 0 2px 6px -2px var(--shadow-soft); overflow: hidden;
-  font-size: 0.86rem; animation: dd-in 0.12s ease-out;
+  font-size: 0.86rem; animation: dd-in var(--dur-pop) var(--ease-out);
 }
+/* A closing menu fades out (--dur-pop-out, a third shorter than it arrived): SpamSelect leaves an inert copy
+   (.dd-ghost) for that fade while the real menu is already hidden, so state, focus and tests never wait on it. */
+.dd-ghost { animation: none; pointer-events: none; }
 @keyframes dd-in { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
 .dd-menu[hidden] { display: none; }
 .dd-search { padding: 8px 8px 6px; border-bottom: 1px solid var(--border-soft); }
@@ -2216,7 +2219,7 @@ input[type="checkbox"]:disabled:checked { background-color: var(--disabled-borde
 :root[data-theme="light"] .dd-opt.active { background: color-mix(in srgb, var(--table-head) 85%, var(--burgundy-1) 4%); }
 :root[data-theme="light"] .dd-opt[aria-selected="true"] { background: color-mix(in srgb, var(--peach) 30%, transparent); color: var(--heading); }
 :root[data-theme="light"] .dd-opt[aria-selected="true"].active { background: color-mix(in srgb, var(--peach) 42%, transparent); }
-:root[data-theme="light"] .dd-menu { box-shadow: 0 18px 36px -18px rgba(0, 0, 0, 0.18), 0 2px 6px -3px rgba(0, 0, 0, 0.10); }
+:root[data-theme="light"] :is(.dd-menu, .dd-ghost) { box-shadow: 0 18px 36px -18px rgba(0, 0, 0, 0.18), 0 2px 6px -3px rgba(0, 0, 0, 0.10); }
 /* the league switcher menu uses the same surface */
 .league-menu { background: var(--surface-raised); border-color: var(--border-strong); }
 
@@ -3595,7 +3598,7 @@ dialog.pm.drawer {
   position: fixed; inset: 0 0 0 auto; z-index: 35; margin: 0;
   width: clamp(440px, 36vw, 520px); height: 100dvh; max-height: none;
 }
-dialog.pm.drawer[open] { animation: pm-slide 0.18s ease-out; }
+dialog.pm.drawer[open] { animation: pm-slide var(--dur-panel) var(--ease-out); }
 @keyframes pm-slide { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: none; } }
 dialog.pm.drawer .pm-panel {
   border-radius: 0; border-width: 0 0 0 1px; overflow-y: auto; overscroll-behavior: contain;
@@ -3604,7 +3607,7 @@ dialog.pm.drawer .pm-panel {
 dialog.pm.drawer .pm-head { padding-top: 18px; }
 dialog.pm.drawer .pm-close { top: 14px; right: 14px; }
 #rank-body tr.player.pp-current td { background: color-mix(in srgb, var(--am-red) 7%, transparent); }
-dialog.pm[open] { animation: pm-in 0.16s ease-out; }
+dialog.pm[open] { animation: pm-in var(--dur-panel) var(--ease-out); }
 @keyframes pm-in { from { opacity: 0; transform: translateY(8px) scale(0.99); } to { opacity: 1; transform: none; } }
 .pm-panel {
   container: pm / inline-size;   /* the panel's own width drives its layout (wide modal vs narrow drawer/sheet) */
@@ -4677,7 +4680,7 @@ td.rk, .valbar .num, .num-btn, .num-2, .pm-stat-val, .rail-v, .mx-score { font-w
 .rk-cols-btn[aria-expanded="true"] { color: var(--ink); border-color: var(--border-strong); }
 .rk-cols-pop { position: absolute; top: calc(100% + 6px); left: 0; z-index: 60; width: 520px; max-width: calc(100vw - 32px); max-height: min(560px, 72vh); overflow-y: auto; padding: 12px;
   background: var(--surface-raised); color: var(--text-primary); border: 1px solid var(--border-strong); border-radius: var(--radius);
-  box-shadow: 0 22px 44px -18px var(--shadow-color), 0 2px 6px -2px var(--shadow-soft); animation: dd-in 0.12s ease-out; }
+  box-shadow: 0 22px 44px -18px var(--shadow-color), 0 2px 6px -2px var(--shadow-soft); animation: dd-in var(--dur-pop) var(--ease-out); }
 .rk-cols-pop[hidden] { display: none; }
 .rk-cols-head { display: flex; flex-direction: column; gap: 2px; margin: 0 4px 10px; }
 .rk-cols-title { font-size: 0.86rem; font-weight: 650; color: var(--text-strong, var(--ink)); }
@@ -4700,7 +4703,7 @@ td.rk, .valbar .num, .num-btn, .num-2, .pm-stat-val, .rail-v, .mx-score { font-w
 .tf-pkg-btn { min-width: 168px; }
 .tf-pkg-pop { position: absolute; top: calc(100% + 6px); left: 0; z-index: 60; width: 300px; max-width: calc(100vw - 32px); padding: 12px;
   background: var(--surface-raised); color: var(--text-primary); border: 1px solid var(--border-strong); border-radius: var(--radius);
-  box-shadow: 0 22px 44px -18px var(--shadow-color), 0 2px 6px -2px var(--shadow-soft); animation: dd-in 0.12s ease-out; }
+  box-shadow: 0 22px 44px -18px var(--shadow-color), 0 2px 6px -2px var(--shadow-soft); animation: dd-in var(--dur-pop) var(--ease-out); }
 .tf-pkg-pop[hidden] { display: none; }
 .tf-pkg-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .tf-pkg-h { display: block; margin: 0 0 6px 4px; font-size: 0.62rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-muted); }
@@ -4804,7 +4807,12 @@ td.rk, .valbar .num, .num-btn, .num-2, .pm-stat-val, .rail-v, .mx-score { font-w
    the semantic position colors, and grayscale. Fewer rectangles: controls sit on the page with subtle fills, no
    glows, no gradients. This block replaces the Oct 8 "AM redesign" layer and comes last so it wins.
    ===================================================================== */
-:root { --r-sm: 6px; --r-md: 8px; --r-lg: 12px; --ease: cubic-bezier(.2, .7, .2, 1); --lift: none; --fill-1: rgba(255, 255, 255, .055); --fill-2: rgba(255, 255, 255, .085); }
+:root { --r-sm: 6px; --r-md: 8px; --r-lg: 12px; --ease: cubic-bezier(.2, .7, .2, 1);
+  /* Motion tokens (UI/UX audit, Dec 7, R3; the same curves as Draft Assistant): arrivals decelerate hard with no
+     bounce, exits are shorter and accelerate away. Menus and popovers 120ms in / 80ms out; drawer, sheet and panels 180ms
+     in (the drawer still closes instantly). Hover and colour transitions keep their own short timings. */
+  --ease-out: cubic-bezier(.16, 1, .3, 1); --ease-in: cubic-bezier(.4, 0, 1, 1);
+  --dur-pop: 120ms; --dur-pop-out: 80ms; --dur-panel: 180ms; --lift: none; --fill-1: rgba(255, 255, 255, .055); --fill-2: rgba(255, 255, 255, .085); }
 :root[data-theme="light"] { --fill-1: rgba(22, 30, 46, .07); --fill-2: rgba(22, 30, 46, .11); }
 
 /* ---- header: one row ---- */
@@ -4896,7 +4904,7 @@ td.rk, .valbar .num, .num-btn, .num-2, .pm-stat-val, .rail-v, .mx-score { font-w
 @media (max-width: 900px) { .editor-bar { grid-template-columns: 1fr; } .eb-mid { border-left: 0; padding-left: 0; } .eb-right { justify-content: flex-start; } }
 
 /* ---- review panel (value warnings / market audit) ---- */
-.rv-panel { position: fixed; top: 0; right: 0; bottom: 0; z-index: 80; width: min(460px, 100vw); display: flex; flex-direction: column; background: var(--surface, var(--bg)); color: var(--text-primary); border-left: 1px solid var(--border); box-shadow: -18px 0 40px rgba(0, 0, 0, .18); animation: rv-in .18s var(--ease, ease-out); }
+.rv-panel { position: fixed; top: 0; right: 0; bottom: 0; z-index: 80; width: min(460px, 100vw); display: flex; flex-direction: column; background: var(--surface, var(--bg)); color: var(--text-primary); border-left: 1px solid var(--border); box-shadow: -18px 0 40px rgba(0, 0, 0, .18); animation: rv-in var(--dur-panel) var(--ease-out); }
 @keyframes rv-in { from { transform: translateX(16px); opacity: 0; } to { transform: none; opacity: 1; } }
 .rv-head { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 10px 8px; padding: 16px 18px 0; border-bottom: 1px solid var(--border); }
 .rv-title { margin: 0; font: 700 1.05rem/1.2 var(--font-display); }
@@ -5015,7 +5023,7 @@ td.rk, .valbar .num, .num-btn, .num-2, .pm-stat-val, .rail-v, .mx-score { font-w
 #rank-body .rk-btn:hover, #rank-body .rk-btn:focus-visible { background: var(--fill-2); outline: none; text-decoration-color: var(--muted); }
 #rank-body .rk-btn[aria-expanded="true"] { background: var(--fill-2); text-decoration-color: var(--accent-primary); }
 .mv-pop { position: fixed; z-index: 70; width: 280px; max-width: calc(100vw - 16px); padding: 12px 12px 10px; background: var(--surface-raised); color: var(--text-primary);
-  border: 1px solid var(--border-strong); border-radius: var(--radius); box-shadow: 0 22px 44px -18px var(--shadow-color), 0 2px 6px -2px var(--shadow-soft); animation: dd-in 0.12s ease-out; }
+  border: 1px solid var(--border-strong); border-radius: var(--radius); box-shadow: 0 22px 44px -18px var(--shadow-color), 0 2px 6px -2px var(--shadow-soft); animation: dd-in var(--dur-pop) var(--ease-out); }
 .mv-pop[hidden] { display: none; }
 .mv-head { margin: 0 0 8px; font-size: 0.8rem; color: var(--text-muted); } .mv-head b { color: var(--text-strong); font-weight: 650; }
 .mv-seg { display: inline-flex; padding: 2px; margin: 0 0 9px; border-radius: 7px; background: var(--fill-1); }
@@ -5283,10 +5291,15 @@ body.editing #panel-rankings table td.val { width: 220px; min-width: 0; }   /* r
 /* ---- buttons: one family, no glows ---- */
 .btn { border-radius: var(--r-sm); transition: background .14s var(--ease), border-color .14s var(--ease), color .14s var(--ease); }
 .btn.primary, .btn.primary:hover:not(:disabled) { box-shadow: none; }
+/* tactile press (Dec 7): primary actions only (Save, Publish, Apply …), never rows, chips or tabs;
+   160ms release, 100ms press; no press at all under reduced motion */
+.btn.primary, .btn.publish { transition: background .14s var(--ease), border-color .14s var(--ease), color .14s var(--ease), transform 160ms var(--ease-out); }
+.btn.primary:active:not(:disabled), .btn.publish:active:not(:disabled) { transform: scale(.97); transition-duration: .14s, .14s, .14s, 100ms; }
 .btn.secondary { background: var(--fill-2); border-color: transparent; color: var(--ink); }
 .btn.secondary:hover:not(:disabled) { background: color-mix(in srgb, var(--ink) 12%, transparent); border-color: transparent; }
 :focus-visible { outline-color: var(--focus-ring); }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .btn.primary:active, .btn.publish:active { transform: none; } }
 
 /* ---------- Light theme contrast (Alan, Oct 9): dark stays the flagship; light gets real surface separation instead of
    everything living in near-white. Page = cool light gray, table / rail cards / editor bar = white with a visible border,
@@ -21677,9 +21690,23 @@ body.editing #panel-rankings table td.val { width: 220px; min-width: 0; }   /* r
     setActive(menu.querySelector('.dd-opt[aria-selected="true"]') || items()[0] || null);
     (menu.querySelector(".dd-search").hidden ? list : input).focus({ preventScroll: true });
   }
+  // The real menu hides at once; an inert copy fades out over --dur-pop-out (80ms) in its place, so nothing waits on it.
+  function fadeOut() {
+    if (menu.hidden || !menu.animate || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const g = menu.cloneNode(true), list = menu.querySelector(".dd-list");
+    g.className = "dd-ghost"; g.setAttribute("aria-hidden", "true"); g.inert = true;
+    g.querySelectorAll("[id], [role], [aria-activedescendant], [tabindex]").forEach(x => { x.removeAttribute("id"); x.removeAttribute("role"); x.removeAttribute("aria-activedescendant"); x.removeAttribute("tabindex"); });
+    document.body.appendChild(g);
+    const gl = g.querySelector(".dd-list"); if (gl && list) gl.scrollTop = list.scrollTop;
+    const ms = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--dur-pop-out")) || 80;
+    let gone = false; const drop = () => { if (!gone) { gone = true; g.remove(); } };
+    try { g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: ms, easing: "cubic-bezier(.4, 0, 1, 1)", fill: "forwards" }).finished.then(drop, drop); } catch (e) { drop(); }
+    setTimeout(drop, ms + 200);
+  }
   function close(refocus) {
     if (!cur) return;
     const dd = cur; cur = null;
+    fadeOut();
     menu.hidden = true;
     dd.btn.setAttribute("aria-expanded", "false");
     if (refocus) dd.btn.focus({ preventScroll: true });
