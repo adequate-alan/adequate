@@ -644,7 +644,14 @@ with sync_playwright() as p:
     projs = [t.strip().split("\n")[0] for t in pg.locator("#fa-body td.fa-proj").all_inner_texts()]
     odd = [t for t in projs if not re.fullmatch(r"\d+\.\d|—|Bye|Out|DNP", t)]
     numeric = sum(bool(re.fullmatch(r"\d+\.\d", t)) for t in projs)
-    ok(not odd and "0.0" not in projs[:5] and numeric > 10, f"Weekly projections shown (— when missing, never a fake zero): {projs[:8]} | other cells {odd[:6]} | {numeric} numeric of {len(projs)}")
+    # a 0.0 is fake unless the role model explains it (Dec 7: Daniel Jones, off ATL's depth chart, projects 0 by design)
+    sids = pg.locator("#fa-body tr.player").evaluate_all("rs => rs.map(r => r.dataset.player)")
+    fake = []
+    for i, t in enumerate(projs[:5]):
+        if t != "0.0": continue
+        o = pg.evaluate("s => SPM.weekOutlookOf(s)", sids[i])
+        if not (o and o.get("m") == 0): fake.append(sids[i])
+    ok(not odd and not fake and numeric > 10, f"Weekly projections shown (— when missing, never a fake zero): {projs[:8]} | other cells {odd[:6]} | unexplained 0.0 {fake} | {numeric} numeric of {len(projs)}")
     ranks = [int(t) for t in pg.locator("#fa-body td.rk").all_inner_texts() if t.strip().isdigit()]
     ok(ranks == sorted(ranks), "Sorted by AM rank by default")
     fw = pg.evaluate("() => document.getElementById('fa-wrap').getBoundingClientRect().width")
