@@ -455,6 +455,10 @@ try:
             mm = re.search(r"const " + name + r" = `\n([\s\S]*?)\n`;", page)
             page = page[:mm.start(1)] + open(os.path.join(ROOT, "tests/fixtures/sf-tier-follow-w12", fx)).read().strip() + page[mm.end(1):]
         open(os.path.join(d, "index.html"), "w").write(page)
+        # the live board overrides describe the live boards, not this fixture pair (whose boards agree): recorded
+        # differences there would read as resolved here and fail the copy for a reason unrelated to the check
+        ov = json.load(open(os.path.join(d, "data/board_overrides.json"))); ov["overrides"] = []
+        open(os.path.join(d, "data/board_overrides.json"), "w").write(json.dumps(ov, indent=2) + "\n")
         subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qam", "base", "--allow-empty"], cwd=d, check=True)
         return d
     def static(d, *args):
