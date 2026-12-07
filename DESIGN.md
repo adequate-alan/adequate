@@ -233,6 +233,7 @@ From the 30-principle UI/UX audit (Dec 7, 2026). These rules are shared by Adequ
 
 - **Frequency decides motion.** Actions done many times a session (sort, filter, select, edit, drag, lock) change state instantly. Only arriving surfaces move, and only rare actions (theme, lightbox) may take more than 140ms.
 - **No artificial delay.** Nothing waits before it responds: no anticipation wind-ups, no stagger on data, no delay on a primary result. A secondary element may finish after the primary one (at most 60ms).
+- **Committing actions confirm in place** (Dec 7, action-by-action review). An action that commits something (lock, pin, add to a trade) confirms on the thing that changed, within 600ms (`--dur-confirm`), and the change itself applies at once. Actions that only select, sort, filter or search stay instant. Removing something never animates. No stagger on tables, and no bounce, anticipation, squash or delay. Reduced motion turns every confirmation off.
 - **Arrive with a strong ease-out, leave faster with an ease-in.** Arrival `cubic-bezier(.16,1,.3,1)`; exit `cubic-bezier(.4,0,1,1)` at about 70% of the arrival; on-screen moves and crossfades `cubic-bezier(.4,0,.2,1)`.
 - **Durations:** hover 100ms, selection 140ms, menus and popovers at most 140ms in and 90ms out, panels at most 220ms in and 160ms out, theme 200ms. Never over 250ms for anything opened repeatedly.
 - **Come from somewhere.** A menu, popover or overlay arrives from its trigger and leaves toward it. Nothing scales from 0: start at 0.95 or more, or at the source element's own size.
@@ -248,7 +249,7 @@ From the 30-principle UI/UX audit (Dec 7, 2026). These rules are shared by Adequ
 - **Tokens** in `:root`: `--ease-out`, `--ease-in`, `--dur-pop` 120ms, `--dur-pop-out` 80ms, `--dur-panel` 180ms. No literal durations in new CSS.
 - **Menus:** 120ms in, 3px from the trigger; 80ms fade out. **Drawer:** 180ms in and an instant close, because the Compare and swap flows depend on it. The phone sheet behaves the same.
 - **Theme:** the existing 200ms View Transition, unchanged.
-- **Confirmations:** `rowFlash` for edits.
+- **Confirmations:** `rowFlash` for edits. In the trade calculator a player new to a side rises 4px and fades in over `--dur-pop`, with a `--fill-2` tint that fades over `--dur-confirm`. A side total that changes after its first draw gets one neutral fill flash; the first draw, an unchanged total and removals never animate. Neutral colors only, never the brand red.
 - **Buttons:** primary buttons press to 0.97; rows, chips and tabs never move.
 - **Opening things**: whatever opens fades in over `--dur-pop` (120ms, opacity only): details sections, Power Rankings teams, Rosters rows, Trade Finder full analysis and trade history. Closing stays instant.
 - **Toast:** rises in over `--dur-pop`; it still hides at once, and an inert copy fades out over `--dur-pop-out`.
