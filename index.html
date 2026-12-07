@@ -7013,9 +7013,9 @@ body.editing #panel-rankings table td.val { width: 220px; min-width: 0; }   /* r
     posFilter = b.dataset.pos;
     $("pos-chips").querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b));
     if (RK.sort !== "spam" || RK.week != null) saveRk();
-    renderRankings();
+    rankingsSoon(renderRankings);
   });
-  $("rank-search").addEventListener("input", e => { query = e.target.value.trim().toLowerCase(); renderRankings(); });
+  $("rank-search").addEventListener("input", e => { query = e.target.value.trim().toLowerCase(); rankingsSoon(renderRankings); });
   /* Production sort (Alan, Oct 6): re-sort the same board by actual fantasy production in the selected league's
      scoring (Season PPG, Recent PPG over his last RK.n games played, Season Points). A viewing mode only: it never touches ranks, tiers,
      values, publishing or history; AM Rank restores the normal board. RK.min null = the default for this week. */
@@ -7316,7 +7316,26 @@ body.editing #panel-rankings table td.val { width: 220px; min-width: 0; }   /* r
     sel.value = cur.id;
     $("rk-board-lab").hidden = leagueView() || BOARDS.length < 2;
   }
+  /* First screen first on phones (UI/UX audit, Dec 7): tapping All after a position tab, or clearing a search, adds ~230
+     rows at once, which took ~500-600ms before the tap showed on a slow phone (Doherty threshold: 400ms). For those two
+     taps only, when they add 90+ rows, a phone without the editor draws the first RK_FIRST rows, paints, and adds the rest one frame later
+     (patchRows keeps the drawn rows). Any later redraw cancels the pending rest; every other render path, the editor,
+     drag and wider screens draw the whole board at once as before. */
+  const RK_FIRST = 30;
+  const RK_TAIL = { gen: 0, soon: false };
+  function rankingsSoon(fn) { RK_TAIL.soon = true; try { fn(); } finally { RK_TAIL.soon = false; } }
+  function patchRankRows(tb, out, html, editing) {
+    const gen = ++RK_TAIL.gen;
+    if (!(RK_TAIL.soon && EDIT_PHONE.matches && !editing && !DRAG_STATE.on && out.length - tb.children.length > RK_FIRST * 3)) return patchRows(tb, html);
+    patchRows(tb, out.slice(0, RK_FIRST).join(""));
+    requestAnimationFrame(() => setTimeout(() => {
+      if (gen !== RK_TAIL.gen || !tb.isConnected || DRAG_STATE.on) return;
+      patchRows(tb, html);
+      if ($("player-modal").open) markCurrent();
+    }, 0));
+  }
   function renderRankingsIn() {
+    RK_TAIL.gen++;   // a redraw replaces any rows still waiting to be added
     if (DRAG_STATE.on) { DRAG_STATE.pending = true; return; }
     renderBoardPick();
     DRAG_STATE.pending = false;
@@ -7442,8 +7461,8 @@ body.editing #panel-rankings table td.val { width: 220px; min-width: 0; }   /* r
       const label = tierLabel(tkey, OUT_TIER);
       out.push(tierEdit ? tierHead(OUT_TIER, label, true) : tierBand(label) + `<tr class="tier-none"><td colspan="${cols}">No players out for the season</td></tr>`);
     }
-    patchRows($("rank-body"), out.length ? out.join("") :
-      `<tr><td class="empty" colspan="${cols}">${query ? `No players match “${esc(query)}”.` : "No ranked players here."}</td></tr>`);
+    patchRankRows($("rank-body"), out, out.length ? out.join("") :
+      `<tr><td class="empty" colspan="${cols}">${query ? `No players match “${esc(query)}”.` : "No ranked players here."}</td></tr>`, editing);
     $("rank-count").textContent = list.length + (posFilter === "PICK" ? " picks" : " players");
     updateEditorBar();
     queueRail();
@@ -17112,7 +17131,13 @@ body.editing #panel-rankings table td.val { width: 220px; min-width: 0; }   /* r
         if (pick) { e.preventDefault(); e.stopPropagation(); pickCompare(pick.dataset.cmpPick); return; }
       }
     }
-    const el = e.target.closest("[data-player]");
+    let el = e.target.closest("[data-player]");
+    // Phones without the editor (UI/UX audit, Dec 7): a tap anywhere on a Rankings row opens that player, not only his
+    // ~22px-tall name (Fitts). Controls inside the row keep their own taps; with the editor shown, the row is unchanged.
+    if (!el && EDIT_PHONE.matches && !editorShown() && !CMP.on && !e.target.closest("a, button, input, select, label, [role=button], .edit-col, .val")) {
+      const row = e.target.closest("#rank-body tr");
+      el = row && row.querySelector(".pl-link[data-player]");
+    }
     if (!el || !el.dataset.player) return;
     e.preventDefault(); e.stopPropagation();
     openPlayer(el.dataset.player, el);
