@@ -45,6 +45,8 @@
   .back { color: var(--text-secondary); font-size: 0.85rem; text-decoration: underline; text-underline-offset: 3px; }
   a { color: var(--link); text-underline-offset: 3px; }
   a:hover { color: var(--text); }
+  a { transition: color 0.1s ease; }   /* hover eases over 100ms (DESIGN.md), none with reduced motion */
+  @media (prefers-reduced-motion: reduce) { a { transition: none; } }
   a:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 2px; }
   main { padding-block: 32px 48px; }
   h1 { color: var(--text); font-size: 1.6rem; font-weight: 600; letter-spacing: -0.02em; margin: 0 0 6px; }
