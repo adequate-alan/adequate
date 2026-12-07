@@ -1,33 +1,18 @@
-"""Moves into a one-point gap (Alan, Dec 2): the editor never silently changes an unrelated player's value.
+"""Moves into a one-point gap: the editor makes room by nudging the nearest values a point or two (Alan, Dec 7).
 
-Week 13 (PR #152): on AM SF PPR TE+ Tyler Shough 1,664, Colston Loveland 1,663 and Jordyn Tyson 1,662 sit one point
-apart. A drag that dropped another player between two of them was accepted with no notice: the mover took the upper
-neighbour's value less a point and the players below stepped down a point each (Loveland 1,663 → 1,662, Tyson 1,662 →
-1,661), although nobody had edited them; the pre-publish check then refused the Save ("2 players nobody edited would
-change value"). Moving drag_repeat_check to the frozen board hid that; it didn't fix it.
+History: Week 13 (Dec 2) a drag between Shough 1,664 / Loveland 1,663 stepped unedited players down silently and the
+publish check then refused the Save. #154 (Dec 2) refused such moves outright. Alan, Dec 7: "its locking me out of making
+moves it should reallocate the values just slighty to make it fix". Now a move that needs a whole number where none is
+left goes ahead, and the fewest neighbouring values move by the fewest points (order kept, value 0 stays 0, a typed value
+is never the one nudged); a toast names every nudge and the rows carry a "Nudged" tag. The same covers the other board's
+moves in Apply to both formats (Both formats stays available). Also Dec 7: a player in Out for season can be moved out
+of it on either board; he loses the tag, takes his new neighbours' tier and a value fitted there.
 
-Alan: "The editor should handle an impossible insertion gracefully, explain the problem and never silently change an
-unrelated player's value." Approved values are never nudged to make room (project rule), so this suite builds the
-one-point gaps itself, deterministically, on frozen boards: AM SF PPR TE+ = the frozen test board
-(tests/fixtures/board/), AM PPR = the Nov 10 board (tests/fixtures/auto-step/ppr.csv). On each, three overall neighbours
-A, B, C worth 1,000+ (so a step can never pass the publish check's whole-point tail allowance) are set one point apart,
-and a player M from ten spots above is moved between them.
+This suite builds the one-point gaps itself on frozen boards: AM SF PPR TE+ = the frozen test board (tests/fixtures/board/),
+AM PPR = the Nov 10 board (tests/fixtures/auto-step/ppr.csv); A, B, C are three overall neighbours set one point apart
+(above 1,000 and around 796), and M from ten spots above is moved between them.
 
 Run from the repo root:  CHROMIUM=/path/to/chromium python3 tests/one_point_gap_check.py
-
-On each board:
-1. Move to rank (the popover, as a person uses it) between A and B, and between B and C.
-2. A real mouse drag between A and B on the All view.
-3. A value typed in a neighbouring spot: P typed one point above Q (it fits), then M moved between them.
-4. Undo (M moved back), Cancel, Save without a token and a reload, Publish with a token (in-memory GitHub,
-   tests/gh_mock.py): whatever the editor does, no commit ever changes the value of a player nobody edited, and a
-   refused publish keeps the edits.
-Then the apply-to-both-formats prompt: a positional move on AM SF PPR TE+ whose mirror on AM PPR would land in a
-one-point gap there: "Both formats" is switched off with the reason, or its plan changes no unrelated AM PPR value.
-
-Checks marked PENDING describe the behavior Alan asked for (refuse or explain, never a silent step of an unrelated
-value). They report PENDING, not FAIL, until the editor fix lands (STRICT=1 makes them fail); the fix PR drops the
-flag. Everything else (ranks 1..N, values strictly down, undo, Cancel, no bad commit, no page errors) is blocking now.
 """
 import csv, functools, http.server, io, json, os, re, socketserver, sys, threading
 from playwright.sync_api import sync_playwright
@@ -170,30 +155,36 @@ with sync_playwright() as p:
         else: pg.keyboard.press("Escape")
         pg.wait_for_timeout(500); return info
 
+    NUDGE_MAX_PTS, NUDGE_MAX_N = 3, 3
+    def nudges_ok(b0, b1, mover, label, what, exact=()):
+        ch = others_changed(b0, b1, mover)
+        ok(len(ch) <= NUDGE_MAX_N and all(abs(a - b) <= NUDGE_MAX_PTS for _, a, b in ch) and not any(n in exact for n, _, _ in ch),
+           f"{label}: {what}: only nudges of at most {NUDGE_MAX_PTS} points on at most {NUDGE_MAX_N} players ({ch[:4]})")
+        return ch
+    def tagged(pg):
+        return pg.evaluate("() => [...document.querySelectorAll('#rank-body tr.player .nudge-tag')].map(t => t.closest('tr').querySelector('.pl-name').textContent.trim())")
+
     def gap_scenarios(bid, abc, sf=None, ppr=None, low=False):
         label = LABEL[bid] + (" under 1,000" if low else "")
         sf, ppr = sf or SF_GAP, ppr or PPR_GAP
         repo = Repo(repo_files(sf, ppr))
         ctx = new_ctx(repo, bid); pg = open_page(ctx)
         b0 = board(pg); A, B, C = (b0[s] for s in abc)
-        ok(pg.evaluate("() => SPM.edit.board().length") > 200 and unsaved(pg) == 0 and B["value"] == A["value"] - 1 and C["value"] == A["value"] - 2 and (A["value"] == 796 if low else C["value"] >= 1000),
-           f"{label}: one-point gap loaded: {A['name']} {A['value']:,} · {B['name']} {B['value']:,} · {C['name']} {C['value']:,} (#{A['rank']}–#{C['rank']}), nothing unsaved")
+        ok(unsaved(pg) == 0 and B["value"] == A["value"] - 1 and C["value"] == A["value"] - 2 and (A["value"] == 796 if low else C["value"] >= 1000),
+           f"{label}: one-point gap loaded: {A['name']} {A['value']:,} · {B['name']} {B['value']:,} · {C['name']} {C['value']:,} (#{A['rank']}–#{C['rank']})")
         M = next(x for x in b0.values() if x["rank"] == A["rank"] - 10)
-        pub = {k: v["value"] for k, v in b0.items()}
 
-        # 1. Move to rank between A and B, then between B and C
+        # 1. Move to rank between A and B, then between B and C: accepted, nearest values nudged, named
         for n, lo, hi in ((A["rank"], A, B), (A["rank"] + 1, B, C)):
             clear_toast(pg); info = move_to(pg, M["id"], n); b1 = board(pg); t = toast(pg)
-            stepped = others_changed(b0, b1, M["sid"]); moved = b1[M["sid"]]["rank"] != M["rank"]
-            ok(pg.evaluate(SANE), f"{label}: Move to rank #{n} ({hi['name']}'s gap): ranks 1..N and values strictly down")
-            ok(not stepped, f"{label}: Move to rank between {lo['name']} and {hi['name']}: no other player's value changes (changed: {stepped[:3]})")
-            ok(not info["can"] and lo["name"] in info["to"] and hi["name"] in info["to"] and "Nearest rank with room" in info["to"],
-               f"{label}: Move to rank #{n}: Move is off and the popover names {lo['name']} and {hi['name']} and the nearest rank with room ({info['to'][:160]!r})")
-            explained = (hi["name"] in t or hi["name"] in info["to"]) and re.search(r"whole[- ]number|no room|one point", t + " " + info["to"], re.I)
-            ok(bool(explained), f"{label}: Move to rank between {lo['name']} and {hi['name']}: the editor says there's no whole number between them (toast {t[:120]!r}, preview {info['to'][:120]!r})")
-            if moved:   # undo: moved back where he was, the published board exactly
-                pg.evaluate(f"SPM.edit.moveOverall({M['id']}, {M['rank']})"); pg.wait_for_timeout(400)
-            ok(board(pg) == b0 and unsaved(pg) == 0, f"{label}: after #{n}{' and moving him back' if moved else ''}: the published board exactly, nothing unsaved")
+            ok(info["can"], f"{label}: Move to rank #{n}: Move is on ({info['to'][:100]!r})")
+            ok(b1[M["sid"]]["rank"] == n and pg.evaluate(SANE), f"{label}: Move to rank #{n}: {M['name']} lands there, ranks 1..N, values strictly down")
+            ok(b1[M["sid"]]["value"] < b1[lo["sid"]]["value"] and b1[M["sid"]]["value"] > b1[hi["sid"]]["value"], f"{label}: #{n}: his value sits between {lo['name']} and {hi['name']}")
+            ch = nudges_ok(b0, b1, M["sid"], label, f"Move to rank between {lo['name']} and {hi['name']}")
+            ok(len(ch) >= 1 and "Made room" in t and all(c[0] in t for c in ch), f"{label}: #{n}: the toast names every nudge ({t[:160]!r})")
+            ok(sorted(tagged(pg)) == sorted(c[0] for c in ch), f"{label}: #{n}: the nudged rows carry the Nudged tag ({tagged(pg)})")
+            pg.evaluate(f"SPM.edit.moveOverall({M['id']}, {M['rank']})"); pg.wait_for_timeout(400)
+            ok(board(pg) == b0 and unsaved(pg) == 0 and not tagged(pg), f"{label}: #{n} moved back: the published board exactly, nothing unsaved, no tags")
 
         # 2. a real mouse drag on the All view, down 10 rows: lands between A and B
         idx = M["rank"] - 1
@@ -202,72 +193,48 @@ with sync_playwright() as p:
         rh = pg.evaluate(f"document.querySelectorAll('#rank-body tr.player')[{idx}].getBoundingClientRect().height")
         clear_toast(pg); pg.mouse.move(x, y); pg.mouse.down()
         want = re.compile(r"→\s*#" + str(A["rank"]) + r"(\D|$)"); chip = ""; yy = y
-        for i in range(400):   # step down until the chip names A's spot (tier bands make row heights uneven)
+        for i in range(400):
             yy += rh / 8; pg.mouse.move(x, yy); pg.wait_for_timeout(10)
             chip = pg.evaluate("() => (document.querySelector('.drag-rk') || {}).textContent || ''")
             if want.search(chip): break
         pg.mouse.up(); pg.wait_for_timeout(700)
-        b1 = board(pg); t = toast(pg); stepped = others_changed(b0, b1, M["sid"]); landed = b1[M["sid"]]["rank"]
-        ok(f"#{A['rank']}" in chip, f"{label}: the drag chip shows the drop between {A['name']} and {B['name']} ({chip!r})")
-        ok(pg.evaluate(SANE), f"{label}: drag into the gap: ranks 1..N and values strictly down")
-        ok(not stepped, f"{label}: drag between {A['name']} and {B['name']}: no other player's value changes (changed: {stepped[:3]})")
-        ok(bool(re.search(r"whole[- ]number|no room|one point", t, re.I)) and B["name"] in t, f"{label}: drag into the gap: the notice explains it ({t[:140]!r})")
-        ok(landed == M["rank"] and unsaved(pg) == 0 and A["name"] in t and f"{A['value']:,}" in t and f"{B['value']:,}" in t and "No changes have been made" in t and re.search(r"Nearest rank with room: #\d+", t),
-           f"{label}: drag refused: he stays at #{M['rank']}, nothing unsaved, the notice names {A['name']} {A['value']:,} / {B['name']} {B['value']:,} and the nearest rank with room")
-        near = re.search(r"Nearest rank with room: #(\d+)", t)
-        if near and pg.locator('#ed-warn [data-ed="room-move"]').count():
-            pg.click('#ed-warn [data-ed="room-move"]'); pg.wait_for_timeout(500); bn = board(pg)
-            ok(bn[M["sid"]]["rank"] == int(near[1]) and not others_changed(b0, bn, M["sid"]) and pg.evaluate(SANE),
-               f"{label}: the notice's Move to #{near[1]} lands him there and changes no other value")
-            pg.evaluate("SPM.edit.cancel()"); pg.wait_for_timeout(500)
-        if landed != M["rank"]: pg.evaluate("SPM.edit.cancel()"); pg.wait_for_timeout(500)
-        ok(board(pg) == b0 and unsaved(pg) == 0, f"{label}: after the drag{' and Cancel' if landed != M['rank'] else ''}: the published board exactly, nothing unsaved")
-
-        # 3. a typed value in a neighbouring spot: P typed one point above Q (fits), then M between them
-        P, Q = next((b0[s], nb) for s in b0 for nb in b0.values() if b0[s]["rank"] == A["rank"] - 4 and nb["rank"] == A["rank"] - 3)
-        clear_toast(pg); pg.evaluate(f"SPM.edit.applyValue({P['id']}, {Q['value'] + 1})"); pg.wait_for_timeout(400)
-        bt = board(pg)
-        ok(bt[P["sid"]]["value"] == Q["value"] + 1 and not others_changed(b0, bt, P["sid"]), f"{label}: {P['name']} typed at {Q['value'] + 1:,}, one point above {Q['name']}: only he changes")
-        clear_toast(pg); pg.evaluate(f"SPM.edit.moveOverall({M['id']}, {Q['rank'] - 1})"); pg.wait_for_timeout(400)
-        b2 = board(pg); t = toast(pg); between = b2[M["sid"]]["rank"] == b2[Q["sid"]]["rank"] - 1
-        untouched = [x for x in others_changed(bt, b2, M["sid"]) if x[0] != P["name"]]
-        ok(pg.evaluate(SANE), f"{label}: a move next to a typed value: ranks 1..N and values strictly down")
-        ok(not untouched, f"{label}: {M['name']} moved between typed {P['name']} and {Q['name']}: no unedited player's value changes (changed: {untouched[:3]})")
-        ok(not between and unsaved(pg) == 1 and Q["name"] in t, f"{label}: the move next to typed {P['name']} is refused; his typed edit is the only unsaved change ({t[:140]!r})")
-        ok(b2[P["sid"]]["value"] == Q["value"] + 1 or P["name"] in t, f"{label}: {P['name']}'s typed value stays exact or the notice names him ({t[:140]!r})")
+        b1 = board(pg); t = toast(pg)
+        ok(b1[M["sid"]]["rank"] == A["rank"] and pg.evaluate(SANE), f"{label}: drag between {A['name']} and {B['name']}: lands at #{A['rank']}, values strictly down ({chip!r})")
+        nudges_ok(b0, b1, M["sid"], label, "drag into the gap")
+        ok("Made room" in t, f"{label}: drag: the toast says room was made ({t[:140]!r})")
         pg.evaluate("SPM.edit.cancel()"); pg.wait_for_timeout(500)
-        ok(board(pg) == b0 and unsaved(pg) == 0, f"{label}: Cancel: the published board exactly, nothing unsaved")
+        ok(board(pg) == b0 and unsaved(pg) == 0, f"{label}: Cancel after the drag: the published board exactly")
 
-        # 4. Save without a token, reload; then Publish with a token: no commit changes an unedited value
-        clear_toast(pg); move_to(pg, M["id"], A["rank"]); b1 = board(pg)
-        if unsaved(pg):
-            pg.click("#eb-save"); pg.wait_for_timeout(900)
-            pg.reload(); pg.wait_for_selector("#rank-body tr.player"); pg.wait_for_timeout(1800)
-            ok(board(pg) == b1, f"{label}: saved in this browser without a token: the same board after a reload")
-            pg.evaluate("SPM.edit.cancel()"); pg.wait_for_timeout(300)
-        else:
-            ok(True, f"{label}: nothing to save after a refused move")
-        ctx.close()
+        # 3. a typed value in a neighbouring spot: P typed one point above Q, then M between them; P's typed value is never nudged
+        P, Q = next((b0[s], nb) for s in b0 for nb in b0.values() if b0[s]["rank"] == A["rank"] - 4 and nb["rank"] == A["rank"] - 3)
+        pg.evaluate(f"SPM.edit.applyValue({P['id']}, {Q['value'] + 1})"); pg.wait_for_timeout(400); bt = board(pg)
+        ok(bt[P["sid"]]["value"] == Q["value"] + 1 and not others_changed(b0, bt, P["sid"]), f"{label}: {P['name']} typed at {Q['value'] + 1:,}: only he changes")
+        pg.evaluate(f"SPM.edit.moveOverall({M['id']}, {Q['rank'] - 1})"); pg.wait_for_timeout(400); b2 = board(pg)
+        ok(pg.evaluate(SANE) and b2[M["sid"]]["rank"] == b2[Q["sid"]]["rank"] - 1, f"{label}: {M['name']} placed between typed {P['name']} and {Q['name']}")
+        ok(b2[P["sid"]]["value"] == Q["value"] + 1, f"{label}: {P['name']}'s typed value stays exact ({b2[P['sid']]['value']:,})")
+        nudges_ok(bt, b2, M["sid"], label, "move next to a typed value", exact=(P["name"],))
+        pg.evaluate("SPM.edit.cancel()"); pg.wait_for_timeout(500)
+        ok(board(pg) == b0 and unsaved(pg) == 0, f"{label}: Cancel: the published board exactly")
 
+        # 4. Save without a token, reload: same board, same nudges
+        move_to(pg, M["id"], A["rank"]); b1 = board(pg)
+        pg.click("#eb-save"); pg.wait_for_timeout(900)
+        pg.reload(); pg.wait_for_selector("#rank-body tr.player"); pg.wait_for_timeout(1800)
+        ok(board(pg) == b1, f"{label}: saved without a token: the same board (nudges included) after a reload")
+        pg.evaluate("SPM.edit.cancel()"); pg.wait_for_timeout(300); ctx.close()
+
+        # 5. Publish with a token: the commit carries the mover and the nudges, nothing else
         ctx = new_ctx(repo, bid, token=True); pg = open_page(ctx)
         n0 = len(repo.log()); html0 = repo.read("index.html")
-        move_to(pg, M["id"], A["rank"]); b1 = board(pg); edited = unsaved(pg)
-        clear_toast(pg)
-        if edited:
-            pg.click("#eb-save")
-            pg.wait_for_function("() => /Publish|Already live|Nothing to publish|Saved|stopped|refused|Couldn/i.test(document.getElementById('toast').textContent)", timeout=20000)
-            pg.wait_for_timeout(500)
-        t = toast(pg); html1 = repo.read("index.html")
-        landed = len(repo.log()) > n0
+        move_to(pg, M["id"], A["rank"]); b1 = board(pg); ch = others_changed(b0, b1, M["sid"]); clear_toast(pg)
+        pg.click("#eb-save")
+        pg.wait_for_function("() => /Publish|stopped|refused|Couldn/i.test(document.getElementById('toast').textContent)", timeout=20000); pg.wait_for_timeout(500)
+        t = toast(pg); landed = len(repo.log()) > n0
+        ok(landed, f"{label}: the publish lands ({t[:140]!r})")
         if landed:
-            v0, v1 = block_rows(html0, bid), block_rows(html1, bid)
-            bad = [k for k in v1 if k != M["sid"] and v0.get(k) != v1[k]]
-            ok(not bad, f"{label}: the published commit changes no unedited player's value ({len(bad)} did)")
-        else:
-            ok(html1 == html0, f"{label}: nothing was committed: index.html on GitHub unchanged ({t[:140]!r})")
-            if edited:
-                ok(unsaved(pg) > 0 or board(pg) == b1, f"{label}: the refused publish keeps the edits in this browser")
-        ok(not (edited and not landed), f"{label}: the editor never hands Save a board the publish check will refuse ({t[:140]!r})")
+            v0, v1 = block_rows(html0, bid), block_rows(repo.read("index.html"), bid)
+            changed = {k for k in v1 if v0.get(k) != v1[k]}
+            ok(changed == {M["sid"]} | {k for k in b1 if k != M["sid"] and b0[k]["value"] != b1[k]["value"]}, f"{label}: the commit changes exactly the mover and the {len(ch)} nudged values")
         ctx.close()
 
     gap_scenarios("sf-tep", SF_ABC)
@@ -275,17 +242,25 @@ with sync_playwright() as p:
     gap_scenarios("sf-tep", SF_LOWABC, SF_LOW, PPR_GAP, low=True)
     gap_scenarios("ppr", PPR_LOWABC, SF_GAP, PPR_LOW, low=True)
 
-    # 5. apply to both formats: an AM SF PPR TE+ move whose mirror on AM PPR would land in a one-point gap there
-    sf_h, sf_rows = parse(SF_TEXT); sf_by = {r[sf_h.index("sleeper_id")]: r for r in sf_rows}
+    # 6. apply to both formats: an AM SF PPR TE+ move whose mirror on AM PPR lands in a one-point gap there
+    #    (on the consistent pair of tests/fixtures/sf-tier-follow-w12, so only this move tells the boards apart)
+    W12 = os.path.join(ROOT, "tests", "fixtures", "sf-tier-follow-w12")
+    SF12, PPR12 = (open(os.path.join(W12, f), encoding="utf-8").read().strip() for f in ("after.csv", "ppr.csv"))
+    sf_h, sf_rows = parse(SF12); sf_by = {r[sf_h.index("sleeper_id")]: r for r in sf_rows}
     found = None
     for pos in ("WR", "RB"):
-        try: ppr2, y, z = make_pos_gap(PPR_TEXT, pos)
+        try: ppr2, y, z = make_pos_gap(PPR12, pos)
         except RuntimeError: continue
         if y in sf_by and z in sf_by: found = (pos, ppr2, y, z); break
     ok(found is not None, "Apply to both formats: a same-position pair on both boards for the mirror gap")
     if found:
         pos, ppr2, y, z = found
-        repo = Repo(repo_files(SF_TEXT, ppr2))
+        files = {"index.html": page_html(SF12, ppr2), "data/rank_history.json": rd("data/rank_history.json"), "data/injury_overrides.json": rd("data/injury_overrides.json"),
+                 "data/boards/ppr/rank_history.json": rd("data/boards/ppr/rank_history.json"),
+                 "data/board_overrides.json": json.dumps({"version": 1, "note": "test", "overrides": []}).encode()}
+        for d in ("data/rank_snapshots", "data/boards/ppr/rank_snapshots"):
+            for f in os.listdir(os.path.join(ROOT, d)): files[f"{d}/{f}"] = rd(f"{d}/{f}")
+        repo = Repo(files)
         ctx = new_ctx(repo, "sf-tep", token=True, apply_off=False); pg = open_page(ctx)
         sf0 = board(pg); Y = sf0[y]
         ph, prow = parse(ppr2); pk = {r[ph.index("sleeper_id")]: r for r in prow}
@@ -301,40 +276,45 @@ with sync_playwright() as p:
         is_open = pg.evaluate("() => document.getElementById('apply-dialog').open")
         ok(is_open, f"Apply to both formats: moving {X['name']} behind {Y['name']} at {pos} asks first")
         if is_open:
-            st = pg.evaluate("() => ({ both: !document.getElementById('apply-both').disabled && !document.getElementById('apply-both').closest('[aria-disabled=\"true\"]'), txt: document.getElementById('apply-dialog').innerText })")
-            if not st["both"]:
-                why = re.sub(r"\s+", " ", st["txt"]); i = why.find("Both formats")
-                print("INFO prompt: " + why[i:i + 400])
-                ok(bool(re.search(r"can't take this move", why)), "Apply to both formats: Both formats is off and the prompt says AM PPR can't take the move")
-                ok(bool(re.search(r"whole[- ]number|one point", why, re.I)), "Apply to both formats: the reason says there's no whole number between the neighbours on AM PPR")
-            else:
+            st = pg.evaluate("() => ({ both: !document.getElementById('apply-both').disabled, txt: document.getElementById('apply-dialog').innerText })")
+            ok(st["both"] and "can't take this move" not in st["txt"], "Apply to both formats: Both formats stays available though AM PPR has a one-point gap there")
+            if os.environ.get("SHOTS"): pg.screenshot(path=os.path.join(os.environ["SHOTS"], "apply-both-nudge.png"))
+            if st["both"]:
                 pg.click("#apply-both"); pg.wait_for_timeout(200)
-                go = pg.locator("#apply-dialog button.primary, #apply-go").first
-                if go.count(): go.click()
+                pg.locator("#apply-dialog button.primary, #apply-go").first.click()
                 pg.wait_for_function("() => !document.getElementById('apply-dialog').open", timeout=30000); pg.wait_for_timeout(1500)
-                if len(repo.log()) > n0:
-                    ppr_after = block_rows(repo.read("index.html"), "ppr")
-                    bad = [k for k in ppr_after if k != X["sid"] and ppr_before.get(k) != ppr_after[k]]
-                    ok(not bad, f"Apply to both formats: the commit changes no unedited AM PPR value ({len(bad)} did)")
-                else:
-                    ok(True, "Apply to both formats: nothing committed")
+                ok(len(repo.log()) > n0, "Apply to both formats: one commit lands")
+                ppr_after = block_rows(repo.read("index.html"), "ppr")
+                ph2, prow2 = parse(RX["ppr"].search(repo.read("index.html"))[2].decode()); nm = {r[ph2.index("sleeper_id")]: r[ph2.index("player")] for r in prow2}
+                bad = [(nm[k], ppr_before.get(k), ppr_after[k]) for k in ppr_after if k != X["sid"] and ppr_before.get(k) != ppr_after[k]]
+                ok(len(bad) <= NUDGE_MAX_N and all(abs(int(a) - int(b)) <= NUDGE_MAX_PTS for _, a, b in bad), f"Apply to both formats: AM PPR changes only {X['name']} and nudges of a few points ({bad})")
+                ok(all(n in st["txt"] for n, _, _ in bad), f"Apply to both formats: the preview named every nudged AM PPR player ({[n for n, _, _ in bad]})")
         ctx.close()
 
-    # 6. phone width, both themes: the editor's notice for a refused move fits the screen
+    # 7. phone width, both themes: a move into the gap, the toast and the Nudged tag fit the screen
     for theme in ("light", "dark"):
         repo = Repo(repo_files(SF_GAP, PPR_GAP))
         ctx = new_ctx(repo, "sf-tep", viewport=(390, 844))
-        ctx.add_init_script(f"try {{ localStorage.setItem('spm_theme', '{theme}'); localStorage.setItem('spm_edit_reveal', '1'); sessionStorage.setItem('spm_edit_reveal', '1'); }} catch (e) {{}}")
+        ctx.add_init_script(f"try {{ localStorage.setItem('spm_theme', '{theme}'); sessionStorage.setItem('spm_edit_reveal', '1'); }} catch (e) {{}}")
         pg = open_page(ctx); b0 = board(pg); A = b0[SF_ABC[0]]; M = next(x for x in b0.values() if x["rank"] == A["rank"] - 10)
         clear_toast(pg); pg.evaluate(f"SPM.edit.moveOverall({M['id']}, {A['rank']})"); pg.wait_for_timeout(500)
-        geo = pg.evaluate("() => { const t = document.getElementById('ed-warn'), r = t.getBoundingClientRect(); return { vis: !t.hidden && r.width > 0, l: r.left, r: r.right, w: innerWidth, sx: document.documentElement.scrollWidth }; }")
-        ok(geo["sx"] <= geo["w"] + 1, f"Phone {theme}: no sideways scroll after a move into the gap")
-        ok(not geo["vis"] or (geo["l"] >= 0 and geo["r"] <= geo["w"] + 1), f"Phone {theme}: the notice fits the screen ({geo})")
-        if os.environ.get("SHOTS"): pg.screenshot(path=os.path.join(os.environ["SHOTS"], f"gap-phone-{theme}.png"))
+        ok(board(pg)[M["sid"]]["rank"] == A["rank"], f"Phone {theme}: the move into the gap goes through")
+        geo = pg.evaluate("() => ({ w: innerWidth, sx: document.documentElement.scrollWidth })")
+        ok(geo["sx"] <= geo["w"] + 1, f"Phone {theme}: no sideways scroll after a move into the gap ({geo})")
+        if os.environ.get("SHOTS"):
+            pg.evaluate(f"document.querySelector('#rank-body tr.player[data-id=\"{A['id']}\"]').scrollIntoView({{block: 'center'}})"); pg.wait_for_timeout(200)
+            pg.screenshot(path=os.path.join(os.environ["SHOTS"], f"gap-phone-{theme}.png"))
         ctx.close()
+    if os.environ.get("SHOTS"):
+        for theme in ("light", "dark"):
+            repo = Repo(repo_files(SF_GAP, PPR_GAP)); ctx = new_ctx(repo, "sf-tep")
+            ctx.add_init_script(f"try {{ localStorage.setItem('spm_theme', '{theme}'); }} catch (e) {{}}")
+            pg = open_page(ctx); b0 = board(pg); A = b0[SF_ABC[0]]; M = next(x for x in b0.values() if x["rank"] == A["rank"] - 10)
+            pg.evaluate(f"SPM.edit.moveOverall({M['id']}, {A['rank']})"); pg.wait_for_timeout(500)
+            pg.evaluate(f"document.querySelector('#rank-body tr.player[data-id=\"{A['id']}\"]').scrollIntoView({{block: 'center'}})"); pg.wait_for_timeout(200)
+            pg.screenshot(path=os.path.join(os.environ["SHOTS"], f"gap-desktop-{theme}.png")); ctx.close()
 
-    # 7. the notice's Move to #N on a phone (tap): a position-rank move and a tier move into a one-point gap at the
-    #    position, under 1,000 and above, both boards
+    # 8. a position move into a one-point gap at the position, above and under 1,000, both boards
     def pos_room(bid, text, floor, below, label):
         for pos in ("WR", "RB", "TE", "QB"):
             try: t2, y, z = make_pos_gap(text, pos, floor, below)
@@ -343,36 +323,53 @@ with sync_playwright() as p:
         else:
             ok(False, f"{label}: a same-position pair for the position gap"); return
         sf, ppr = (t2, PPR_TEXT) if bid == "sf-tep" else (SF_TEXT, t2)
-        repo = Repo(repo_files(sf, ppr))
-        ctx = new_ctx(repo, bid, viewport=(390, 844), touch=True)
-        ctx.add_init_script("try { localStorage.setItem('spm_edit_reveal', '1'); sessionStorage.setItem('spm_edit_reveal', '1'); } catch (e) {}")
-        pg = open_page(ctx); b0 = board(pg); Y, Z = b0[y], b0[z]
+        repo = Repo(repo_files(sf, ppr)); ctx = new_ctx(repo, bid); pg = open_page(ctx)
+        b0 = board(pg); Y, Z = b0[y], b0[z]
         X = next((x for x in sorted(b0.values(), key=lambda x: x["posNum"] or 0) if x["pos"] == Y["pos"] and x["posNum"] and x["posNum"] > Z["posNum"] + 3 and int(x["tier"]) < 90 and x["value"] > 0), None)
-        for kind in ("position", "tier"):
-            tier = Y["tier"] if kind == "tier" and Y["tier"] != X["tier"] else (Y["tier"] if kind == "tier" else None)
-            arg = f", '{tier}'" if tier is not None else ""
-            clear_toast(pg); r = pg.evaluate(f"(() => {{ const r = SPM.edit.movePlayer({X['id']}, {Y['posNum'] + 1}{arg}); return r && r.ok; }})()"); pg.wait_for_timeout(500)
-            b1 = board(pg); t = toast(pg)
-            ok(r is False and b1 == b0 and unsaved(pg) == 0 and Y["name"] in t and Z["name"] in t and f"{Y['value']:,}" in t and f"{Z['value']:,}" in t,
-               f"{label}: {kind} move of {X['name']} between {Y['name']} {Y['value']:,} and {Z['name']} {Z['value']:,} ({Y['pos']}{Y['posNum']}/{Z['posNum']}) is refused and named")
-            near = re.search(r"Nearest rank with room: ([A-Z]+)(\d+)", t); btn = pg.locator('#ed-warn [data-ed="room-move"]')
-            ok(bool(near) and btn.count() == 1, f"{label}: {kind} move: the notice offers Move to the nearest {Y['pos']} rank with room ({t[-90:]!r})")
-            if not (near and btn.count()): continue
-            box = btn.bounding_box(); ok(box and box["x"] >= 0 and box["x"] + box["width"] <= 391 and box["height"] >= 32, f"{label}: {kind} move: Move to {near[1]}{near[2]} is on screen and tappable ({box})")
-            btn.tap(); pg.wait_for_timeout(600); bn = board(pg); n = int(near[2])
-            ok(bn[X["sid"]]["posNum"] == n and not others_changed(b0, bn, X["sid"]) and pg.evaluate(SANE),
-               f"{label}: {kind} move: the tap lands {X['name']} at {Y['pos']}{n} and changes no other value")
-            pg.evaluate("SPM.edit.cancel()"); pg.wait_for_timeout(500)
-            pg.evaluate(f"SPM.edit.movePlayer({X['id']}, {n}{arg})"); pg.wait_for_timeout(500); bo = board(pg)
-            ok(bo == bn, f"{label}: {kind} move: Move to {Y['pos']}{n} is exactly the move made there directly{' into Tier ' + tier if tier else ''}")
-            pg.evaluate("SPM.edit.cancel()"); pg.wait_for_timeout(500)
-            ok(board(pg) == b0 and unsaved(pg) == 0, f"{label}: {kind} move: Cancel gives back the published board")
-        ok(pg.evaluate("() => document.documentElement.scrollWidth") <= 391, f"{label}: no sideways scroll on the phone")
+        r = pg.evaluate(f"(() => {{ const r = SPM.edit.movePlayer({X['id']}, {Y['posNum'] + 1}); return r && r.ok; }})()"); pg.wait_for_timeout(500)
+        b1 = board(pg)
+        ok(r is not False and b1[X["sid"]]["posNum"] == Y["posNum"] + 1 and pg.evaluate(SANE), f"{label}: {X['name']} moves between {Y['name']} {Y['value']:,} and {Z['name']} {Z['value']:,}")
+        nudges_ok(b0, b1, X["sid"], label, "position move into the gap")
+        pg.evaluate("SPM.edit.cancel()"); pg.wait_for_timeout(500)
+        ok(board(pg) == b0 and unsaved(pg) == 0, f"{label}: Cancel gives back the published board")
         ctx.close()
-    pos_room("sf-tep", SF_TEXT, 1000, None, "Phone, AM SF PPR TE+ position gap")
-    pos_room("sf-tep", SF_TEXT, 100, 1000, "Phone, AM SF PPR TE+ position gap under 1,000")
-    pos_room("ppr", PPR_TEXT, 1000, None, "Phone, AM PPR position gap")
-    pos_room("ppr", PPR_TEXT, 100, 1000, "Phone, AM PPR position gap under 1,000")
+    pos_room("sf-tep", SF_TEXT, 1000, None, "AM SF PPR TE+ position gap")
+    pos_room("sf-tep", SF_TEXT, 100, 1000, "AM SF PPR TE+ position gap under 1,000")
+    pos_room("ppr", PPR_TEXT, 1000, None, "AM PPR position gap")
+    pos_room("ppr", PPR_TEXT, 100, 1000, "AM PPR position gap under 1,000")
+
+    # 9. Out for season: moved out of it on either board, he loses the tag and is valued where he lands
+    def out_back(bid, label):
+        repo = Repo(repo_files(SF_TEXT, PPR_TEXT)); ctx = new_ctx(repo, bid); pg = open_page(ctx)
+        b0 = board(pg); outs = [x for x in b0.values() if x["tier"] == "99"]
+        ok(len(outs) >= 2, f"{label}: Out for season players on the board ({[o['name'] for o in outs]})")
+        O = outs[0]
+        target = max(2, sum(1 for x in b0.values() if x["pos"] == O["pos"] and x["tier"] != "99") // 2)
+        pg.evaluate(f"SPM.edit.movePlayer({O['id']}, {target})"); pg.wait_for_timeout(500); b1 = board(pg); me = b1[O["sid"]]
+        nb = sorted((x for x in b1.values() if x["pos"] == O["pos"]), key=lambda x: x["posNum"])
+        i = next(k for k, x in enumerate(nb) if x["sid"] == O["sid"])
+        ok(me["posNum"] == target and int(me["tier"]) < 90 and me["tier"] in (nb[i - 1]["tier"], nb[i + 1]["tier"]),
+           f"{label}: {O['name']} moved to {O['pos']}{target}: out of Out for season, tier {me['tier']} from his neighbours")
+        ok(nb[i - 1]["value"] > me["value"] > nb[i + 1]["value"] and me["value"] > 0 and pg.evaluate(SANE), f"{label}: {O['name']} valued {me['value']:,} between his neighbours")
+        nudges_ok(b0, b1, O["sid"], label, "move out of Out for season")
+        pg.click("#eb-save"); pg.wait_for_timeout(900)
+        pg.reload(); pg.wait_for_selector("#rank-body tr.player"); pg.wait_for_timeout(1800)
+        ok(board(pg) == b1, f"{label}: saved and reloaded: {O['name']} stays out of Out for season with the same value")
+        ctx.close(); ctx = new_ctx(Repo(repo_files(SF_TEXT, PPR_TEXT)), bid); pg = open_page(ctx)
+        pg.evaluate(f"SPM.edit.movePlayer({O['id']}, {target})"); pg.wait_for_timeout(400)
+        pg.evaluate("SPM.edit.cancel()"); pg.wait_for_timeout(500)
+        ok(board(pg) == b0 and unsaved(pg) == 0, f"{label}: Cancel puts him back in Out for season at 0")
+        O2 = outs[1]; clear_toast(pg)
+        info = move_to(pg, O2["id"], 60); b2 = board(pg); me2 = b2[O2["sid"]]
+        ok(info["can"] and me2["rank"] == 60 and int(me2["tier"]) < 90 and me2["value"] > 0 and pg.evaluate(SANE),
+           f"{label}: Move to rank #60 for {O2['name']}: Move is on, he leaves Out for season (tier {me2['tier']}, {me2['value']:,})")
+        nudges_ok(b0, b2, O2["sid"], label, "Move to rank out of Out for season")
+        if os.environ.get("SHOTS"):
+            pg.evaluate(f"document.querySelector('#rank-body tr.player[data-id=\"{O2['id']}\"]').scrollIntoView({{block: 'center'}})"); pg.wait_for_timeout(200)
+            pg.screenshot(path=os.path.join(os.environ["SHOTS"], f"out-back-{bid}.png"))
+        pg.evaluate("SPM.edit.cancel()"); pg.wait_for_timeout(500); ctx.close()
+    out_back("sf-tep", "AM SF PPR TE+ Out for season")
+    out_back("ppr", "AM PPR Out for season")
 
     br.close()
 
