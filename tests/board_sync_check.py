@@ -87,6 +87,8 @@ with sync_playwright() as p:
         ctx = ctx or br.new_context(viewport={"width": 1440, "height": 1000})
         pg = ctx.new_page(); pg.on("pageerror", lambda e: errs.append(str(e)))
         pg.route("https://api.github.com/**", repo.handle)
+        # The live board differences Alan records (data/board_overrides.json) keep players in place in the sync; this suite tests the sync itself.
+        pg.route(re.compile(re.escape(BASE) + r"/data/board_overrides\.json.*"), lambda r: r.fulfill(status=200, content_type="application/json", body='{"version": 1, "overrides": []}'))
         pg.route(re.compile(r"https://(sleepercdn\.com|a\.espncdn\.com|api\.sleeper\.(app|com)|use\.typekit\.net|fonts\.(googleapis|gstatic)\.com)/.*"), lambda r: r.abort())
         pg.route(re.compile(re.escape(BASE) + r"/(index\.html)?([?#].*)?$"), lambda r: r.fulfill(status=200, content_type="text/html; charset=utf-8", body=repo.read("index.html")))
         pg.route(re.compile(re.escape(BASE) + r"/data/(rank_history\.json|rank_snapshots/|boards/ppr/).*"), lambda r: (lambda b: r.fulfill(status=200, content_type="application/json", body=b) if b is not None else r.fulfill(status=404, body=""))(
