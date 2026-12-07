@@ -2183,6 +2183,20 @@ input[type="checkbox"]:disabled:checked { background-color: var(--disabled-borde
 /* A closing menu fades out (--dur-pop-out, a third shorter than it arrived): SpamSelect leaves an inert copy
    (.dd-ghost) for that fade while the real menu is already hidden, so state, focus and tests never wait on it. */
 .dd-ghost { animation: none; pointer-events: none; }
+/* Sliding selection (Alan, Dec 7: tab bars and segmented switches snapped from one option to the next). A clicked
+   option's highlight (the filled segment or the red underline) slides from the old option to the new one over
+   --dur-slide on one absolutely placed copy (.sw-ind, see swSlide in the last script); the real highlight is held
+   back until it lands. The section the bar switches fades in over --dur-swap, opacity only, no delay. Sorts,
+   filters and data tables never fade. Reduced motion: no slide, no fade. */
+:root { --dur-slide: 180ms; --dur-swap: 160ms; }
+.sw-run { position: relative; isolation: isolate; }
+.sw-run > :not(.sw-ind) { position: relative; z-index: 1; }
+.sw-ind { position: absolute; left: 0; top: 0; z-index: 0; pointer-events: none; }
+.sw-run .vt-btn, .sw-run .chip-btn, .sw-run .tab, .sw-run .chip-btn::after, .sw-run .tab::after { transition: color .16s var(--ease) !important; }
+.sw-run .sw-hold { background: transparent !important; box-shadow: none !important; }
+.sw-run .sw-hold::after { background: transparent !important; }
+.sw-in { animation: sw-in var(--dur-swap) var(--ease-out); }
+@keyframes sw-in { from { opacity: 0; } }
 @keyframes dd-in { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
 .dd-menu[hidden] { display: none; }
 .dd-search { padding: 8px 8px 6px; border-bottom: 1px solid var(--border-soft); }
@@ -21747,6 +21761,107 @@ body.editing #panel-rankings table td.val { width: 220px; min-width: 0; }   /* r
       .observe(document.body, { childList: true, subtree: true });
   };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
+})();
+
+/* Sliding selection (Alan, Dec 7). A click (or arrow key) that moves the selection in a tab bar or segmented switch
+   slides one copy of the highlight from the old option to the new one; the real highlight shows once it lands. Most
+   bars are redrawn by their click handler, so the bar is found again after the render by id or aria-label (the
+   nearest match), and the copy is placed inside it. The section the bar switches fades in (SW_CONTENT). */
+(() => {
+  const STRIP = ".view-toggle, .masthead .tabs, .chips";
+  const ITEM = ".vt-btn, .tab, .chip-btn";
+  const onSel = '[aria-pressed="true"], [aria-selected="true"]';
+  const RM = matchMedia("(prefers-reduced-motion: reduce)");
+  // the section a bar switches: faded in once the selection moved (sections only: never a sort, filter or table re-order)
+  const SW_CONTENT = [
+    [".masthead .tabs", () => [...document.querySelectorAll('section[id^="panel-"]')].filter(x => !x.hidden)],
+    [".lg-subtabs", s => [...sibsAfter(s), ...[document.getElementById("fa-wrap")].filter(x => x && !x.hidden)]],
+    ["#tf-src", () => ["tf-pick", "tf-body"].map(id => document.getElementById(id)).filter(Boolean)],
+    [".pp-tabs", () => [document.getElementById("pp-panel")].filter(Boolean)],
+    [".st-view", s => sibsAfter(s.parentElement)],
+  ];
+  function sibsAfter(el) { const out = []; for (let x = el && el.nextElementSibling; x; x = x.nextElementSibling) out.push(x); return out; }
+  const keyOf = s => s.id ? "#" + CSS.escape(s.id) : s.getAttribute("aria-label") ? `[aria-label="${CSS.escape(s.getAttribute("aria-label"))}"]` : null;
+  const kind = (s, it) => it.classList.contains("vt-btn") || s.classList.contains("view-toggle") ? "pill" : "line";
+  // the highlight's box in viewport coordinates: the whole option for a pill, its ::after bar for an underline
+  function box(it, k) {
+    const r = it.getBoundingClientRect();
+    if (k === "pill") return { x: r.left, y: r.top, w: r.width, h: r.height };
+    const a = getComputedStyle(it, "::after"), L = parseFloat(a.left) || 0, R = parseFloat(a.right) || 0, B = parseFloat(a.bottom) || 0, H = parseFloat(a.height) || 2;
+    return { x: r.left + L, y: r.bottom - B - H, w: Math.max(0, r.width - L - R), h: H };
+  }
+  let run = null;   // the slide in flight: { ind, strip, hold, anim }
+  // a bar redrawn again while the copy is moving (a view that loads its data, then renders once more): the copy moves
+  // into the new bar and keeps going
+  const watch = new MutationObserver(() => {
+    if (!run || run.strip.isConnected) return;
+    const s = find(run.key, run.sr);
+    const it = s && single(s);
+    if (!it) { stop(); return; }
+    s.classList.add("sw-run"); it.classList.add("sw-hold"); s.appendChild(run.ind);
+    run.strip = s; run.hold = it; run.sr = s.getBoundingClientRect();
+  });
+  function stop() { watch.disconnect(); if (!run) return; const r = run; run = null; r.anim && r.anim.cancel(); r.ind.remove(); r.strip.classList.remove("sw-run"); r.hold.classList.remove("sw-hold"); }
+  const single = s => { const on = s.querySelectorAll(onSel); return on.length === 1 && on[0].matches(ITEM) ? on[0] : null; };   // one selection only: never a multi-select group
+  function begin(it, key0) {
+    if (RM.matches) return;
+    const s = it.closest(STRIP), key = s && keyOf(s);
+    if (!key) return;
+    const old = single(s);
+    if (!old || (old === it && !key0)) return;
+    const k = kind(s, old);
+    // a slide still running starts from where its copy is now
+    const from = run && run.strip.isConnected && run.strip.contains(it) ? (r => ({ x: r.left, y: r.top, w: r.width, h: r.height }))(run.ind.getBoundingClientRect()) : box(old, k);
+    const sr = s.getBoundingClientRect();
+    requestAnimationFrame(() => land({ key, k, from, sr }));
+  }
+  function find(key, near) {
+    let s = null, best = Infinity;
+    for (const c of document.querySelectorAll(key)) {
+      if (!c.matches(STRIP)) continue;
+      const r = c.getBoundingClientRect();
+      if (!r.width) continue;
+      const d = Math.abs(r.left - near.left) + Math.abs(r.top - near.top);
+      if (d < best) { best = d; s = c; }
+    }
+    return s;
+  }
+  function land(b) {
+    const s = find(b.key, b.sr);
+    if (!s) return;
+    // where the highlight was, in the bar's own coordinates (the page may have scrolled or the bar been redrawn)
+    const nr = s.getBoundingClientRect();
+    b.from = { x: b.from.x - b.sr.left + nr.left, y: b.from.y - b.sr.top + nr.top, w: b.from.w, h: b.from.h };
+    const it = single(s);
+    if (!it) return;
+    const to = box(it, b.k);
+    if (Math.abs(to.x - b.from.x) < 1 && Math.abs(to.w - b.from.w) < 1) return;   // the selection did not move
+    stop();
+    const cs = getComputedStyle(it), ca = getComputedStyle(it, "::after");
+    const ind = document.createElement("span");
+    ind.className = "sw-ind";
+    ind.setAttribute("aria-hidden", "true");
+    if (b.k === "pill") { ind.style.background = cs.backgroundColor; ind.style.boxShadow = cs.boxShadow; ind.style.borderRadius = cs.borderRadius; }
+    else { ind.style.background = ca.backgroundColor; ind.style.borderRadius = ca.borderRadius; }
+    s.classList.add("sw-run");
+    it.classList.add("sw-hold");
+    s.appendChild(ind);
+    // strip coordinates, so the copy moves with the bar if it scrolls
+    const sr = s.getBoundingClientRect(), ox = sr.left + s.clientLeft - s.scrollLeft, oy = sr.top + s.clientTop - s.scrollTop;
+    const f = (p) => ({ transform: `translate(${p.x - ox}px, ${p.y - oy}px)`, width: p.w + "px", height: p.h + "px" });
+    const v = getComputedStyle(document.documentElement).getPropertyValue("--dur-slide").trim(), ms = (/ms$/.test(v) ? parseFloat(v) : /s$/.test(v) ? parseFloat(v) * 1000 : parseFloat(v)) || 180;
+    const anim = ind.animate([f(b.from), f(to)], { duration: ms, easing: "cubic-bezier(.16, 1, .3, 1)", fill: "forwards" });
+    run = { ind, strip: s, hold: it, anim, key: b.key, sr };
+    watch.observe(document.body, { childList: true, subtree: true });
+    anim.onfinish = () => { if (run && run.ind === ind) stop(); };
+    for (const [sel, get] of SW_CONTENT) if (s.matches(sel)) for (const el of get(s)) { el.classList.remove("sw-in"); void el.offsetWidth; el.classList.add("sw-in"); el.addEventListener("animationend", () => el.classList.remove("sw-in"), { once: true }); }
+  }
+  document.addEventListener("click", e => { const it = e.target.closest && e.target.closest(ITEM); if (it && !it.disabled) begin(it); }, true);
+  document.addEventListener("keydown", e => {
+    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
+    const it = e.target.closest && e.target.closest(ITEM);
+    if (it) begin(it, true);   // roving tabs: the arrow keys move the selection from the focused option
+  }, true);
 })();
 </script>
 </body>
