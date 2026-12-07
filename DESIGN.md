@@ -274,3 +274,13 @@ Every UI change follows these six steps (Alan, Dec 7, 2026). Each piece is read 
 4. **Implement.** Use the tokens and the motion standard below. Preserve every feature, calculation, figure, data source and image.
 5. **Review.** Run `/ui-lint <changed files>` (the pinned Vercel Web Interface Guidelines, `.claude/skills/ui-lint`) and drop findings the exceptions below cover.
 6. **Verify.** Run the repo's browser checks, then capture the changed pages before and after at 1440, 1024, 768, 390 and 375 wide in both themes and attach the pairs to the PR. Check no sideways scroll at 375, names wrap between words, touch targets of at least 44px on coarse pointers, visible focus, and contrast. A change that adds or alters motion also gets the 4× CPU timing and reduced-motion check. Re-run only what failed while fixing, and reuse a result when no file changed.
+
+   Before/after command (no new dependencies; uses the Playwright already installed):
+
+   ```bash
+   git worktree add /tmp/before origin/main
+   node tools/visual-check.mjs --before /tmp/before --after . --pages /,/legal.html --theme-key spm_theme
+   git worktree remove /tmp/before
+   ```
+
+   It prints which views changed and any sideways scroll at phone widths or console errors, and writes `visual-check/report.html` with before/after pairs. Keep `visual-check/` out of commits.
