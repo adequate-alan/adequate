@@ -3894,6 +3894,35 @@ th.mk-col, td.mk-col { text-align: left; min-width: 0; }
 .pp-sub .chip-btn { height: 30px; font-size: 0.72rem; }
 .pp-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .pp-grid.four { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 18px; }
+/* Fantasy Performance (Dec 7): key figures as one strip, the drawer header's look (.pm-key), not four cards */
+.pp-sub .chip-sep { width: 1px; height: 14px; align-self: center; background: var(--line); margin-inline: -6px; }
+.pf-key { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-block: 1px solid var(--line-soft); margin-bottom: 14px; }
+.pf-k { min-width: 0; padding: 10px 12px 11px; display: flex; flex-direction: column; gap: 4px; }
+.pf-k:first-child { padding-left: 0; }
+.pf-k + .pf-k { border-left: 1px solid var(--line-soft); }
+.pf-k[title] { cursor: help; }
+.pf-label { font: 600 0.62rem/1 var(--font-body); letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-muted); }
+.pf-val { font: 700 1.3rem/1.1 var(--font-display); letter-spacing: -0.01em; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.pf-of { font-size: 0.78rem; font-weight: 600; color: var(--text-secondary); letter-spacing: 0; }
+.pf-sub { font-size: 0.74rem; line-height: 1.35; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.pf-inj { display: block; color: var(--text-muted); }
+.pf-elite { color: var(--gl-elite-text); font-weight: 650; }
+.pf-k:nth-child(3) { padding-left: 0; border-left: 0; }
+.pf-k:nth-child(n + 3) { border-top: 1px solid var(--line-soft); }
+.pf-chart .pf-val { font: 700 10px/1 var(--font-body); fill: var(--text-secondary); font-variant-numeric: tabular-nums; paint-order: stroke; stroke: var(--surface); stroke-width: 3px; stroke-linejoin: round; }
+.pf-chart .pf-val.elite { fill: var(--gl-elite-text); }
+.pf-chart .pf-x { font-weight: 650; fill: var(--ink-2); }
+.pf-chart .pf-opp { font-size: 9px; }
+.pf-chart .off { opacity: 0.6; }
+.pf-chart .pf-mark { font-size: 9px; font-weight: 700; letter-spacing: 0.06em; fill: var(--text-muted); }
+.pf-chart .pf-mark.out { fill: color-mix(in srgb, var(--st-dnp) 80%, var(--muted)); }
+.pf-chart .pf-season { font-size: 9px; font-weight: 700; letter-spacing: 0.06em; fill: var(--text-muted); }
+.pf-chart .pf-div { stroke: var(--line); stroke-width: 1; stroke-dasharray: 2 3; }
+.pf-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 0 0 6px 6px; font-size: 0.72rem; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.pf-legend b { color: var(--text-primary); font-weight: 700; }
+.pf-sw { display: inline-block; width: 16px; height: 0; margin-right: 6px; vertical-align: middle; border-top: 1.5px dashed var(--cream); opacity: 0.8; }
+.pf-sw.line { border-top: 2px dotted var(--text-muted); opacity: 1; }
+.pf-chart .ref.dot { stroke: var(--text-muted); }
 .st-note.free { white-space: normal; overflow: visible; margin-top: 6px; line-height: 1.4; }
 /* This week card: the first thing in the Overview. The grade only tints a thin edge and its own label. */
 .tw-card {
@@ -18089,30 +18118,62 @@ body.editing #panel-rankings table td.val { width: 220px; min-width: 0; }   /* r
       `<p class="pp-note">${esc(scoringLabel())}. Target share is his share of his team's targets in the games he played. Red-zone usage isn't in the current data source.</p>`;
   }
 
-  /* Fantasy performance chart: Last 5 / Last 10 (across seasons) or a whole season */
+  /* Fantasy performance: Last 5 / Last 10 (games played, across seasons) or a whole season (Dec 7: key figures as one
+     strip like the drawer's header instead of four cards; the season chart keeps every week, BYE and OUT included, so an
+     absence never reads as a game or as continuity; values and opponents on the chart; elite finishes in the Game Log's green) */
+  // one season's weeks from `from` to his team's last final game: played games, byes and games he missed (OUT)
+  function perfSlots(games, season, from = 1) {
+    const team = games[games.length - 1].tm, sched = teamGames(season, team);
+    if (!sched.length) return games.map(g => ({ kind: "game", g, season }));   // no schedule in the file: games only, nothing inferred
+    const byW = new Map(games.map(g => [g.w, g]));
+    const last = Math.max(...games.map(g => g.w), ...sched.filter(r => r[4] != null).map(r => r[0]));
+    const out = [];
+    for (let w = from; w <= last; w++) {
+      const g = byW.get(w), r = sched.find(x => x[0] === w);
+      if (g) out.push({ kind: "game", g, season });
+      else if (!r) out.push({ kind: "bye", w, season });
+      else if (r[4] != null) out.push({ kind: "out", w, season, opp: (r[2] ? "vs " : "@ ") + r[1], res: `${r[4] > r[5] ? "W" : r[4] < r[5] ? "L" : "T"} ${r[4]}–${r[5]}` });
+    }
+    return out;
+  }
   function ppPerformance(info) {
     const opts = [["l5", "Last 5"], ["l10", "Last 10"], ...STATS_SEASONS.map(y => [String(y), String(y)])];
-    const head = `<div class="chips pp-sub" role="group">${opts.map(([k, l]) => `<button class="chip-btn" type="button" data-pp-perf="${k}" aria-pressed="${PP.perf === k}">${l}</button>`).join("")}</div>`;
+    const chip = ([k, l]) => `<button class="chip-btn" type="button" data-pp-perf="${k}" aria-pressed="${PP.perf === k}">${l}</button>`;
+    const head = `<div class="chips pp-sub" role="group" aria-label="Games shown">${opts.slice(0, 2).map(chip).join("")}<span class="chip-sep" aria-hidden="true"></span>${opts.slice(2).map(chip).join("")}</div>`;
     const recent = PP.perf === "l5" || PP.perf === "l10";
     const games = recent ? recentGames(info.sid, info.pos, PP.perf === "l5" ? 5 : 10).reverse()
       : (seasonLog(Number(PP.perf), info.sid, info.pos) || { games: [] }).games;
     if (!games.length) return head + `<p class="empty-note">No ${recent ? "recent" : PP.perf} games for ${esc(info.name)}.</p>`;
-    const t = totals(games), line = starterLine(info.pos);
-    const pts = games.map(g => g.pts), best = Math.max(...pts), worst = Math.min(...pts);
-    const startable = line ? games.filter(g => g.pts >= line).length : null;
+    const pos = info.pos, t = totals(games), line = starterLine(pos), tiers = finishTiers(pos);
     const multi = new Set(games.map(g => g.season)).size > 1;
-    PP.charts.push({ type: "bar", season: multi ? null : games[0].season, games, pos: info.pos, avg: t.ppg, line, multi });
+    games.forEach(g => { const f = ((weeklyFinish(g.season) || {})[info.sid] || {})[g.w] || ""; g.fin = f; g.tier = finishTier(pos, f, tiers); });
+    // Last 5 / 10 = his last games played; the weeks he missed between and after them are shown (OUT), never counted
+    const slots = recent ? [...new Set(games.map(g => g.season))].flatMap((y, i) => { const seg = games.filter(g => g.season === y); return perfSlots(seg, y, i ? 1 : seg[0].w); })
+      : perfSlots(games, Number(PP.perf));
+    const outN = slots.filter(s => s.kind === "out").length;
+    const pts = games.map(g => g.pts), best = Math.max(...pts), worst = Math.min(...pts);
+    const sorted = pts.slice().sort((a, b) => a - b), median = sorted.length % 2 ? sorted[(sorted.length - 1) / 2] : (sorted[sorted.length / 2 - 1] + sorted[sorted.length / 2]) / 2;
+    const bestG = games.find(g => g.pts === best), worstG = games.find(g => g.pts === worst);
+    const hasFin = games.some(g => g.fin);
+    const elite = games.filter(g => g.tier === "elite").length, starter = games.filter(g => g.tier).length;
+    const when = g => (multi ? `${g.season} ` : "") + `Wk ${g.w} ${oppLabel(g.season, g).opp}`;
+    const key = (k, v, sub, tip) => `<div class="pf-k"${tip ? ` title="${esc(tip)}"` : ""}><span class="pf-label">${k}</span><b class="pf-val">${v}</b>${sub ? `<span class="pf-sub">${sub}</span>` : ""}</div>`;
+    const lgWord = activeData() ? "this league" : "the site's format";
+    PP.charts.push({ type: "bar", games, slots, pos, avg: t.ppg, line, multi, best, worst });
+    const sr = slots.map(s => s.kind === "game"
+      ? `<tr><th scope="row">${multi ? s.season + " " : ""}Week ${s.g.w}</th><td>${esc(oppLabel(s.g.season, s.g).opp)}</td><td>${fp(s.g.pts)}${s.g.short ? " (left early, injury)" : ""}</td><td>${esc(s.g.fin || "–")}</td></tr>`
+      : `<tr><th scope="row">${multi ? s.season + " " : ""}Week ${s.w}</th><td>${s.kind === "bye" ? "Bye" : esc(s.opp)}</td><td>${s.kind === "bye" ? "Bye week" : "Did not play"}</td><td>–</td></tr>`).join("");
     return head + `
-      <div class="pp-grid four">
-        ${tile("Average", fp(t.ppg), `${t.g} game${t.g === 1 ? "" : "s"}${t.short ? ` · ${esc(ppgNote(t).replace(/^Includes /, ""))}` : ""}`)}
-        ${tile("Best game", fp(best), esc(weekText(games.find(g => g.pts === best))))}
-        ${tile("Worst game", fp(worst) + (games.find(g => g.pts === worst).short ? "*" : ""), esc(weekText(games.find(g => g.pts === worst))) + (games.find(g => g.pts === worst).short ? " · left early (injury)" : ""))}
-        ${tile("Starter weeks", startable != null ? `${startable} of ${t.g}` : "–", line ? `At or above the ${info.pos} starter line (${fp(line)})` : "")}
+      <div class="pf-key">
+        ${key("Average", fp(t.ppg), `${t.g} game${t.g === 1 ? "" : "s"} · median ${fp(median)}${outN ? ` · ${outN} missed` : ""}${t.short ? `<span class="pf-inj">${esc(ppgNote(t).replace(/^Includes /, "Incl. "))}</span>` : ""}`, outN ? "Missed games (OUT) aren't games played: they're not in the average or the counts." : "")}
+        ${key("Best game", fp(best), esc(when(bestG)))}
+        ${key("Worst game", fp(worst) + (worstG.short ? "*" : ""), esc(when(worstG)) + (worstG.short ? " · left early (injury)" : ""))}
+        ${key("Starter finishes", hasFin ? `${starter}<span class="pf-of"> of ${t.g}</span>` : "–", hasFin ? `${pos}${tiers.good} or better · <span class="pf-elite">${elite} elite</span>` : "", hasFin ? `Weeks he finished inside ${lgWord}'s weekly ${pos} starters (${pos}1–${pos}${tiers.good}); elite = ${pos}1–${pos}${tiers.elite}, the Game Log's green rows.` : "")}
       </div>
-      <div class="chart-box tall" data-chart="0"></div>
-      <p class="pp-note">${esc(scoringLabel())}.${t.short ? " Faded bars with + : games he left early with an injury (they count in the average)." : ""} Dashed line: his average. Dotted line: the ${esc(info.pos)} starter line for ${activeData() ? "this league" : "the site's 12-team format"}.</p>`;
+      <div class="chart-box tall pf-box" data-chart="0"></div>
+      <table class="sr-only"><caption>Weekly fantasy points</caption><thead><tr><th scope="col">Week</th><th scope="col">Opponent</th><th scope="col">Points</th><th scope="col">Finish</th></tr></thead><tbody>${sr}</tbody></table>
+      <p class="pp-note">${esc(scoringLabel())}. Dashed line: his average. Dotted line: the ${esc(pos)} starter line in points for ${lgWord}${line ? ` (${fp(line)})` : ""}. <span class="pf-elite">Green values</span>: an elite finish (${esc(pos)}1–${esc(pos)}${tiers.elite} that week).${recent ? " Last 5 and Last 10 are his last games played; OUT weeks between them aren't counted." : " BYE and OUT weeks aren't games: they're not in the average."}${t.short ? " Faded bars with +: games he left early with an injury (they count in the average)." : ""}</p>`;
   }
-  const weekText = g => (g ? `${g.season} wk ${g.w} ${oppLabel(g.season, g).opp}` : "");
 
   /* Ranking history (committed ranking changes plus scheduled snapshots; see the Ranking history section) */
   function historyOf(sid, h = historyWithPending()) {   // pass h when looking up many players (building it is the slow part)
@@ -18578,36 +18639,61 @@ body.editing #panel-rankings table td.val { width: 220px; min-width: 0; }   /* r
     return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * mag;
   }
   function barChart(spec, W) {
-    const games = spec.games, H = spec.compact ? 140 : 230, L = 34, R = 10, T = 14, B = 24;
-    const vals = games.map(g => g.pts), minV = Math.min(0, ...vals);
-    const top = Math.max(1, ...vals, spec.avg || 0, spec.line || 0) * 1.08;
+    const slots = spec.slots || spec.games.map(g => ({ kind: "game", g, season: g.season })), n = slots.length;
+    const L = 30, R = 10, T = spec.multi ? 26 : 18;
+    const band = Math.min(72, (W - L - R) / n), bw = Math.min(30, band * 0.66);   // few games stay compact on the left
+    const showOpp = band >= 24, B = showOpp ? 38 : 24, H = (spec.compact ? 140 : 236) + (showOpp ? 14 : 0);
+    const vals = spec.games.map(g => g.pts), minV = Math.min(0, ...vals);
+    const top = Math.max(1, ...vals, spec.avg || 0, spec.line || 0) * 1.12;
     const step = niceStep(top - minV, 4), yMax = Math.ceil(top / step) * step, yMin = minV < 0 ? Math.floor(minV / step) * step : 0;
     const y = v => T + (H - T - B) * (1 - (v - yMin) / (yMax - yMin));
-    const band = Math.min(72, (W - L - R) / games.length), bw = Math.min(28, band * 0.64);   // few games stay compact on the left
-    const color = `var(--${String(spec.pos).toLowerCase()}, var(--cream))`;
-    let s = `<svg class="chart" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Weekly fantasy points">`;
-    for (let v = yMin; v <= yMax + 1e-9; v += step) {
+    const color = `var(--${String(spec.pos).toLowerCase()}, var(--cream))`, y0 = y(0);
+    const played = slots.filter(s => s.kind === "game").length, missed = slots.filter(s => s.kind === "out").length;
+    let s = `<svg class="chart pf-chart" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Weekly fantasy points: ${played} games, average ${fp(spec.avg)}, best ${fp(spec.best)}, worst ${fp(spec.worst)}${missed ? `, ${missed} missed` : ""}">`;
+    for (let v = yMin; v <= yMax + 1e-9; v += step)
       s += `<line class="grid" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text class="ax" x="${L - 6}" y="${y(v) + 3.5}" text-anchor="end">${Math.round(v)}</text>`;
+    // reference lines behind the bars (value labels carry a halo); their key sits above the chart
+    if (spec.line) s += `<line class="ref dot" x1="${L}" x2="${W - R}" y1="${y(spec.line)}" y2="${y(spec.line)}"/>`;
+    if (spec.avg != null) s += `<line class="ref" x1="${L}" x2="${W - R}" y1="${y(spec.avg)}" y2="${y(spec.avg)}"/>`;
+    const allVals = band >= 26, labelled = new Set();
+    if (!allVals) {   // narrow: label the best and the worst game only
+      const b = slots.find(x => x.kind === "game" && x.g.pts === spec.best), w = slots.find(x => x.kind === "game" && x.g.pts === spec.worst);
+      if (b) labelled.add(b); if (w && w !== b) labelled.add(w);
     }
-    const showEvery = band < 22 ? 2 : 1;
-    games.forEach((g, i) => {
-      const cx = L + band * i + band / 2, y0 = y(0), y1 = y(g.pts), top = Math.min(y0, y1), h = Math.max(1, Math.abs(y0 - y1));
+    let prevSeason = null;
+    slots.forEach((sl, i) => {
+      const cx = L + band * i + band / 2, g = sl.g;
+      if (spec.multi && sl.season !== prevSeason) {   // season divider and label in the Last 5 / 10 view
+        if (prevSeason != null) s += `<line class="pf-div" x1="${L + band * i}" x2="${L + band * i}" y1="${T - 14}" y2="${y0}"/>`;
+        s += `<text class="pf-season" x="${L + band * i + 4}" y="${T - 6}">${sl.season}</text>`;
+        prevSeason = sl.season;
+      }
+      const wk = g ? g.w : sl.w;
+      s += `<text class="ax pf-x${g ? "" : " off"}" x="${cx}" y="${H - (showOpp ? 22 : 8)}" text-anchor="middle">${wk}</text>`;
+      if (!g) {
+        s += band < 24   // narrow weeks: the mark stands upright so neighbours never run together
+          ? `<text class="pf-mark ${sl.kind}" x="${cx + 3}" y="${y0 - 4}" transform="rotate(-90 ${cx + 3} ${y0 - 4})">${sl.kind === "bye" ? "BYE" : "OUT"}</text>`
+          : `<text class="pf-mark ${sl.kind}" x="${cx}" y="${y0 - 6}" text-anchor="middle">${sl.kind === "bye" ? "BYE" : "OUT"}</text>`;
+        if (showOpp && sl.opp) s += `<text class="ax pf-opp off" x="${cx}" y="${H - 8}" text-anchor="middle">${esc(sl.opp.replace(/^vs /, ""))}</text>`;
+        s += `<rect class="hit" x="${L + band * i}" y="${T}" width="${band}" height="${H - T - B}" data-tip="${esc(`Week ${wk} · ${sl.kind === "bye" ? "Bye week" : `${sl.opp} · Did not play · team ${sl.res}`}`)}"/>`;
+        return;
+      }
+      const y1 = y(g.pts), topY = Math.min(y0, y1), h = Math.max(2, Math.abs(y0 - y1)), barTop = g.pts >= 0 ? Math.min(topY, y0 - 2) : y0;
       const r = Math.min(3, bw / 2, h);
       const d = g.pts >= 0
-        ? `M${cx - bw / 2},${y0} V${top + r} Q${cx - bw / 2},${top} ${cx - bw / 2 + r},${top} H${cx + bw / 2 - r} Q${cx + bw / 2},${top} ${cx + bw / 2},${top + r} V${y0} Z`
-        : `M${cx - bw / 2},${y0} V${top + h} H${cx + bw / 2} V${y0} Z`;
-      const tip = `${g.season} · Week ${g.w} ${oppLabel(g.season, g).opp} · ${fp(g.pts)} pts${g.short ? " · Left early — injury" + shortTip(g).replace(/^Left Week \d+ early — injury/, "") : ""}`;
+        ? `M${cx - bw / 2},${y0} V${barTop + r} Q${cx - bw / 2},${barTop} ${cx - bw / 2 + r},${barTop} H${cx + bw / 2 - r} Q${cx + bw / 2},${barTop} ${cx + bw / 2},${barTop + r} V${y0} Z`
+        : `M${cx - bw / 2},${y0} V${y0 + h} H${cx + bw / 2} V${y0} Z`;
+      const o = oppLabel(g.season, g);
+      const tip = `${g.season} · Week ${g.w} ${o.opp}${o.res ? " · " + o.res : ""} · ${fp(g.pts)} pts${g.fin ? ` (${g.fin}${g.tier === "elite" ? ", elite" : ""})` : ""}${g.short ? " · Left early — injury" + shortTip(g).replace(/^Left Week \d+ early — injury/, "") : ""}`;
       s += `<path class="bar${g.short ? " short" : ""}" d="${d}" style="fill:${color}"/>`;
-      if (g.short) s += `<g class="wk-inj" transform="translate(${cx},${top - 9})"><circle r="5.5"/><path d="M-2.6 0H2.6M0 -2.6V2.6"/></g>`;
+      let labY = barTop - 5;
+      if (g.short) { s += `<g class="wk-inj" transform="translate(${cx},${barTop - 9})"><circle r="5.5"/><path d="M-2.6 0H2.6M0 -2.6V2.6"/></g>`; labY = barTop - 19; }
+      if (allVals || labelled.has(sl)) s += `<text class="pf-val${g.tier === "elite" ? " elite" : ""}" x="${cx}" y="${g.pts >= 0 ? labY : y0 + h + 11}" text-anchor="middle">${fp(g.pts)}${g.short ? "*" : ""}</text>`;
+      if (showOpp) s += `<text class="ax pf-opp" x="${cx}" y="${H - 8}" text-anchor="middle">${esc(o.opp.replace(/^vs /, ""))}</text>`;
       s += `<rect class="hit" x="${L + band * i}" y="${T}" width="${band}" height="${H - T - B}" data-tip="${esc(tip)}"/>`;
-      if (i % showEvery === 0) s += `<text class="ax" x="${cx}" y="${H - 8}" text-anchor="middle">${spec.multi ? `${String(g.season).slice(2)}·${g.w}` : g.w}</text>`;
     });
-    if (spec.line) s += `<line class="ref dot" x1="${L}" x2="${W - R}" y1="${y(spec.line)}" y2="${y(spec.line)}"/>`;
-    if (spec.avg != null) {
-      s += `<line class="ref" x1="${L}" x2="${W - R}" y1="${y(spec.avg)}" y2="${y(spec.avg)}"/>`;
-      s += `<text class="ref-label" x="${W - R}" y="${y(spec.avg) - 5}" text-anchor="end">Avg ${fp(spec.avg)}</text>`;
-    }
-    s += `<text class="ax" x="${L}" y="${H - 8}" text-anchor="end" dx="-6">Wk</text>`;
+    const legend = `<div class="pf-legend"><span><i class="pf-sw avg"></i>Avg <b>${fp(spec.avg)}</b></span>${spec.line ? `<span><i class="pf-sw line"></i>${esc(spec.pos)} starter line <b>${fp(spec.line)}</b></span>` : ""}</div>`;
+    s = legend + s;
     return s + `</svg><div class="chart-tip" hidden></div>`;
   }
   function lineChart(spec, W) {
