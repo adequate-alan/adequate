@@ -2197,6 +2197,9 @@ input[type="checkbox"]:disabled:checked { background-color: var(--disabled-borde
 .sw-run .sw-hold::after { background: transparent !important; }
 .sw-in { animation: sw-in var(--dur-swap) var(--ease-out); }
 @keyframes sw-in { from { opacity: 0; } }
+/* Expanding rows and folded sections (Alan, Dec 7): what opens fades in over --dur-pop, opacity only (sw-open, see
+   the expand script at the end of the page); closing stays instant. Reduced motion: no fade. */
+.sw-open { animation: sw-in var(--dur-pop) var(--ease-out); }
 @keyframes dd-in { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
 .dd-menu[hidden] { display: none; }
 .dd-search { padding: 8px 8px 6px; border-bottom: 1px solid var(--border-soft); }
@@ -3855,6 +3858,11 @@ th.mk-col, td.mk-col { text-align: left; min-width: 0; }
 .pp-more-chev { flex: none; transition: transform .15s ease; }
 .pp-more-btn[aria-expanded="true"] .pp-more-chev { transform: rotate(180deg); }
 .pp-sheet-scrim { position: fixed; inset: 0; z-index: 60; background: var(--backdrop); }
+/* The sheet rises in over --dur-panel and its scrim fades in (Alan, Dec 7: it popped in); closing stays instant,
+   like the drawer. Reduced motion: none. */
+.pp-sheet-scrim:not([hidden]) { animation: sw-in var(--dur-panel) var(--ease-out); }
+.pp-sheet:not([hidden]) { animation: pp-sheet-in var(--dur-panel) var(--ease-out); }
+@keyframes pp-sheet-in { from { opacity: 0; transform: translateY(16px); } }
 .pp-sheet { position: fixed; left: 8px; right: 8px; bottom: max(8px, env(safe-area-inset-bottom)); z-index: 61; max-width: 480px; margin: 0 auto;
   max-height: 75vh; overflow-y: auto; padding: 6px 8px 8px; background: var(--surface-raised); color: var(--text-primary);
   border: 1px solid var(--border); border-radius: var(--r-lg, 12px); box-shadow: 0 -8px 30px -12px var(--shadow-color); }
@@ -4401,6 +4409,11 @@ dialog.signin input:not([type="checkbox"]):not([type="radio"]):focus { outline: 
   padding: 11px 16px; border-radius: var(--radius); font-size: 0.85rem; font-weight: 550;
   z-index: 30; max-width: calc(100vw - 32px); box-shadow: 0 20px 40px -16px var(--shadow-color);
 }
+/* The toast rises in over --dur-pop and fades out over --dur-pop-out (Alan, Dec 7: it popped in and out). It hides
+   at once like before; an inert copy (.toast-ghost, see toast()) does the fade, so nothing waits on it. */
+.toast:not([hidden]) { animation: toast-in var(--dur-pop) var(--ease-out); }
+.toast-ghost { pointer-events: none; animation: none; }
+@keyframes toast-in { from { opacity: 0; transform: translate(-50%, 6px); } }
 
 /* ---------- Small screens ---------- */
 @media (max-width: 760px) {
@@ -10387,7 +10400,19 @@ body.editing #panel-rankings table td.val { width: 220px; min-width: 0; }   /* r
     const t = $("toast");
     t.textContent = msg; t.hidden = false;
     clearTimeout(toast.timer);
-    toast.timer = setTimeout(() => { t.hidden = true; }, ms);
+    toast.timer = setTimeout(() => { toastFade(t); t.hidden = true; }, ms);
+  }
+  // the hidden toast leaves an inert copy that fades out over --dur-pop-out (none with reduced motion)
+  function toastFade(t) {
+    if (t.hidden || !t.animate || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const g = t.cloneNode(true);
+    g.removeAttribute("id"); g.removeAttribute("role"); g.removeAttribute("aria-live"); g.setAttribute("aria-hidden", "true"); g.inert = true;
+    g.classList.add("toast-ghost");
+    t.after(g);
+    const ms = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--dur-pop-out")) || 80;
+    let gone = false; const drop = () => { if (!gone) { gone = true; g.remove(); } };
+    try { g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: ms, easing: "cubic-bezier(.4, 0, 1, 1)", fill: "forwards" }).finished.then(drop, drop); } catch (e) { drop(); }
+    setTimeout(drop, ms + 200);
   }
 
   /* Move to rank (Alan, Oct 14): an alternative to dragging for long-distance moves, not another way of ranking. While
@@ -21862,6 +21887,54 @@ body.editing #panel-rankings table td.val { width: 220px; min-width: 0; }   /* r
     const it = e.target.closest && e.target.closest(ITEM);
     if (it) begin(it, true);   // roving tabs: the arrow keys move the selection from the focused option
   }, true);
+})();
+/* Expanding rows and folded sections (Alan, Dec 7: they opened with no transition). A click (or Enter / Space) that
+   opens a <details> section, a Power Rankings team, a Rosters row, a Trade Finder card's full analysis or a trade's
+   history fades the part that opened in over --dur-pop (.sw-open), opacity only. Most of these are redrawn by their
+   click handler, so the trigger is found again after the render by its own data attribute. Closing stays instant;
+   nothing else in the table or list fades. Reduced motion: none. */
+(() => {
+  const RM = matchMedia("(prefers-reduced-motion: reduce)");
+  const near = (t, sel) => { for (let x = t.parentElement, i = 0; x && i < 5; x = x.parentElement, i++) { const d = x.querySelector(sel); if (d) return d; } return null; };
+  const EXPAND = [
+    ["data-toggle-team", t => { const it = t.closest(".pr-item"); return it && it.querySelector(":scope > .pr-detail"); }],
+    ["data-ro-open", t => { const n = t.nextElementSibling; return n && n.matches(".ro-detail") ? n : null; }],
+    ["data-tf-full", t => near(t, ".tf-full")],
+    ["data-th-full", t => { const c = t.closest(".th-card"); return c && c.querySelector(".th-full"); }],
+  ];
+  function fade(el) {
+    if (!el) return;
+    el.classList.remove("sw-open"); void el.offsetWidth; el.classList.add("sw-open");
+    const done = () => el.classList.remove("sw-open");
+    el.addEventListener("animationend", done, { once: true });
+    setTimeout(done, 600);   // a section hidden mid-fade never ends its animation; it must not fade again when shown
+  }
+  function opened(e) {
+    if (RM.matches || !e.target.closest) return;
+    const sum = e.target.closest("summary");
+    if (sum) {
+      const d = sum.parentElement;
+      if (d && d.tagName === "DETAILS" && !d.open) setTimeout(() => { if (d.open) for (const c of d.children) if (c.tagName !== "SUMMARY") fade(c); }, 0);
+      return;
+    }
+    for (const [attr, get] of EXPAND) {
+      const t = e.target.closest(`[${attr}]`);
+      if (!t || t.getAttribute("aria-expanded") === "true") continue;   // closing stays instant
+      const v = t.getAttribute(attr), r = t.getBoundingClientRect();
+      requestAnimationFrame(() => {
+        let best = null, dist = Infinity;
+        for (const c of document.querySelectorAll(`[${attr}="${CSS.escape(v)}"]`)) {
+          const q = c.getBoundingClientRect(); if (!q.width) continue;
+          const dd = Math.abs(q.left - r.left) + Math.abs(q.top - r.top); if (dd < dist) { dist = dd; best = c; }
+        }
+        if (best && best.getAttribute("aria-expanded") === "true") fade(get(best));
+      });
+      return;
+    }
+  }
+  document.addEventListener("click", opened, true);
+  // buttons and summaries turn Enter / Space into a click already; the role="button" rows don't
+  document.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && !e.repeat && !e.target.closest("button, summary")) opened(e); }, true);
 })();
 </script>
 </body>
