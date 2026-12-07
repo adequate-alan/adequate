@@ -1786,8 +1786,13 @@ body.editing #panel-rankings td.val { min-width: 330px; }
 .actions { display: flex; gap: 6px; flex-wrap: wrap; }
 
 .meter { position: relative; height: 5px; border-radius: 3px; overflow: hidden; display: flex; background: var(--track); }
-.meter .ma { background: var(--side-a); transition: width 0.35s ease; }
+/* Transform, not layout (Alan, Dec 7, video 4 rule 6): the side A bar fills with scaleX from the left instead of
+   animating width (scaleX(share of side A), set by the script), so the meter never relayouts while it moves. */
+.meter .ma { background: var(--side-a); transform-origin: left center; transition: transform 0.35s var(--ease-out); }
 .meter .mb { background: var(--side-b); flex: 1; }
+#meter .ma, #meter .mb { position: absolute; inset: 0; }
+#meter .ma { z-index: 1; }
+#meter::after { z-index: 2; }
 .meter.idle .ma, .meter.idle .mb { opacity: 0.3; }
 .meter::after { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; background: var(--surface); transform: translateX(-1px); }
 .meter-labels { display: flex; justify-content: space-between; gap: 12px; font-size: 0.74rem; font-weight: 600; color: var(--muted); margin-top: 9px; font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
@@ -2213,7 +2218,10 @@ input[type="checkbox"]:disabled:checked { background-color: var(--disabled-borde
 /* Expanding rows and folded sections (Alan, Dec 7): what opens fades in over --dur-pop, opacity only (sw-open, see
    the expand script at the end of the page); closing stays instant. Reduced motion: no fade. */
 .sw-open { animation: sw-in var(--dur-pop) var(--ease-out); }
-@keyframes dd-in { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
+/* Entrance scale (Alan, Dec 7, video 4 rule 1): menus and popovers also grow from .97 at the edge nearest their
+   trigger (they open below it), so they read as coming out of the control. */
+@keyframes dd-in { from { opacity: 0; transform: translateY(-3px) scale(.97); } to { opacity: 1; transform: none; } }
+.dd-menu, .rk-cols-pop, .tf-pkg-pop, .mv-pop { transform-origin: top center; }
 .dd-menu[hidden] { display: none; }
 .dd-search { padding: 8px 8px 6px; border-bottom: 1px solid var(--border-soft); }
 .dd-search input {
@@ -5360,15 +5368,15 @@ body.editing #panel-rankings table td.val { width: 220px; min-width: 0; }   /* r
 /* ---- buttons: one family, no glows ---- */
 .btn { border-radius: var(--r-sm); transition: background .14s var(--ease), border-color .14s var(--ease), color .14s var(--ease); }
 .btn.primary, .btn.primary:hover:not(:disabled) { box-shadow: none; }
-/* tactile press (Dec 7): primary actions only (Save, Publish, Apply …), never rows, chips or tabs;
-   160ms release, 100ms press; no press at all under reduced motion */
-.btn.primary, .btn.publish { transition: background .14s var(--ease), border-color .14s var(--ease), color .14s var(--ease), transform 160ms var(--ease-out); }
-.btn.primary:active:not(:disabled), .btn.publish:active:not(:disabled) { transform: scale(.97); transition-duration: .14s, .14s, .14s, 100ms; }
+/* tactile press (Dec 7): every button (primary since O2; secondary and plain buttons since video 4 rule 2), never rows,
+   chips or tabs; 160ms release, 100ms press; no press at all under reduced motion */
+.btn, .btn.primary, .btn.publish { transition: background .14s var(--ease), border-color .14s var(--ease), color .14s var(--ease), transform 160ms var(--ease-out); }
+.btn:active:not(:disabled), .btn.primary:active:not(:disabled), .btn.publish:active:not(:disabled) { transform: scale(.97); transition-duration: .14s, .14s, .14s, 100ms; }
 .btn.secondary { background: var(--fill-2); border-color: transparent; color: var(--ink); }
 .btn.secondary:hover:not(:disabled) { background: color-mix(in srgb, var(--ink) 12%, transparent); border-color: transparent; }
 :focus-visible { outline-color: var(--focus-ring); }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
-@media (prefers-reduced-motion: reduce) { .btn.primary:active, .btn.publish:active { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .btn:active, .btn.primary:active, .btn.publish:active { transform: none; } }
 
 /* ---------- Light theme contrast (Alan, Oct 9): dark stays the flagship; light gets real surface separation instead of
    everything living in near-white. Page = cool light gray, table / rail cards / editor bar = white with a visible border,
@@ -5394,8 +5402,10 @@ body.editing #panel-rankings table td.val { width: 220px; min-width: 0; }   /* r
   padding: 6px 9px; background: var(--surface-raised); color: var(--text-primary); border: 1px solid var(--border);
   border-radius: var(--r-md, 8px); box-shadow: 0 10px 26px -14px var(--shadow-color), 0 1px 2px rgba(0, 0, 0, .12);
   font: 500 0.76rem/1.4 var(--font-body); letter-spacing: 0; text-transform: none; text-align: left; white-space: normal;
-  pointer-events: none; opacity: 0; transition: opacity .1s ease-out; overflow-wrap: anywhere; }
-.hc.on { opacity: 1; }
+  pointer-events: none; opacity: 0; transform: scale(.97); transition: opacity .1s ease-out, transform var(--dur-pop) var(--ease-out); overflow-wrap: anywhere; }
+.hc.on { opacity: 1; transform: none; }
+/* A card opened inside the warm window (HC.warmUntil) or swapped while one is open appears at once (video 4 rule 8). */
+.hc.instant { transition: none; }
 .hc[hidden] { display: none; }
 .hc.rich { width: 320px; max-width: calc(100vw - 16px); padding: 10px 12px 9px; pointer-events: auto; font-size: 0.78rem;
   max-height: calc(100vh - 16px); overflow-y: auto; overscroll-behavior: contain; }
@@ -5932,7 +5942,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
         </div>
       </div>
       <div id="meter-wrap">
-        <div class="meter idle" id="meter"><div class="ma" id="meter-a" style="width:50%"></div><div class="mb"></div></div>
+        <div class="meter idle" id="meter"><div class="ma" id="meter-a" style="transform:scaleX(.5)"></div><div class="mb"></div></div>
         <div class="meter-labels"><span id="score-A">You</span><span id="score-B">They</span></div>
       </div>
       <div class="ba" id="tc-ba" hidden></div>
@@ -6143,6 +6153,20 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
 <script>
 (function () {
   const $ = id => document.getElementById(id);
+  // Shake on error (Alan, Dec 7, video 4 rule 3): a submit that can't go through shakes the field ±4px over 240ms, once.
+  // Only failed submits (Enter or the button), never while typing; the reason stays in its message (role="alert" or the
+  // field's description). Reduced motion: no shake, the message alone.
+  // Directional slide (Alan, Dec 7, video 4 rule 4): a ‹ › week step brings the new week's content in 14px from the side
+  // moved toward (d = 1 next, -1 previous) over --dur-swap (160ms), transform and opacity only. Reduced motion: none.
+  const slideIn = (el, d) => {
+    if (!el || !d || typeof el.animate !== "function" || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    el.animate([{ opacity: 0, transform: `translateX(${d * 14}px)` }, { opacity: 1, transform: "none" }], { duration: 160, easing: "cubic-bezier(.16, 1, .3, 1)" });
+  };
+  const shakeEl = el => {
+    if (!el || typeof el.animate !== "function" || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    el.getAnimations().forEach(a => a.cancel());
+    el.animate([{ transform: "none" }, { transform: "translateX(-4px)" }, { transform: "translateX(4px)" }, { transform: "translateX(-3px)" }, { transform: "translateX(2px)" }, { transform: "none" }], { duration: 240, easing: "ease-in-out" });
+  };
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const fmt = n => Math.round(n).toLocaleString("en-US");
 
@@ -9108,12 +9132,12 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       hide();
       title.className = ""; title.textContent = "Build a trade";
       sub.textContent = tcLeague() ? "Pick the teams above, then add players from their rosters or search anyone." : "Add what each side gets.";
-      meter.classList.add("idle"); $("meter-a").style.width = "50%";
+      meter.classList.add("idle"); $("meter-a").style.transform = "scaleX(.5)";
       return;
     }
     meter.classList.remove("idle");
     const total = res.a + res.b;
-    $("meter-a").style.width = (total > 0 ? (res.a / total) * 100 : 50).toFixed(1) + "%";
+    $("meter-a").style.transform = "scaleX(" + (total > 0 ? res.a / total : .5).toFixed(3) + ")";
 
     const hi = Math.max(res.a, res.b), lo = Math.min(res.a, res.b);
     const gap = hi > 0 ? Math.abs(res.a - res.b) / hi : 0;   // used to rank balancing suggestions
@@ -10576,7 +10600,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   }
   function mvApply() {
     const me = byId.get(MV.id); if (!me) { mvClose(); return; }
-    const t = mvTarget(me, MV.mode, Number($("mv-input").value)); if (t.error) { mvRender(); return; }
+    const t = mvTarget(me, MV.mode, Number($("mv-input").value)); if (t.error) { mvRender(); shakeEl(mvPop.querySelector(".mv-row")); return; }
     const id = MV.id, mode = MV.mode; mvClose();
     if (mode === "overall") moveOverall(id, t.n); else movePlayer(id, t.n);   // the arrows' path
     requestAnimationFrame(() => {   // show him where he landed; the focus goes back to his rank so the keyboard can carry on
@@ -12214,7 +12238,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   $("signin-form").addEventListener("submit", async e => {
     e.preventDefault();
     const token = $("signin-token").value.trim();
-    if (!token) { $("signin-error").textContent = "Paste your GitHub access token first."; return; }
+    if (!token) { $("signin-error").textContent = "Paste your GitHub access token first."; shakeEl($("signin-token")); return; }
     $("signin-submit").disabled = true; $("signin-error").textContent = "Checking with GitHub…";
     try {
       await verifyToken(token);
@@ -12226,6 +12250,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     } catch (err) {
       editor.token = null;
       $("signin-error").textContent = err.kind === "auth" ? "GitHub didn't recognize that token." : redact(err.message);
+      if (err.kind === "auth") shakeEl($("signin-token"));
     } finally { $("signin-submit").disabled = false; }
   });
 
@@ -15852,7 +15877,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     const rt = e.target.closest("[data-ro-team]");
     if (rt) { LT.rTeam = rt.dataset.roTeam; LT.rOpen = new Set(); renderLeague(); return; }
     const rw = e.target.closest("[data-ro-week]");
-    if (rw) { LT.rWeek = Math.max(1, Math.min(18, Number(rw.dataset.roWeek))); LT.rOpen = new Set(); renderLeague(); return; }
+    if (rw) { const from = LT.rWeek; LT.rWeek = Math.max(1, Math.min(18, Number(rw.dataset.roWeek))); LT.rOpen = new Set(); renderLeague(); slideIn(document.querySelector(".ro-main .ro-table"), Math.sign(LT.rWeek - from)); return; }
     const rm = e.target.closest("[data-ro-mx]");
     if (rm) { const d = activeData(), [w, mid] = rm.dataset.roMx.split("|"); LT.sub = "matchups"; LT.mWeek = Number(w); LT.mOpen = new Set([mxKey(d.league.league_id, Number(w)) + "|" + mid]);
       renderLeague(); window.scrollTo({ top: 0 }); return; }
@@ -21395,17 +21420,21 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     HC.brief = !!opts.sheet && !opts.full;   // a bottom sheet opens on a short first view; "More details" opens the rest
     const c = hcContent(t); HC.brief = false; if (!c) return;
     clearTimeout(HC.openT); clearTimeout(HC.closeT);
+    const instant = !!(HC.trig && HC.el && !HC.el.hidden) || Date.now() < HC.warmUntil;   // swap or warm: no entrance
     if (HC.trig && HC.trig !== t) hcRestore();
     const el = hcNode(), host = t.closest("dialog[open]");
     const parent = host && host.matches(":modal") ? host : document.body;
     if (el.parentNode !== parent) parent.appendChild(el);
     if (t.hasAttribute("title")) { t.dataset.hcT = t.getAttribute("title"); t.removeAttribute("title"); }   // no native tooltip on top
     HC.trig = t; HC.sheet = !!opts.sheet;
-    el.className = "hc" + (c.rich ? " rich" : " plain") + (HC.sheet ? " sheet" : "");
+    el.className = "hc" + (c.rich ? " rich" : " plain") + (HC.sheet ? " sheet" : "") + (instant ? " instant" : "");
     el.innerHTML = c.html + (HC.sheet ? `<button class="hc-x" type="button" data-hc-close aria-label="Close">×</button>` : "");
     el.hidden = false; el.classList.remove("on");
     el.style.left = "0px"; el.style.top = "0px";
     if (!HC.sheet) hcPlace(t, el, c.side);
+    // grow from the side that faces the trigger (video 4 rule 1)
+    const tr = t.getBoundingClientRect(), er = el.getBoundingClientRect();
+    el.style.transformOrigin = HC.sheet ? "50% 100%" : er.bottom <= tr.top ? "50% 100%" : er.top >= tr.bottom ? "50% 0" : er.right <= tr.left ? "100% 50%" : "0 50%";
     t.setAttribute("aria-describedby", "hc");
     requestAnimationFrame(() => { if (HC.trig === t) el.classList.add("on"); });
   }
@@ -21437,7 +21466,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     if (!HC.trig) return;
     hcRestore(); HC.trig = null; HC.sheet = false; HC.pend = null;
     if (HC.el) { HC.el.hidden = true; HC.el.classList.remove("on"); HC.el.innerHTML = ""; }
-    HC.warmUntil = Date.now() + 250;
+    HC.warmUntil = Date.now() + 400;   // video 4 rule 8: a 400ms skip-delay window (was 250)
   }
   const hcLater = () => { clearTimeout(HC.closeT); HC.closeT = setTimeout(hcClose, 140); };
   // a rich card that's open is rebuilt in place when its data arrives (market or history loading)
@@ -22038,7 +22067,10 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
    opens a <details> section, a Power Rankings team, a Rosters row, a Trade Finder card's full analysis or a trade's
    history fades the part that opened in over --dur-pop (.sw-open), opacity only. Most of these are redrawn by their
    click handler, so the trigger is found again after the render by its own data attribute. Closing stays instant;
-   nothing else in the table or list fades. Reduced motion: none. */
+   nothing else in the table or list fades. Reduced motion: none.
+   Smooth height (Alan, Dec 7, video 4 rule 5): the part that opens also grows from 0 to its height over --dur-panel
+   (180ms, --ease-out), so what's below moves down instead of jumping; table rows (Rosters) only fade, since a row can't
+   clip its height. Closing stays instant. */
 (() => {
   const RM = matchMedia("(prefers-reduced-motion: reduce)");
   const near = (t, sel) => { for (let x = t.parentElement, i = 0; x && i < 5; x = x.parentElement, i++) { const d = x.querySelector(sel); if (d) return d; } return null; };
@@ -22048,8 +22080,14 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     ["data-tf-full", t => near(t, ".tf-full")],
     ["data-th-full", t => { const c = t.closest(".th-card"); return c && c.querySelector(".th-full"); }],
   ];
+  function grow(el) {
+    if (typeof el.animate !== "function" || getComputedStyle(el).display.startsWith("table")) return;
+    const h = el.getBoundingClientRect().height; if (!h) return;
+    el.animate([{ height: "0px", overflow: "hidden" }, { height: h + "px", overflow: "hidden" }], { duration: 180, easing: "cubic-bezier(.16, 1, .3, 1)" });
+  }
   function fade(el) {
     if (!el) return;
+    grow(el);
     el.classList.remove("sw-open"); void el.offsetWidth; el.classList.add("sw-open");
     const done = () => el.classList.remove("sw-open");
     el.addEventListener("animationend", done, { once: true });
