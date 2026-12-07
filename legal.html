@@ -58,9 +58,13 @@
   li { margin-bottom: 4px; }
   strong { color: var(--text); font-weight: 600; }
   footer { border-top: 1px solid var(--border-soft); color: var(--text-muted); font-size: 0.75rem; padding-block: 16px 32px; }
+  .skip-link { position: absolute; left: 12px; top: -48px; z-index: 10; padding: 8px 12px; border-radius: 4px; background: var(--surface); color: var(--text); border: 1px solid var(--border); font-weight: 600; text-decoration: none; }
+  .skip-link:focus { top: 8px; outline: 2px solid var(--focus); outline-offset: 2px; }
+  main:focus { outline: none; }
 </style>
 </head>
 <body>
+<a class="skip-link" href="#main">Skip to content</a>
 <header>
   <div class="wrap">
     <a class="brand" href="./" aria-label="Adequate home">Adequate</a>
@@ -68,7 +72,7 @@
   </div>
 </header>
 
-<main class="wrap">
+<main class="wrap" id="main" tabindex="-1">
   <h1>Privacy, terms and data</h1>
   <p class="updated">Last updated December 7, 2026</p>
   <ul class="toc" aria-label="On this page">
