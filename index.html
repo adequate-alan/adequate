@@ -4303,15 +4303,15 @@ footer { border-top: 1px solid var(--line-soft); padding-block: 16px 32px; color
 .footer-link:hover { color: var(--cream); }
 /* Footer legal row (Alan, Dec 7: site review): wordmark + tagline, policy links, non-affiliation note. Same muted
    type as the footer line above it; links to legal.html (Privacy, Terms, Data & attributions). No popups. */
-.footer-legal { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 20px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line-soft); }
+.footer-legal { display: grid; grid-template-columns: auto 1fr; align-items: baseline; gap: 6px 20px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line-soft); }
 .footer-id { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
 .footer-mark { font-family: var(--font-logo); font-weight: 850; font-stretch: 104%; letter-spacing: -0.02em; text-transform: uppercase; font-size: 0.82rem; color: var(--cream); }
 .footer-mark::after { content: ""; display: inline-block; width: 0.2em; height: 0.2em; margin-left: 0.07em; background: var(--brand-accent); border-radius: 1px; }
-.footer-nav { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-left: auto; }
+.footer-nav { display: flex; flex-wrap: wrap; gap: 4px 16px; justify-self: end; }
 .footer-nav a { color: var(--muted); font-size: 0.78rem; text-decoration: underline; text-underline-offset: 3px; padding-block: 4px; }
 .footer-nav a:hover { color: var(--cream); }
-.footer-note { flex-basis: 100%; margin: 2px 0 0; max-width: 72ch; line-height: 1.5; }
-@media (max-width: 640px) { .footer-nav { margin-left: 0; flex-basis: 100%; gap: 4px 18px; } .footer-nav a { padding-block: 8px; } }
+.footer-note { grid-column: 1 / -1; margin: 2px 0 0; max-width: 90ch; line-height: 1.5; }
+@media (max-width: 640px) { .footer-legal { grid-template-columns: 1fr; } .footer-nav { justify-self: start; gap: 4px 18px; } .footer-nav a { padding-block: 8px; } }
 dialog.signin {
   border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); color: var(--ink);
   padding: 26px; width: min(460px, calc(100vw - 32px)); box-shadow: 0 30px 70px -24px var(--shadow-color);
