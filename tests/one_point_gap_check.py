@@ -193,10 +193,14 @@ with sync_playwright() as p:
         rh = pg.evaluate(f"document.querySelectorAll('#rank-body tr.player')[{idx}].getBoundingClientRect().height")
         clear_toast(pg); pg.mouse.move(x, y); pg.mouse.down()
         want = re.compile(r"→\s*#" + str(A["rank"]) + r"(\D|$)"); chip = ""; yy = y
-        for i in range(400):
-            yy += rh / 8; pg.mouse.move(x, yy); pg.wait_for_timeout(10)
+        near = False   # slow down near the target so a busy runner's chip can't lag past it (CI once ran on to Out for season)
+        for i in range(800):
+            yy += rh / (24 if near else 8); pg.mouse.move(x, yy); pg.wait_for_timeout(40 if near else 10)
             chip = pg.evaluate("() => (document.querySelector('.drag-rk') || {}).textContent || ''")
             if want.search(chip): break
+            got = re.search(r"→\s*#(\d+)", chip)
+            if got and int(got.group(1)) >= A["rank"] - 3: near = True
+            if got and int(got.group(1)) > A["rank"]: yy -= rh / 2; pg.mouse.move(x, yy); pg.wait_for_timeout(80); near = True
         pg.mouse.up(); pg.wait_for_timeout(700)
         b1 = board(pg); t = toast(pg)
         ok(b1[M["sid"]]["rank"] == A["rank"] and pg.evaluate(SANE), f"{label}: drag between {A['name']} and {B['name']}: lands at #{A['rank']}, values strictly down ({chip!r})")
