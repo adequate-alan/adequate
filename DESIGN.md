@@ -226,3 +226,64 @@ These are the shared primitives (the "Shared components" block at the end of the
 - **Don't** use red for ordinary data or warnings.
 - **Don't** hide essential information behind hover only, or truncate a name mid-word.
 - **Don't** redesign a page wholesale; improve it incrementally and record the decision in `CLAUDE.md` §10.
+
+## Motion and interaction standard
+
+From the 30-principle UI/UX audit (Dec 7, 2026). These rules are shared by Adequate, Draft Assistant and the portfolio; the site block after them overrides where it says so.
+
+- **Frequency decides motion.** Actions done many times a session (sort, filter, select, edit, drag, lock) change state instantly. Only arriving surfaces move, and only rare actions (theme, lightbox) may take more than 140ms.
+- **No artificial delay.** Nothing waits before it responds: no anticipation wind-ups, no stagger on data, no delay on a primary result. A secondary element may finish after the primary one (at most 60ms).
+- **Arrive with a strong ease-out, leave faster with an ease-in.** Arrival `cubic-bezier(.16,1,.3,1)`; exit `cubic-bezier(.4,0,1,1)` at about 70% of the arrival; on-screen moves and crossfades `cubic-bezier(.4,0,.2,1)`.
+- **Durations:** hover 100ms, selection 140ms, menus and popovers at most 140ms in and 90ms out, panels at most 220ms in and 160ms out, theme 200ms. Never over 250ms for anything opened repeatedly.
+- **Come from somewhere.** A menu, popover or overlay arrives from its trigger and leaves toward it. Nothing scales from 0: start at 0.95 or more, or at the source element's own size.
+- **No bounce, squash, arcs or rubber-banding.** Scroll overscroll stays native.
+- **The theme switch is one crossfade** through View Transitions, never a transition on every element.
+- **Sliding selection**: on tab bars, segmented switches and chip rows, the highlight slides from the old option to the new one (180ms, `--dur-slide`, `cubic-bezier(.16,1,.3,1)`). The state changes at once and only an inert copy of the highlight moves. Section switches (main tabs, sub-tabs, drawer tabs) fade the new section in (160ms, `--dur-swap`, opacity only). Tables, sorts, filters and search results never fade. Reduced motion: no slide.
+- **Precision:** tabular figures for numbers that compare or change; concentric radii (inner = outer − padding); masked edges on sideways scrollers, never on data tables; `text-wrap: balance` on multi-line headings.
+- **Targets:** 44px on touch (visible or an invisible hit margin), unchanged desktop density.
+- **Animate `transform` and `opacity` only**, list transitioned properties explicitly (never `transition: all`), and keep animations interruptible.
+
+### Adequate
+
+- **Tokens** in `:root`: `--ease-out`, `--ease-in`, `--dur-pop` 120ms, `--dur-pop-out` 80ms, `--dur-panel` 180ms. No literal durations in new CSS.
+- **Menus:** 120ms in, 3px from the trigger; 80ms fade out. **Drawer:** 180ms in and an instant close, because the Compare and swap flows depend on it. The phone sheet behaves the same.
+- **Theme:** the existing 200ms View Transition, unchanged.
+- **Confirmations:** `rowFlash` for edits.
+- **Buttons:** primary buttons press to 0.97; rows, chips and tabs never move.
+- **Opening things**: whatever opens fades in over `--dur-pop` (120ms, opacity only): details sections, Power Rankings teams, Rosters rows, Trade Finder full analysis and trade history. Closing stays instant.
+- **Toast:** rises in over `--dur-pop`; it still hides at once, and an inert copy fades out over `--dur-pop-out`.
+- **Phone Player sections sheet:** rises in over `--dur-panel` while its scrim fades; it closes instantly.
+- **Reduced motion:** removes all transitions and animations, including the sliding selection, the section fade, the opening fades, the toast and the sheet.
+- **Never:** stagger on the board, Week view, Waiver Wire, Trade Finder or any table; animation on value changes, sorts or drag beyond what exists.
+
+## UI checklist exceptions
+
+Rules in the pinned Vercel guidelines that this site deliberately does not follow. `/ui-lint` drops findings these cover.
+
+- **Title Case for headings and buttons:** not followed. Headings, tabs and buttons use sentence case (The Sentence Case Rule above).
+- **Page rubber-band suppression (`overscroll-behavior: none` on `<html>`):** not followed; page overscroll stays native (motion standard). `overscroll-behavior: contain` inside drawers, sheets and modals is followed.
+- **Key handlers on interactive elements:** native `<button>`, `<a>` and form controls already have them; the rule applies to custom controls only.
+- **Virtualize lists over 50 items:** not followed. The board renders in full, progressively, so browser find works and rows stay comparable; revisit only if the board measurably slows.
+- **URL reflects state:** followed for new views worth sharing or bookmarking; existing views are not retrofitted unless asked.
+- **Adopted from the checklist (Dec 7):** `color-scheme` matches the active theme, a `theme-color` meta matches the page background, and drawers and phone sheets use `overscroll-behavior: contain`.
+
+## Design workflow
+
+Every UI change follows these six steps (Alan, Dec 7, 2026). Each piece is read only at its own step, so nothing loads globally.
+
+1. **Direction.** This file is the brief. For a new kind of problem, read one or two matching sections of a relevant system in [Awesome Design MD](https://github.com/VoltAgent/awesome-design-md) (from a clone; never copy a file into this repo), decide, and record the rule here with a date. Borrow principles, never another product's look.
+2. **Visual reference.** When Alan sends a screenshot of something he likes, write down five things before coding: its **text**; its **type** (size and weight relationships, line height, tracking, display vs body contrast); its **spacing** (gaps, padding, gutters, rhythm between blocks); its **components** (size, radius, fill vs outline, borders, shadows, icons, hover and press); and its **colour logic** (background, surfaces, accent, text tiers, borders). Map each to an existing token, and name any new token it would need before adding one.
+3. **Standards.** This file for the look; `CLAUDE.md` for product rules that must not be undone.
+4. **Implement.** Use the tokens and the motion standard below. Preserve every feature, calculation, figure, data source and image.
+5. **Review.** Run `/ui-lint <changed files>` (the pinned Vercel Web Interface Guidelines, `.claude/skills/ui-lint`) and drop findings the exceptions below cover.
+6. **Verify.** Run the repo's browser checks, then capture the changed pages before and after at 1440, 1024, 768, 390 and 375 wide in both themes and attach the pairs to the PR. Check no sideways scroll at 375, names wrap between words, touch targets of at least 44px on coarse pointers, visible focus, and contrast. A change that adds or alters motion also gets the 4× CPU timing and reduced-motion check. Re-run only what failed while fixing, and reuse a result when no file changed.
+
+   Before/after command (no new dependencies; uses the Playwright already installed):
+
+   ```bash
+   git worktree add /tmp/before origin/main
+   node tools/visual-check.mjs --before /tmp/before --after . --pages /,/legal.html --theme-key spm_theme
+   git worktree remove /tmp/before
+   ```
+
+   It prints which views changed and any sideways scroll at phone widths or console errors, and writes `visual-check/report.html` with before/after pairs. Keep `visual-check/` out of commits.

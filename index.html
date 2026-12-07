@@ -1287,6 +1287,10 @@ button { -webkit-tap-highlight-color: transparent; }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 3px; }
 ::selection { background: var(--selection-bg); color: var(--selection-text); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+/* Skip link (Dec 7, /ui-lint): hidden until keyboard focus, then a small chip over the header */
+.skip-link { position: absolute; left: 12px; top: -48px; z-index: 1000; padding: 8px 12px; border-radius: 4px; background: var(--surface); color: var(--text-primary); border: 1px solid var(--border-strong); font-weight: 600; text-decoration: none; }
+.skip-link:focus { top: 8px; outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+main:focus { outline: none; }
 .mono { font-variant-numeric: tabular-nums; font-weight: 600; color: var(--cream); }
 
 /* Page width: a wide app layout on large desktops (capped so ultrawide screens don't stretch), centered and a
@@ -5055,7 +5059,7 @@ td.rk, .valbar .num, .num-btn, .num-2, .pm-stat-val, .rail-v, .mx-score { font-w
 #rank-body .rk-btn { font: inherit; color: inherit; background: none; border: 0; padding: 0 4px; margin: 0 -4px; border-radius: 4px; cursor: pointer; line-height: inherit;
   text-decoration: underline dotted transparent; text-decoration-thickness: 1px; text-underline-offset: 3px; transition: text-decoration-color .12s, background .12s; }
 #rank-body tr.player:hover .rk-btn { text-decoration-color: var(--muted); }
-#rank-body .rk-btn:hover, #rank-body .rk-btn:focus-visible { background: var(--fill-2); outline: none; text-decoration-color: var(--muted); }
+#rank-body .rk-btn:hover, #rank-body .rk-btn:focus-visible { background: var(--fill-2); text-decoration-color: var(--muted); }   /* no outline: none here, so the shared focus ring (":is(... .rk-btn):focus-visible") shows */
 #rank-body .rk-btn[aria-expanded="true"] { background: var(--fill-2); text-decoration-color: var(--accent-primary); }
 .mv-pop { position: fixed; z-index: 70; width: 280px; max-width: calc(100vw - 16px); padding: 12px 12px 10px; background: var(--surface-raised); color: var(--text-primary);
   border: 1px solid var(--border-strong); border-radius: var(--radius); box-shadow: 0 22px 44px -18px var(--shadow-color), 0 2px 6px -2px var(--shadow-soft); animation: dd-in var(--dur-pop) var(--ease-out); }
@@ -5527,6 +5531,7 @@ body.editing #panel-rankings table td.val { width: 220px; min-width: 0; }   /* r
 </style>
 </head>
 <body>
+<a class="skip-link" href="#main">Skip to content</a>
 <header class="masthead">
   <div class="wrap">
     <div class="masthead-top">
@@ -5564,7 +5569,7 @@ body.editing #panel-rankings table td.val { width: 220px; min-width: 0; }   /* r
   </div>
 </header>
 
-<main class="wrap">
+<main class="wrap" id="main" tabindex="-1">
   <div class="notice" id="sample-notice" hidden>
     <strong>Work in progress.</strong>
     <span id="sample-note">These rankings and trade values are placeholders until the real ones are added.</span>
@@ -5686,7 +5691,7 @@ body.editing #panel-rankings table td.val { width: 220px; min-width: 0; }   /* r
         </span>
       </div>
       <div class="ctl-right">
-        <input class="search" id="rank-search" type="search" placeholder="Search players" aria-label="Search players">
+        <input class="search" id="rank-search" type="search" placeholder="Search players…" aria-label="Search players" autocomplete="off" spellcheck="false">
         <label class="owner-filter" id="owner-filter-wrap"><span>Show</span>
           <select class="select" id="owner-filter" aria-label="Filter by owner"></select>
         </label>
