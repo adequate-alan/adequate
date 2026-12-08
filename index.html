@@ -20754,7 +20754,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     else {
       const fv = k => k === "qb" && !FM.fmt.qb ? (m.qb === "sf" ? "sf" : "1qb") : String(FM.fmt[k]);
       const sel = (id, lab, k, opts) => `<select class="select" id="${id}" aria-label="${lab}">${opts.map(([v, t]) => `<option value="${v}"${fv(k) === v ? " selected" : ""}>${t}</option>`).join("")}</select>`;
-      h += `<div class="fm-actions">${D ? `<button class="btn" type="button" data-fm-edit="draft">Edit draft</button><button class="btn primary" type="button" data-fm-publish${FM.busy ? " disabled" : ""}>${FM.busy ? "Publishing…" : FM.force === m.id ? "Publish over it" : "Publish draft"}</button><button class="btn" type="button" data-mk-clear>Discard draft</button>` : pub ? `<button class="btn" type="button" data-fm-edit="pub">Edit the published list</button>` : ""}</div>
+      h += `<div class="fm-actions">${D ? `<button class="btn" type="button" data-fm-edit="draft">Edit draft</button>${fmPubBtn(m)}<button class="btn" type="button" data-mk-clear>Discard draft</button>` : pub ? `${fbState("fm-publish:" + m.id) !== "idle" ? fmPubBtn(m) : ""}<button class="btn" type="button" data-fm-edit="pub">Edit the published list</button>` : ""}</div>
         <div class="fm-imp"><p class="fm-k">Import a new version of ${esc(m.label)}</p>
         <p class="pp-note">A Flock CSV export (player_id, Rank, Name, Team, Position, Tier) or a pasted ranked list. Confirm the list's format first: ${m.qb === "sf" ? "this list takes Superflex / 2QB exports only" : "this list takes 1QB exports only"}. You'll see a preview before anything is saved.</p>
         <div class="mk-imp-row">
@@ -20849,6 +20849,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   }
   function fmSaveDraft() {
     const W = FM.work, m = W && MARKET_SETS.find(x => x.id === W.set); if (!W || !m) return;
+    if (fbState("fm-publish:" + m.id) === "done") delete FB["fm-publish:" + m.id];   // a new draft: the last publish's "Published" is over
     fmNormalize(W.items);
     const errs = fmCheck(W, m); if (errs.length) return fmSay(errs.join(" ") + " Nothing was saved.", true);
     const prev = FLOCK[m.id], D = flockDraft({ ...W, saved: new Date().toISOString(), pending: prev && prev.pending || null, pendingSaved: prev && prev.pendingSaved || null, legacy: W.items.some(it => it.old) }, m);
@@ -20888,7 +20889,22 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     const S = FLOCK_SITE[m.id]; S.d = obj; S.v = null; S.err = "";
     flockClear(m); FM.force = "";
   }
-  async function fmPublish(m) {
+  // Publish draft says how it went in place (Alan, Dec 8, F9): Publishing… → "Published" (green check) for 2s, then the
+  // row settles to "Edit the published list" (the draft is gone). Messages under the list keep the detail; a publish that
+  // stops (published elsewhere, not confirmed, failed) goes straight back, its message being the result.
+  function fmPubBtn(m) {
+    return fbBtn("fm-publish:" + m.id, { idle: FM.force === m.id ? "Publish over it" : "Publish draft", busy: "Publishing…", done: "Published" }, "data-fm-publish", "btn primary");
+  }
+  function fmPublish(m) {
+    const k = "fm-publish:" + m.id;
+    if (FM.busy || fbState(k) === "busy" || (fbState(k) === "done" && !FLOCK[m.id])) return;
+    return fbRun(k, async () => {
+      const okd = await fmPublishRun(m);
+      if (okd) setTimeout(() => { if (fbState(k) !== "busy") fmRender(); }, FB_HOLD.done + 40);   // the hold ends: the row loses the button
+      return okd ? { s: "done", msg: `${m.label} published.` } : null;
+    });
+  }
+  async function fmPublishRun(m) {
     const D0 = FLOCK[m.id];
     if (!D0 || !D0.items) return fmSay("There's no saved draft of this list to publish.", true);
     if (!editor.token) return fmSay("Publishing needs a GitHub editor token: sign in from the editor bar (Publish to live site), then publish the draft here. The draft stays in this browser.", true);

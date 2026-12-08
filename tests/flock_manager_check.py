@@ -117,6 +117,7 @@ with sync_playwright() as p:
             pg.wait_for_timeout(100)
         raise TimeoutError(expr)
     def click(pg, sel): pg.eval_on_selector(sel, "e => e.click()"); pg.wait_for_timeout(60)
+    def vis(pg, sel): return pg.eval_on_selector(sel, "b => { const v = [...b.querySelectorAll('.fb-st')].find(x => getComputedStyle(x).visibility === 'visible'); return v ? v.textContent : b.textContent; }")
     def fill(pg, sel, text): pg.eval_on_selector(sel, "(e, t) => { e.focus(); e.value = t; e.dispatchEvent(new Event('input', { bubbles: true })); }", text)
     def fmt(pg, qb, teams="12", tep="0", rec="1"):
         pg.evaluate("v => Object.entries(v).forEach(([id, x]) => { const s = document.getElementById(id); s.value = x; s.dispatchEvent(new Event('change', { bubbles: true })); })",
@@ -221,6 +222,10 @@ with sync_playwright() as p:
     before = tree_files(head0)
     click(pg, "[data-fm-publish]"); until(pg, "() => !SPM.flockManager().busy", 30); pg.wait_for_timeout(300)
     ok("Published and confirmed" in msg(pg), f"Publish: {msg(pg)[:90]!r}")
+    ok(pg.get_attribute("[data-fm-publish]", "data-fb") == "done" and vis(pg, "[data-fm-publish]") == "Published" and pg.locator("[data-fm-edit='pub']").count() == 1,
+       "The button says Published in place, beside Edit the published list (F9)")
+    until(pg, "() => !document.querySelector('[data-fm-publish]')", 5)
+    ok(pg.locator("[data-fm-publish]").count() == 0 and pg.locator("[data-fm-edit='pub']").count() == 1, "After the hold the row settles to Edit the published list")
     log1 = repo.log()
     ok(len(log1) == len(log0) + 1 and re.fullmatch(r"Flock Superflex list by @tester \(\d+ players\)", log1[-1]), f"One commit: {log1[-1]!r}")
     after = tree_files(repo.head)
@@ -252,7 +257,7 @@ with sync_playwright() as p:
     n0 = len(repo.log())
     click(pg, "[data-fm-publish]"); until(pg, "() => !SPM.flockManager().busy", 30); pg.wait_for_timeout(200)
     ok("published elsewhere" in msg(pg) and len(repo.log()) == n0 and store(pg, "spm_flock:sf"), f"A list published elsewhere stops the publish, draft kept: {msg(pg)[:80]!r}")
-    ok(pg.inner_text("[data-fm-publish]") == "Publish over it", "The button then asks to publish over it")
+    ok(vis(pg, "[data-fm-publish]") == "Publish over it", "The button then asks to publish over it")
     # 8. a lost answer: the commit lands, the browser never hears; the next Publish settles it without committing twice
     repo.faults["offline_after_patch"] = True
     click(pg, "[data-fm-publish]"); until(pg, "() => !SPM.flockManager().busy", 60); pg.wait_for_timeout(200)
