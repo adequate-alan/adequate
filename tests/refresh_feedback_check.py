@@ -1,4 +1,4 @@
-"""Refresh scores reports its outcome (Alan, Dec 8): League → Standings → Playoff scenarios.
+"""Refresh scores reports its outcome (Alan, Dec 8): League → Standings → Playoff scenarios, and League → Matchups.
 
 The button acknowledges the press and then says what Sleeper did: "Refreshing…" with a spinner while the request is
 out, "Scores updated" (green check) only when the week's scores really changed, "Already up to date" (neutral check)
@@ -167,6 +167,48 @@ with sync_playwright() as p:
         ok(has_switch, f"{tag}: switched to League L2 mid-request")
         pg.wait_for_timeout(600); release(pg); pg.wait_for_timeout(400)
         if pg.locator(BTN).count(): ok(state(pg) == "idle" and pg.get_attribute(BTN, "data-fb-key") == "ps-refresh|L2", f"{tag}: League L2's button shows no stale result ({state(pg)})")
+        pg.context.close()
+
+    # Matchups tab (F1, Dec 8): the same states; a failure keeps the matchups on screen; a week switch mid-request
+    # shows no stale result on the other week's button
+    MB = ".fb-btn[data-mx-refresh]"
+    for theme, width in (("dark", 1440), ("light", 390)):
+        tag = f"Matchups {theme} {width}"
+        pg, st = page([league("L1", REC, DIVS)], theme, width)
+        pg.click('[data-lsub="matchups"]'); pg.wait_for_selector(MB, timeout=20000); pg.wait_for_timeout(500)
+        mstate = lambda: pg.get_attribute(MB, "data-fb")
+        mlabel = lambda: pg.evaluate("s => { const v = [...document.querySelector(s).querySelectorAll('.fb-st')].find(x => getComputedStyle(x).visibility === 'visible'); return v ? v.textContent : ''; }", MB)
+        mgeom = lambda: pg.evaluate("s => { const b = document.querySelector(s).getBoundingClientRect(); return [Math.round(b.width * 10), Math.round(b.height * 10), Math.round(b.left * 10), Math.round((b.top + scrollY) * 10)]; }", MB)
+        body0 = pg.inner_text(".mx-wrap")
+        ok(mstate() == "idle" and mlabel() == "Refresh scores", f"{tag}: default reads Refresh scores")
+        g0 = mgeom()
+        hold(pg); pg.click(MB); pg.wait_for_timeout(200)
+        ok(mstate() == "busy" and mlabel() == "Refreshing…", f"{tag}: busy reads Refreshing… ({mstate()})")
+        pg.evaluate("s => { const b = document.querySelector(s); b.click(); b.click(); }", MB); pg.wait_for_timeout(150)
+        reqs = pg.evaluate("window.__mx"); ok(len(reqs) == 1, f"{tag}: clicks while busy send no second request ({reqs})")
+        g1 = mgeom(); release(pg)
+        pg.wait_for_function(f"document.querySelector('{MB}').dataset.fb === 'same'", timeout=5000); pg.wait_for_timeout(200)
+        ok(mlabel() == "Already up to date" and "no new scores" in live(pg), f"{tag}: same scores read Already up to date ({mlabel()!r})")
+        g2 = mgeom()
+        pg.wait_for_function(f"document.querySelector('{MB}').dataset.fb === 'idle'", timeout=4000)
+        st["pts"] = 77.25
+        pg.click(MB); pg.wait_for_function(f"document.querySelector('{MB}').dataset.fb === 'done'", timeout=5000); pg.wait_for_timeout(200)
+        ok(mlabel() == "Scores updated", f"{tag}: changed scores read Scores updated ({mlabel()!r})")
+        ok("77.2" in pg.inner_text(".mx-wrap") or "77.3" in pg.inner_text(".mx-wrap"), f"{tag}: the new scores are on screen")
+        g3 = mgeom(); body1 = pg.inner_text(".mx-wrap")
+        pg.wait_for_function(f"document.querySelector('{MB}').dataset.fb === 'idle'", timeout=4000)
+        st["fail"] = True
+        pg.click(MB); pg.wait_for_function(f"document.querySelector('{MB}').dataset.fb === 'fail'", timeout=5000); pg.wait_for_timeout(200)
+        ok(mlabel() == "Refresh failed" and "500" in live(pg), f"{tag}: failure reads Refresh failed ({live(pg)!r})")
+        ok(pg.locator(".mx-wrap .lg-error").count() == 0 and "77.2" in pg.inner_text(".mx-wrap") or "77.3" in pg.inner_text(".mx-wrap"), f"{tag}: a failed refresh keeps the matchups on screen")
+        g4 = mgeom(); st["fail"] = False
+        ok(g0 == g1 == g2 == g3 == g4, f"{tag}: no width change or shift ({g0} {g1} {g2} {g3} {g4})")
+        if SHOTS: pg.locator(".mx-filters").screenshot(path=f"{SHOTS}/mx_fail_{theme}_{width}.png")
+        pg.wait_for_function(f"document.querySelector('{MB}').dataset.fb === 'idle'", timeout=6000)
+        # a week switch while the request is out: the other week's button stays idle
+        hold(pg); pg.click(MB); pg.wait_for_timeout(100)
+        pg.select_option("#mx-week", "9"); pg.wait_for_timeout(300); release(pg); pg.wait_for_timeout(500)
+        ok(pg.get_attribute(MB, "data-fb") == "idle" and pg.get_attribute(MB, "data-fb-key").endswith("|9"), f"{tag}: Week 9's button shows no stale result")
         pg.context.close()
 
     # reduced motion: states still change, nothing transitions or spins
