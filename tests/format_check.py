@@ -84,7 +84,7 @@ with sync_playwright() as p:
     br = p.chromium.launch(**kw)
     errs = []
     def page(with_league):
-        pg = br.new_page(viewport={"width": 1400, "height": 1000})
+        pg = br.new_page(viewport={"width": 1400, "height": 1000}); pg.add_init_script("window.__SPM_EDITOR_WIDE = true")  # H1: keep the editor open like a signed-in desktop session
         pg.on("pageerror", lambda e: errs.append(str(e)))
         pg.route("https://api.sleeper.app/**", sleeper)
         pg.route(re.compile(r"https://(sleepercdn\.com|a\.espncdn\.com)/.*"), lambda r: r.abort())
@@ -112,7 +112,7 @@ with sync_playwright() as p:
 
     # 1b. the same TE vs market check on fixed data (blocking): the frozen test board and the FantasyCalc file synced the
     # same day (tests/fixtures/market/redraft_2026-10-13.json), so only a change in AM's own format pricing can move it
-    pg = br.new_page(viewport={"width": 1400, "height": 1000})
+    pg = br.new_page(viewport={"width": 1400, "height": 1000}); pg.add_init_script("window.__SPM_EDITOR_WIDE = true")  # H1: keep the editor open like a signed-in desktop session
     pg.on("pageerror", lambda e: errs.append(str(e)))
     pg.route("https://api.sleeper.app/**", sleeper)
     pg.route(re.compile(r"https://(sleepercdn\.com|a\.espncdn\.com)/.*"), lambda r: r.abort())

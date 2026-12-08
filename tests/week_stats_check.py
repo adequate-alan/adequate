@@ -186,7 +186,7 @@ with sync_playwright() as p:
     br = p.chromium.launch(**kw)
     errs = []
     def page(active, w=1440, theme=None, fresh=True):
-        pg = br.new_page(viewport={"width": w, "height": 1000})
+        pg = br.new_page(viewport={"width": w, "height": 1000}); pg.add_init_script("window.__SPM_EDITOR_WIDE = true")  # H1: keep the editor open like a signed-in desktop session
         pg.on("pageerror", lambda e: errs.append(str(e)))
         pg.clock.install(time=SUNDAY)
         pg.route("**/data/stats/2026.json", lambda r: r.fulfill(status=200, content_type="application/json", body=json.dumps(S)))

@@ -75,7 +75,7 @@ with sync_playwright() as p:
     def page(board, token=True, repo_=None, off=False, viewport=None, theme=None, pre=""):
         rp = repo_ or repo
         ctx = br.new_context(viewport=viewport or {"width": 1440, "height": 1000})
-        pg = ctx.new_page(); pg.on("pageerror", lambda e: errs.append(str(e)))
+        pg = ctx.new_page(); pg.on("pageerror", lambda e: errs.append(str(e))); pg.add_init_script("window.__SPM_EDITOR_WIDE = true")  # H1: keep the editor open like a signed-in desktop session
         pg.route("https://api.github.com/**", rp.handle)
         pg.route(re.compile(r"https://(sleepercdn\.com|a\.espncdn\.com|api\.sleeper\.(app|com)|use\.typekit\.net|fonts\.(googleapis|gstatic)\.com)/.*"), lambda r: r.abort())
         pg.route(re.compile(re.escape(BASE) + r"/(index\.html)?([?#].*)?$"), lambda r: r.fulfill(status=200, content_type="text/html; charset=utf-8", body=rp.read("index.html")))

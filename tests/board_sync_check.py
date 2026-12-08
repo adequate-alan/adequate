@@ -85,7 +85,7 @@ with sync_playwright() as p:
     repo = Repo(dict(FILES))
     def page(token=True, board=None, ctx=None):
         ctx = ctx or br.new_context(viewport={"width": 1440, "height": 1000})
-        pg = ctx.new_page(); pg.on("pageerror", lambda e: errs.append(str(e)))
+        pg = ctx.new_page(); pg.on("pageerror", lambda e: errs.append(str(e))); pg.add_init_script("window.__SPM_EDITOR_WIDE = true")  # H1: keep the editor open like a signed-in desktop session
         pg.route("https://api.github.com/**", repo.handle)
         # The live board differences Alan records (data/board_overrides.json) keep players in place in the sync; this suite tests the sync itself.
         pg.route(re.compile(re.escape(BASE) + r"/data/board_overrides\.json.*"), lambda r: r.fulfill(status=200, content_type="application/json", body='{"version": 1, "overrides": []}'))

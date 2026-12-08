@@ -90,7 +90,7 @@ with sync_playwright() as p:
     pg.context.close()
 
     # ---- the owner keeps it immediately; ?debug too ----
-    pg = page(store={"spm_gh_token": "ghp_test"}); s = pg.evaluate(STATE)
+    pg = page(store={"spm_editor_token": "ghp_test"}); s = pg.evaluate(STATE)
     tok = pg.evaluate("() => Object.keys(localStorage).filter(k => /token/i.test(k))")
     ok(s["bar"] and s["editing"] and not s["close"] and not s["rail"], f"a signed-in editor has the editor at once, with no Close editor ({ {k: s[k] for k in ('bar', 'editing', 'close', 'who')} }, keys {tok})")
     pg.context.close()
