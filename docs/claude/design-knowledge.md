@@ -2,7 +2,7 @@
 
 Read this with `DESIGN.md` before any UI work. `DESIGN.md` holds the established look, tokens and motion standard; this file adds Alan's standing design preferences, the open recommendations, and lessons that aren't written there yet. It doesn't repeat `DESIGN.md`. Where the two differ, `DESIGN.md` is the established rule until Alan approves a change; then the change goes into `DESIGN.md`.
 
-Source: the design knowledge base Alan built in his portfolio project (Dec 8, 2026; final revision 3: principles, UI patterns, QA, references, project handoff, changelog), reconciled against this repo on Dec 8 with Alan's corrections. Where the KB still says otherwise, this file wins: Adequate is not a dynasty tool, cards are 8px (not 10px), success may be semantic green, and temporary labels may ease subtly. Only the Adequate parts are kept. The portfolio and Draft Assistant share principles with Adequate, not a look: never move Adequate toward their styling.
+Source: the design knowledge base Alan built in his portfolio project (Dec 8, 2026; final revision 3: principles, UI patterns, QA, references, project handoff, changelog), reconciled against this repo on Dec 8 with Alan's corrections. Where the KB still says otherwise, this file wins: Adequate is not a dynasty tool, cards are 8px (not 10px), success may be green (the RB green, Alan's Dec 8 choice), and temporary labels may ease subtly. Only the Adequate parts are kept. The portfolio and Draft Assistant share principles with Adequate, not a look: never move Adequate toward their styling.
 
 **Labels.** **RULE**: established, in `DESIGN.md` or merged code. **PREF**: Alan's preference in his own words; follow it, and where it conflicts with a RULE, ask. **REC**: recommended, not built; offer it, don't build it without Alan's OK. **REJECTED**: don't propose again without a new reason.
 
@@ -16,7 +16,7 @@ A fantasy football analytics platform for many league formats (redraft first, 1Q
 - Preserve Adequate's identity and data-first design, every player photo, team logo, feature, analytic, valuation and scoring rule.
 - No unnecessary animation, no performance regressions, no interaction delays. Fix real speed before adding perceived speed: animation never hides a slow action.
 - Motion restraint is never a reason to drop useful feedback. "Instant" means the state changes at once, not that nothing tells you it did.
-- **Buttons with an otherwise invisible outcome say what happened**: loading, success, unchanged, error and unavailable states, with semantic green (`--ok`) and brick (`--neg`), never the brand red. Approved as a rule on Dec 8: `DESIGN.md` → "Button feedback states".
+- **Buttons with an otherwise invisible outcome say what happened**: loading, success, unchanged, error and unavailable states, with the RB green check and brick (`--accent-secondary`), never the brand red. Approved as a rule on Dec 8: `DESIGN.md` → "Button feedback states".
 - Don't copy the portfolio's styling (its neo-brutalist type, colors, borders and shadows are its own).
 - Triage before changing a screen: heavily off, lightly off, or already good? A good screen gets two or three small, exact refinements at most, and is never changed just to be different (guidance, not a limit).
 - External tools and their house rules never override Adequate's identity. Where a tool's rule conflicts with an approved decision, record the conflict instead of applying it.
