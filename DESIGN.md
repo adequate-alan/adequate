@@ -256,7 +256,7 @@ Approved by Alan on Dec 7, 2026 ("Recommended set") for all three sites; each si
 3. **Shake:** only on a failed submit, ±4px over 240ms, once, never while typing. The error message is the signal; the shake is extra.
 4. **Steppers:** ‹ › controls slide the new content 14px in the direction of travel over 160ms.
 5. **Disclosure:** a section the user opens grows from 0 to its height over 180ms (`grid-template-rows`, not `interpolate-size`); closing is instant; table rows only fade.
-6. **Transform, not layout:** animate `transform` and `opacity`, never `width`, `height`, `top` or `left`. A layout animation stays only where profiling showed no cost (Draft's sidebar marker).
+6. **Transform, not layout:** animate `transform` and `opacity`, never `width`, `height`, `top` or `left`, or other layout properties. Two intentional exceptions: the disclosure height in rule 5 (`grid-template-rows`, opening only) and Draft's sidebar marker, where profiling showed no cost.
 7. **Theme:** one 200ms View Transition crossfade.
 8. **Tooltip warm window:** a tip that opens within 400ms of another closing shows at once, without its delay or entrance.
 9. **Velocity springs and swipe-to-close:** not adopted.
