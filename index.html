@@ -5549,8 +5549,11 @@ html:not(.booted) #main { min-height: 100vh; }
    came back from display:none (850 ms at 4x CPU). Hidden, it now keeps its rendering state instead: content-visibility
    skips its rendering, and like display:none it is out of the accessibility tree, tab order and find-in-page, and
    takes no room. Geometry read inside it while hidden is real (not 0), so code that looks for a visible copy of an
-   element skips hidden tab panels (section[role=tabpanel][hidden]). */
-#panel-rankings[hidden] { display: block !important; content-visibility: hidden; contain-intrinsic-size: 0 0; height: 0; margin: 0 !important; padding: 0 !important; border: 0 !important; overflow: hidden; }
+   element skips hidden tab panels (section[role=tabpanel][hidden]). Checked in Chromium, WebKit and Firefox
+   (tests/tab_switch_check.py, BROWSER=webkit|firefox). */
+@supports (content-visibility: hidden) {   /* without it (Safari before 18) the panel stays display: none, as before */
+  #panel-rankings[hidden] { display: block !important; content-visibility: hidden; contain-intrinsic-size: 0 0; height: 0; margin: 0 !important; padding: 0 !important; border: 0 !important; overflow: hidden; }
+}
 html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
 </style>
 </head>
@@ -7115,6 +7118,9 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       btn.setAttribute("aria-controls", on && noLeague ? "panel-noleague" : "panel-" + k);
       $("panel-" + k).hidden = !on || noLeague;
     }
+    // H13: hidden, the Rankings board keeps its rendering (content-visibility, see the CSS), which WebKit still exposes
+    // to its accessibility tree; aria-hidden keeps it out for every screen reader, as display: none did
+    { const rp = $("panel-rankings"); if (rp.hidden) rp.setAttribute("aria-hidden", "true"); else rp.removeAttribute("aria-hidden"); }
     const nl = $("panel-noleague");
     nl.hidden = !noLeague;
     if (noLeague) {

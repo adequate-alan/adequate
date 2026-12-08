@@ -9,8 +9,11 @@ what that must not change, plus the tab-switch fixes that went with it:
   - the switch's slide highlight lands in the masthead's visible strip and the section fade still runs;
   - a strip that fits forces no layout read on a switch, and one that overflows still keeps the open tab in view;
   - the other tabs still open with their own content, and nothing throws.
+  - a browser without content-visibility keeps the hidden board display: none (the @supports fallback);
+  - page scroll on a switch and on the way back is what it was with display: none.
 No timings are asserted (they depend on the machine); the before/after measurements are in the PR.
-Run from the repo root:
+Run from the repo root (Chromium by default; BROWSER=webkit or BROWSER=firefox once those are installed with
+`python3 -m playwright install webkit firefox`, plus `install-deps webkit` on Linux):
     python3 tests/tab_switch_check.py
 """
 import functools, http.server, json, os, socketserver, threading
@@ -48,11 +51,20 @@ BOARD = """() => { const p = document.getElementById('panel-rankings'), rows = [
            seen: p.checkVisibility(), rowSeen: rows.length ? rows[0].checkVisibility() : null,
            n: rows.length, ids: rows.map(r => r.dataset.id || r.id || r.textContent.slice(0, 30)).join('|') }; }"""
 
+# the fallback: the content-visibility rule only applies where the browser supports it (elsewhere display: none stays)
+import re as _re
+_html = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
+_m = _re.search(r"@supports \(content-visibility: hidden\) \{[^{}]*#panel-rankings\[hidden\] \{[^}]*content-visibility: hidden", _html)
+ok(bool(_m) and _html.count("#panel-rankings[hidden] {") == 1, "the hidden-board rule sits inside @supports (content-visibility: hidden)")
+
 with sync_playwright() as p:
-    kw = {"executable_path": os.environ["CHROMIUM"]} if os.environ.get("CHROMIUM") else {}
-    br = p.chromium.launch(**kw); errs = []
+    BN = os.environ.get("BROWSER", "chromium")
+    kw = {"executable_path": os.environ["CHROMIUM"]} if BN == "chromium" and os.environ.get("CHROMIUM") else {}
+    br = getattr(p, BN).launch(**kw); errs = []
+    print(f"NOTE {BN} {br.version}")
     for w in (1440, 390):
-        ctx = br.new_context(viewport={"width": w, "height": 900}, is_mobile=w <= 760, has_touch=w <= 760)
+        mob = {"is_mobile": w <= 760} if BN != "firefox" else {}   # Firefox has no mobile emulation
+        ctx = br.new_context(viewport={"width": w, "height": 900}, has_touch=w <= 760, **mob)
         pg = ctx.new_page(); pg.on("pageerror", lambda e: errs.append(str(e)))
         pg.route("https://api.sleeper.app/**", sleeper)
         pg.route("**/*", lambda r: r.abort() if not r.request.url.startswith("http://127.0.0.1") and "api.sleeper.app" not in r.request.url else r.fallback())
@@ -62,7 +74,9 @@ with sync_playwright() as p:
         # checked only where it finds text that is plainly on screen
         FIND = pg.evaluate("() => { const n = document.querySelector('#rank-body tr.player .pl-name').textContent.trim(); getSelection().removeAllRanges(); const f = window.find(n, false, false, true); getSelection().removeAllRanges(); return f; }")
         print(("" if FIND else "NOTE find-in-page not supported by this browser build: its checks are skipped\n"), end="")
+        cv = pg.evaluate("CSS.supports('content-visibility', 'hidden')")
         before = pg.evaluate(BOARD)
+        name_first = pg.evaluate("() => document.querySelector('#rank-body tr.player .pl-name').textContent.trim()")
         ok(before["n"] > 100 and before["seen"] and before["rowSeen"], f"{w}px: the board shows its rows ({before['n']})")
 
         for tab in ("finder", "myteam", "league", "trade"):
@@ -75,11 +89,22 @@ with sync_playwright() as p:
             foc = pg.evaluate("""() => { const p = document.getElementById('panel-rankings'); const f = p.querySelector('button, a[href], input, [tabindex="0"]');
                 if (!f) return 'none'; f.focus(); return document.activeElement === f ? 'focused' : 'skipped'; }""")
             ok(foc in ("skipped", "none"), f"{w}px on {tab}: a control inside the hidden board can't take focus ({foc})")
-            # accessibility tree: the board's table isn't exposed while hidden
-            ax = pg.accessibility.snapshot(interesting_only=False) if hasattr(pg, "accessibility") else None
-            if ax is not None:
-                names = json.dumps(ax)
-                ok('"Filter by position"' not in names, f"{w}px on {tab}: the hidden board is out of the accessibility tree")
+            if not cv: ok(pg.evaluate("getComputedStyle(document.getElementById('panel-rankings')).display") == "none", f"{w}px on {tab}: without content-visibility the hidden board is display: none")
+            # accessibility tree (Playwright's ARIA snapshot): the board's controls and rows aren't exposed while hidden
+            snap = pg.locator("body").aria_snapshot()
+            # board-only labels (a player's name alone can appear on the other tabs too)
+            leak = [l.strip()[:90] for l in snap.splitlines() if "Filter by position" in l or (l.strip().startswith(("- row", "- 'row")) and name_first in l)]
+            ok(not leak, f"{w}px on {tab}: the hidden board is out of the accessibility tree ({leak[:3]})")
+            # keyboard: Tab through the whole page never lands inside the hidden board
+            pg.evaluate("() => { document.activeElement && document.activeElement.blur(); window.scrollTo(0, 0); }")
+            landed, seen_ids = False, set()
+            for _ in range(160):
+                pg.keyboard.press("Tab")
+                st = pg.evaluate("() => { const a = document.activeElement; return a && a !== document.body ? [!!a.closest('#panel-rankings'), a.id || a.className || a.tagName] : [false, 'body']; }")
+                landed = landed or st[0]
+                if st[1] == 'body' and seen_ids: break
+                seen_ids.add(st[1])
+            ok(not landed and len(seen_ids) > 3, f"{w}px on {tab}: Tab never lands in the hidden board ({len(seen_ids)} stops)")
             # find-in-page can't land inside it
             name = pg.evaluate("() => { const r = document.querySelector('#rank-body tr.player .pl-name'); return r ? r.textContent.trim() : ''; }")
             hit = pg.evaluate("n => { getSelection().removeAllRanges(); const f = window.find(n, false, false, true); const s = getSelection(); const node = s.rangeCount ? s.getRangeAt(0).startContainer : null; return f && !!node && !!(node.parentElement && node.parentElement.closest('#panel-rankings')); }", name) if name else False
@@ -91,6 +116,16 @@ with sync_playwright() as p:
         ok(after["n"] == before["n"] and after["ids"] == before["ids"], f"{w}px: every row is still there, in the same order ({after['n']} / {before['n']})")
         foc = pg.evaluate("() => { const f = document.querySelector('#panel-rankings #rank-body button, #panel-rankings #rank-body a[href], #panel-rankings #pos-chips button'); f.focus(); return document.activeElement === f; }")
         ok(foc, f"{w}px: back on Rankings its controls take focus")
+        snap = pg.locator("body").aria_snapshot()
+        ok("Filter by position" in snap and any(l.strip().startswith(("- row", "- 'row")) and name_first in l for l in snap.splitlines()) and pg.evaluate("!document.getElementById('panel-rankings').hasAttribute('aria-hidden')"), f"{w}px: back on Rankings the board is in the accessibility tree again")
+        # scroll: a switch keeps the page where layout puts it, exactly as with display: none (checked against main in
+        # Chromium, WebKit and Firefox: a long board scrolled down, a short tab clamps, and coming back stays there)
+        pg.evaluate("scrollTo(0, 2500)"); pg.wait_for_timeout(200)
+        pg.click("#tab-trade"); pg.wait_for_timeout(400); y1 = pg.evaluate("scrollY")
+        short = pg.evaluate("document.documentElement.scrollHeight - innerHeight")
+        pg.click("#tab-rankings"); pg.wait_for_timeout(400); y2 = pg.evaluate("scrollY")
+        ok(abs(y1 - min(2500, short)) <= 2 and abs(y2 - y1) <= 2 and pg.evaluate(BOARD)["rowSeen"], f"{w}px: scroll on the way out and back is unchanged ({y1}, {y2}, short tab max {short})")
+        pg.evaluate("scrollTo(0, 0)")
         found = pg.evaluate("n => { getSelection().removeAllRanges(); return window.find(n, false, false, true); }", name) if name else False
         if FIND: ok(found, f"{w}px: back on Rankings find-in-page finds its rows ({name!r})")
 
