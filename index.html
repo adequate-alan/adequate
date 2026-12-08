@@ -4975,7 +4975,7 @@ td.rk, .valbar .num, .num-btn, .num-2, .rail-v, .mx-score { font-weight: 700; fo
 .rk-more, .rk-sum { display: none; }
 @media (max-width: 560px) {
   #panel-rankings .controls #pos-chips { flex: 1 1 auto; min-width: 0; }
-  #panel-rankings .controls .rk-more:not([hidden]) { order: 1; flex: none; display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 10px; border: 1px solid transparent; border-radius: var(--r-sm, 6px);
+  #panel-rankings .controls .rk-more:not([hidden]) { order: 1; flex: none; display: inline-flex; align-items: center; gap: 6px; height: 40px; margin: -2px 0; padding: 0 12px; border: 1px solid transparent; border-radius: var(--r-sm, 6px);
     background: var(--fill-1); color: var(--text-secondary); font: 600 0.76rem/1 var(--font-body); white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; }
   #panel-rankings .controls .rk-more:hover { background: var(--fill-2); }
   #panel-rankings .controls .rk-more:focus-visible { outline: 2px solid var(--focus-line); outline-offset: 2px; }
@@ -4983,8 +4983,10 @@ td.rk, .valbar .num, .num-btn, .num-2, .rail-v, .mx-score { font-weight: 700; fo
   #panel-rankings .controls .rk-more svg { transition: transform var(--dur-fast, 120ms) var(--ease-out, ease-out); }
   #panel-rankings .controls .rk-more[aria-expanded="true"] svg { transform: rotate(180deg); }
   #panel-rankings .controls .rk-sum:not([hidden]) { order: 1; display: block; flex: 1 0 100%; min-width: 0; margin: -2px 0 0; padding: 0 2px; font-size: 0.7rem; line-height: 1.3; color: var(--muted);
-    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    white-space: normal; overflow-wrap: anywhere; }   /* a long line wraps, it is never cut: what is in effect always shows in full (Alan, Dec 8) */
   #panel-rankings .controls .rk-sum b { font-weight: 650; color: var(--text-strong); }
+  #panel-rankings .controls .rk-more-n { min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--text-strong); color: var(--bg); font: 700 0.62rem/16px var(--font-body); text-align: center; font-variant-numeric: tabular-nums; }
+  #panel-rankings .controls .rk-more-n[hidden] { display: none; }
   #panel-rankings .controls:not(.rk-open) > .rk-sort, #panel-rankings .controls:not(.rk-open) #owner-filter-wrap { display: none; }
 }
 @media (max-width: 560px) and (prefers-reduced-motion: reduce) { #panel-rankings .controls .rk-more svg { transition: none; } }
@@ -5690,7 +5692,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     </div>
     <div class="controls">
       <div class="chips" id="pos-chips" role="group" aria-label="Filter by position"></div>
-      <button class="rk-more" id="rk-more" type="button" aria-expanded="false" aria-controls="rk-sort-wrap owner-filter-wrap">Sort &amp; filter<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button class="rk-more" id="rk-more" type="button" aria-expanded="false" aria-controls="rk-sort-wrap owner-filter-wrap">Sort &amp; filter<span class="rk-more-n" aria-hidden="true" hidden></span><svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       <p class="rk-sum" id="rk-sum"></p>
       <label class="owner-filter rk-board-lab" id="rk-board-lab"><span>Board</span>
         <select class="select" id="rk-board" aria-label="Which AM board to show"></select>
@@ -7513,6 +7515,9 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     btn.hidden = !parts.length; sum.hidden = !parts.length;
     const html = parts.map(([t, on]) => (on ? `<b>${esc(t)}</b>` : esc(t))).join(" · ");
     if (sum._html !== html) { sum.innerHTML = html; sum._html = html; }
+    const n = parts.filter(x => x[1]).length, badge = btn.querySelector(".rk-more-n");   // how many choices aren't the default: on the button itself, so a folded filter shows even before the line is read
+    if (badge) { badge.hidden = !n; badge.textContent = n || ""; }
+    btn.setAttribute("aria-label", n ? `Sort & filter, ${n} changed from the default` : "Sort & filter");
     btn.setAttribute("aria-expanded", rkFoldOpen ? "true" : "false");
     btn.closest(".controls").classList.toggle("rk-open", rkFoldOpen);
   }

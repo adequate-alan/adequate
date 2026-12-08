@@ -61,7 +61,7 @@ with sync_playwright() as p:
     s = pg.evaluate(STATE)
     ok(s["btn"] and s["open"] == "false" and not s["week"] and not s["sort"] and s["chips"] and s["search"], f"390px: Week and Sort are folded, the chips, the button and the search show ({s})")
     ok(s["sum"] == "Full season · AM Rank" and not s["strong"], f"the line under the chips says what is in effect ({s['sum']!r})")
-    ok(abs(s["btnTop"] - s["chipsTop"]) <= 4 and s["btnH"] >= 32, f"the button sits on the chips row and is at least 32px tall ({s['btnTop']} / {s['chipsTop']}, {s['btnH']}px)")
+    ok(abs(s["btnTop"] - s["chipsTop"]) <= 4 and s["btnH"] >= 40, f"the button sits on the chips row and is at least 40px tall ({s['btnTop']} / {s['chipsTop']}, {s['btnH']}px)")
     ok(s["rowTop"] - s["chipsTop"] <= 150, f"the first player starts within 150px of the chips ({s['rowTop'] - s['chipsTop']}px)")
     closed_top, n0, head0 = s["rowTop"], s["rows"], s["head"]
     shot(pg, "phone_closed_390_dark")
@@ -119,6 +119,34 @@ with sync_playwright() as p:
     ok(not s2["show"] and s2["rows"] == s["rows"] and s2["sum"] == s["sum"], "folded, the filter still applies and the line still says so")
     shot(pg, "phone_filtered_league_390_light")
     pg.context.close()
+
+    # ---- a long line, the narrowest phone: nothing in effect is cut off; the button counts what changed; opening and closing keeps every choice ----
+    FULL = """() => { const $ = id => document.getElementById(id), sum = $('rk-sum'), b = $('rk-more'), n = b.querySelector('.rk-more-n'), r = b.getBoundingClientRect(), sr = sum.getBoundingClientRect();
+      const lh = parseFloat(getComputedStyle(sum).lineHeight) || 14, hit = (x, y) => { const e = document.elementFromPoint(x, y); return !!e && (e === b || b.contains(e)); };
+      return { cut: sum.scrollWidth > sum.clientWidth + 1 || getComputedStyle(sum).textOverflow === 'ellipsis' || getComputedStyle(sum).whiteSpace === 'nowrap', lines: Math.round(sr.height / lh),
+        inside: [...sum.querySelectorAll('b')].every(x => { const q = x.getBoundingClientRect(); return q.left >= 0 && q.right <= innerWidth + 0.5 && q.height > 0; }), right: Math.round(sr.right), vw: innerWidth,
+        badge: n && !n.hidden ? n.textContent : null, aria: b.getAttribute('aria-label'), h: Math.round(r.height), 
+        vals: { week: $('rk-week').value, sort: $('rk-sort').value, wsort: ($('rk-wsort') || {}).value, dir: $('rk-dir').textContent, show: $('owner-filter').value, q: $('rank-search').value,
+          pos: document.querySelector('#pos-chips [aria-pressed=true]').dataset.pos } }; }"""
+    for w in (320, 390):
+        pg = page(w, theme="dark", league=True)
+        f = pg.evaluate(FULL)
+        ok(f["badge"] is None and f["aria"] == "Sort & filter" and f["h"] >= 40 and pg.evaluate("() => document.getElementById('rk-more').offsetWidth") >= 88, f"{w}px: the button is a comfortable touch target ({f['h']}px tall) and shows no count at the defaults")
+        pg.tap("#rk-more"); pg.wait_for_timeout(250)
+        sel(pg, "rk-sort", "ppg"); pg.click("#rk-dir"); pg.wait_for_timeout(300); sel(pg, "owner-filter", "mine")
+        pg.tap('#pos-chips button[data-pos="RB"]'); pg.wait_for_timeout(300); pg.fill("#rank-search", "a"); pg.wait_for_timeout(350)
+        before = pg.evaluate(FULL); s_open = pg.evaluate(STATE)
+        pg.tap("#rk-more"); pg.wait_for_timeout(250)
+        f = pg.evaluate(FULL); s = pg.evaluate(STATE)
+        ok(s["open"] == "false" and not f["cut"] and f["inside"] and f["right"] <= f["vw"] and s["doc"] <= 0 and len(s["strong"]) == 2,
+           f"{w}px: a long line is shown in full on {f['lines']} line(s), nothing cut off ({s['sum']!r})")
+        ok(f["badge"] == "2" and f["aria"] == "Sort & filter, 2 changed from the default", f"{w}px: folded, the button itself counts the choices that aren't the default ({f['badge']!r}, {f['aria']!r})")
+        ok(f["vals"] == before["vals"] and s["rows"] == s_open["rows"] and s["sum"] == s_open["sum"], f"{w}px: closing keeps the sort, direction, Show, position and search ({f['vals']})")
+        pg.tap("#rk-more"); pg.wait_for_timeout(250)
+        f2 = pg.evaluate(FULL); s2 = pg.evaluate(STATE)
+        ok(s2["open"] == "true" and f2["vals"] == before["vals"] and s2["rows"] == s_open["rows"], f"{w}px: opening again shows the same choices, nothing reset")
+        shot(pg, f"phone_long_{w}_dark")
+        pg.context.close()
 
     # ---- sampled widths ----
     for w in (320, 360, 414, 560):
