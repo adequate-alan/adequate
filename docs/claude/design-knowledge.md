@@ -1,6 +1,6 @@
 # Design knowledge: Adequate
 
-Read this with `DESIGN.md` before any UI work. `DESIGN.md` holds the established look, tokens and motion standard; this file adds Alan's standing design preferences, the open recommendations, and lessons that aren't written there yet. It doesn't repeat `DESIGN.md`. Where the two differ, `DESIGN.md` is the established rule until Alan approves the change, and the difference is listed under "Needs Alan's approval" below.
+Read this with `DESIGN.md` before any UI work. `DESIGN.md` holds the established look, tokens and motion standard; this file adds Alan's standing design preferences, the open recommendations, and lessons that aren't written there yet. It doesn't repeat `DESIGN.md`. Where the two differ, `DESIGN.md` is the established rule until Alan approves a change; then the change goes into `DESIGN.md`.
 
 Source: the design knowledge base Alan built in his portfolio project (five files, Dec 8, 2026: principles, UI patterns, QA, references, project handoff), reconciled against this repo on Dec 8 with Alan's corrections. Only the Adequate parts are kept. The portfolio and Draft Assistant share principles with Adequate, not a look: never move Adequate toward their styling.
 
@@ -16,17 +16,7 @@ A fantasy football analytics platform for many league formats (redraft first, 1Q
 - Preserve Adequate's identity and data-first design, every player photo, team logo, feature, analytic, valuation and scoring rule.
 - No unnecessary animation, no performance regressions, no interaction delays. Fix real speed before adding perceived speed: animation never hides a slow action.
 - Motion restraint is never a reason to drop useful feedback. "Instant" means the state changes at once, not that nothing tells you it did.
-- **Buttons with an otherwise invisible outcome say what happened.** A tactile press alone isn't enough when the result can't be seen (refresh, publish, copy, save, sync, connect). Where it applies, such a button shows:
-
-  | State | What it shows |
-  | --- | --- |
-  | Loading | Label or icon changes at once (spinner or "Loading…"), `aria-busy="true"`, the button can't be pressed twice. No minimum spinner time. |
-  | Success | A short confirmation on the button itself ("Updated", "Published", "Copied"), semantic success color, held about 1.5s, then back. |
-  | Unchanged | Its own neutral message ("Already up to date", "No new scores"), so "nothing changed" never looks like "nothing happened". |
-  | Error | Semantic failure color and a short reason that stays until the next try; announced (`aria-live`); a shake is extra, never the only signal. |
-  | Unavailable | Says why (`.pp-hint`, or `aria-disabled` plus a tooltip, so tap and keyboard focus can show the reason). |
-
-  Transitions between these states are subtle and quick (a crossfade of the label, a color ease within the `DESIGN.md` durations), never a delay before the result. Semantic green for success and a failure red are allowed, and must never read as the brand red. Reduced motion removes the transition, never the state.
+- **Buttons with an otherwise invisible outcome say what happened**: loading, success, unchanged, error and unavailable states, with semantic green (`--ok`) and brick (`--neg`), never the brand red. Approved as a rule on Dec 8: `DESIGN.md` → "Button feedback states".
 - Don't copy the portfolio's styling (its neo-brutalist type, colors, borders and shadows are its own).
 
 ## 3. Cross-site principles not yet in DESIGN.md
@@ -57,7 +47,7 @@ From the Dec 7 microinteraction audit (claude.ai artifact `Jyd4ctue23NdJCREzERQs
 | A7 | Copy report confirms on the button | Toast "Report copied". |
 | A8 | Flock "Discard draft" uses the click-twice guard | Discards at once (`data-mk-clear`). `discardLocal` has the guard. |
 | A9 | Spinner in a league row while it connects | Not built. |
-| S1 | Temporary labels hold about 1.5s, Undo over confirmation | Not in `DESIGN.md`. Alan's correction: subtle transitions are allowed on the label change (section 2). |
+| S1 | Temporary labels hold about 1.5s, Undo over confirmation | The label part is now a rule (`DESIGN.md` → Button feedback states, Dec 8); Undo over confirmation is in section 3. No button uses it yet. |
 
 Other offers: a 10px floor for small caps labels (38 declarations under 10px reported, not recounted; risky, offer only); theme icon crossfade with blur (O1); calculator total pulse after Balance (O3); swipe to close (video 4 rule 9; conflicts with inner scrolling on iOS).
 

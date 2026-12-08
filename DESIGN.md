@@ -106,7 +106,7 @@ These are explicitly rejected:
 
 ## Colors
 
-The palette has three kinds of color only: AM red, the semantic position colors, and grayscale. Every value lives as a CSS token at the top of `index.html`; never hard-code a color.
+The palette has three kinds of color only: AM red, the semantic colors (positions and states), and grayscale. Every value lives as a CSS token at the top of `index.html`; never hard-code a color.
 
 ### Primary
 - **AM Red** (muted crimson #C83B4B since Oct 12, was #E4002B; hover #CB4756 dark / #B63342 light; tokens `--am-red`, `--am-red-hover`, `--am-red-text`). Used for:
@@ -125,6 +125,7 @@ These colors are one palette shared by badges, value meters and lineup slots: QB
 ### Semantic: states
 - **Warnings** are amber (`--warn` for fills and edges, `--warn-text` when amber is text: light `#7E5311`), never red.
 - **Negatives** (fallers, losing sides, destructive actions) use a softer brick: #E0806F in dark, #A63A2E in light. It never reads as the brand.
+- **Success and failure on a button** (Alan, Dec 8): a success state uses a semantic green, `--ok` (fill or edge) and `--ok-text` (text), added with the first button that needs them: distinct from the RB emerald, never the brand red, text at 4.5:1 or above in both themes. A failure state uses the brick `--neg` above. Only button and action feedback uses them; rows, tables and statistics keep their own colors.
 - **Strong performances** (the Game Log's weekly finishes) use the RB emerald at low opacity: an elite finish gets a 15% tint (13% light) and the finish in green; a good finish a 10% tint (8% light) with neutral text (`--gl-elite-*` / `--gl-good-bg`). No left edge: an inset edge means yours / selected / current everywhere else. Two levels only, neutral for everything else, never a red or brick background for a bad game.
 - **Practice and injury status:** one `--st-*` system covers FP, LP, DNP, Out, Questionable, Doubtful and IR.
 - **NFL team colors** are small accents only (strips, edges, a photo ring). They come from `NFL_TEAMS` through `teamAccent`.
@@ -229,7 +230,7 @@ These are the shared primitives (the "Shared components" block at the end of the
 
 ## Motion and interaction standard
 
-Alan's standing design preferences (button feedback states, motion restraint never dropping feedback), the open recommendations and the QA additions are in `docs/claude/design-knowledge.md`. Where they conflict with a rule here, that file lists the conflict; this file stays the rule until Alan approves the change.
+Alan's standing design preferences, the open recommendations and the QA additions are in `docs/claude/design-knowledge.md`. This file is the rule; a preference that would change a rule here waits for Alan's approval, then lands here.
 
 From the 30-principle UI/UX audit (Dec 7, 2026). These rules are shared by Adequate, Draft Assistant and the portfolio; the site block after them overrides where it says so.
 
@@ -258,7 +259,18 @@ From the 30-principle UI/UX audit (Dec 7, 2026). These rules are shared by Adequ
 - **Phone Player sections sheet:** rises in over `--dur-panel` while its scrim fades; it closes instantly.
 - **Also shipped Dec 7 (video 4 rules 1–6, 8):** menus and hover cards grow from .97 at the trigger side; `shakeEl` on a failed submit (±4px, 240ms, once, never while typing; the message stays); Rosters ‹ › slide 14px over 160ms; opened sections grow over 180ms; the trade meter fills with `scaleX`; a 400ms tooltip warm window (`HC.warmUntil`). Details in `docs/claude/10-features/themes.md`.
 - **Reduced motion:** removes all transitions and animations, including the sliding selection, the section fade, the opening fades, the toast and the sheet.
-- **Never:** stagger on the board, Week view, Waiver Wire, Trade Finder or any table; animation on value changes, sorts or drag beyond what exists.
+- **Never:** stagger on the board, Week view, Waiver Wire, Trade Finder or any table; animation on value changes, sorts or drag beyond what exists. The one exception is button feedback states (below).
+
+### Button feedback states (Alan, Dec 8, 2026)
+
+A button whose outcome is otherwise invisible (refresh, publish, copy, save, sync, connect) says what happened. A tactile press alone isn't enough, and motion restraint is never a reason to drop this feedback.
+
+- **Loading:** the label or icon changes at once ("Loading…" or a spinner), `aria-busy="true"`, and the button can't be pressed twice. No minimum spinner time.
+- **Success:** a short confirmation on the button itself ("Updated", "Published", "Copied") in `--ok`, held about 1.5s, then back.
+- **Unchanged:** its own neutral message ("Already up to date", "No new scores"), so nothing changed never looks like nothing happened.
+- **Error:** the brick `--neg` with a short reason that stays until the next try, announced (`aria-live`). A shake is extra, never the only signal.
+- **Unavailable:** says why (`.pp-hint`, or `aria-disabled` with a tooltip, so tap and keyboard focus can show it).
+- **Motion:** the state changes at once; only the button's label and color ease between states, over 100–160ms, opacity and color only, never a delay before the result. Reduced motion removes the easing, never the state.
 
 ## UI checklist exceptions
 
