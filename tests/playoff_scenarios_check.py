@@ -66,8 +66,10 @@ def apply(G, w0, order_games, digits):
         else: W[g["a"]] += .5; W[g["b"]] += .5
     return W
 
-def brute(c, fixed=None):
-    """status per team and target; `fixed` = {game index: 0 | 1 | 2} narrows the outcomes (this week's cell)"""
+def brute(c, fixed=None, ahead=None):
+    """status per team and target; `fixed` = {game index: 0 | 1 | 2} narrows the outcomes (this week's cell);
+    `ahead` = (x, [j…]) keeps only finishing orders where x is above each j level with it on record (x finishes ahead
+    of them on points for), every other tie still any way"""
     T, G, R = c["teams"], c["games"], c["rules"]; n = len(T)
     openg = [i for i, g in enumerate(G) if not g["res"]]
     w0 = [t["w"] for t in T]
@@ -83,6 +85,7 @@ def brute(c, fixed=None):
         dig = dict(zip(free, out)); dig.update(fixed or {})
         W = apply(G, w0, list(dig), list(dig.values()))
         for order in orderings(W, T, pf, done, custom):
+            if ahead and any(W[j] == W[ahead[0]] and order.index(j) < order.index(ahead[0]) for j in ahead[1]): continue
             sd, win = seeds_of(order, T, R)
             for x in range(n):
                 s = sd.index(x)
@@ -211,6 +214,28 @@ with sync_playwright() as p:
                         digs = [m >> p & 1 for p in range(k)]
                         if at(digs)[x][tg] == need and not covered(m): cube_bad += 1
     ok(bad == 0, f"engine matches brute force on 160 random leagues (statuses for playoffs, division, bye, #1 seed; {bad} differ)")
+    # points-for paths that name rivals: finishing ahead of exactly those teams on points (every other tie lost) is
+    # enough under every result the combination allows, ties in other games and every later game included
+    rng = random.Random(20261209); pf_checked = 0; pf_bad = 0; pf_named = 0
+    for _ in range(160):
+        c = rand_league(rng); o = solve(c)
+        if o["mode"] != "exact" or not o["wkGames"]: continue
+        wk = o["wkGames"]; k = len(wk)
+        for x, cs in enumerate(o["cells"]):
+            for tg, v in cs.items():
+                for cube in (v or {}).get("pf", []):
+                    pf_checked += 1
+                    if cube.get("vs") is None: continue
+                    pf_named += 1
+                    if not cube["vs"]: pf_bad += 1; continue
+                    free = [p for p in range(k) if not cube["care"] >> p & 1]
+                    for rest in itertools.product((0, 1, 2), repeat=len(free)):
+                        digs = [None] * k
+                        for p in range(k):
+                            if cube["care"] >> p & 1: digs[p] = cube["val"] >> p & 1
+                        for p, d_ in zip(free, rest): digs[p] = d_
+                        if brute(c, dict(zip(wk, digs)), (x, cube["vs"]))[x][tg] != "c": pf_bad += 1; break
+    ok(pf_bad == 0 and pf_named > 10, f"points-for paths name whom to finish ahead of, and that is enough every time ({pf_named} of {pf_checked} named, {pf_bad} wrong)")
     ok(cube_bad == 0 and checked > 50, f"every listed this-week combination holds under every other result and they cover every one that does ({checked} combinations, {cube_bad} wrong)")
     ok(pg.evaluate("SPM.psMinimize([0, 1, 2], 2).length") == 1, "combinations are merged to the shortest form (two cells → one condition)")
 
@@ -241,6 +266,13 @@ with sync_playwright() as p:
     live = afl([(1, 6, 1500, False), (1, 6, 1490, False)] + base[2:], [(0, 2, 14, None), (1, 3, 14, None)] + last[2:])
     ol = solve(live)
     ok(ol["st"][0]["dv"] == "o" and ol["cells"][0]["dv"]["pf"], "level records with points still to score: never clinched on projected points, a points-for path instead")
+    # Sleeper's own example (Alan, Dec 8): 7-6 vs 6-7 for the last spot, final week, the leader 8.28 ahead on points
+    sl = afl([(0, 7, 1500, False), (0, 6, 1491.72, False), (0, 10, 1700, False), (0, 9, 1650, False), (0, 5, 1400, False), (0, 4, 1300, False)],
+             [(0, 4, 14, None), (1, 5, 14, None), (2, 3, 14, None)], byes=0, spots=3, divs=None)
+    osl = solve(sl); a, b = osl["cells"][0]["po"], osl["cells"][1]["po"]
+    ok(a["sure"] == [{"care": 1, "val": 0}, {"care": 2, "val": 2}] and a["pf"] == [{"care": 0, "val": 0, "vs": [1]}],
+       f"7-6 team: its win OR the 6-7 team's loss OR stay ahead of it on points ({a})")
+    ok(not b["sure"] and b["pf"] == [{"care": 3, "val": 1, "vs": [0]}], f"6-7 team: its win + the 7-6 team's loss + outscore it ({b})")
     # three-way tie for the last spot
     three = afl([(1, 7, 1500, False), (2, 7, 1500, False), (3, 7, 1500, False)] + base[3:], [(0, 3, 14, None), (1, 7, 14, None), (2, 11, 14, None), (4, 5, 14, None), (6, 8, 14, None), (9, 10, 14, None)])
     ok(norm(three, brute(three)) == [{k: s[k] for k in ("po", "dv", "bye", "one")} for s in solve(three)["st"]], "three teams level on record and points: engine = brute force")
@@ -281,6 +313,9 @@ with sync_playwright() as p:
             ok("Playoff spot" in txt and ("Controls its own destiny" in txt or "Needs help" in txt or "Winning out" in txt), f"{tag}: winning-out line")
             ok(pg.locator(".ps-or").count() >= 1, f"{tag}: alternatives separated by “or”")
             ok("Eliminated" in txt, f"{tag}: eliminated teams named")
+            gaps = pg.eval_on_selector_all(".ps-pf-li", "els => els.map(e => e.textContent.trim())")
+            ok(gaps and all(re.search(r"(stays ahead of .+ in total points \(lead: [\d,]+\.\d\d\)|outscores .+ by [\d,]+\.\d\d\+ |scores [\d,]+\.\d\d\+ points|level on points|finishes ahead on points for)", t) for t in gaps),
+               f"{tag}: points-for paths give the gap ({gaps[:2]})")
             pg.click('[data-ps-filter="mine"]'); pg.wait_for_timeout(150)
             ok(pg.locator(".ps-card").count() == 1, f"{tag}: My team filter")
             pg.click('[data-ps-filter="elim"]'); pg.wait_for_timeout(150)
@@ -314,6 +349,8 @@ with sync_playwright() as p:
             ok(seeds1 != seeds0, f"{tag}: the standings follow the picks")
             rec12 = pg.inner_text('.ps-table tr[data-standing-team="12"]')
             ok("3-8" in rec12, f"{tag}: picked results added to the record (team 12 now 3-8: {rec12!r})")
+            gr = pg.eval_on_selector_all(".ps-table .ps-gap-row", "els => els.map(e => e.textContent.trim())")
+            ok(gr and all(re.search(r"^([\d,]+\.\d\d PF (ahead of|behind) |Level on PF with )", t) for t in gr), f"{tag}: teams level on record show the points-for gap ({gr[:2]})")
             ok(pg.locator(".ps-sim-br .br-match").count() >= 3 and "Bracket with your picks" in pg.inner_text(".ps-sim-br"), f"{tag}: the bracket follows the picks")
             ok(pg.evaluate("JSON.stringify(Object.keys(localStorage).sort().map(k => [k, localStorage.getItem(k)]))") == store0, f"{tag}: picks are never saved")
             if SHOTS: pg.screenshot(path=f"{SHOTS}/whatif_{theme}_{width}.png", full_page=True)
