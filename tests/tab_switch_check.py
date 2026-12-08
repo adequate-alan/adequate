@@ -78,7 +78,7 @@ with sync_playwright() as p:
                 ok('"Filter by position"' not in names, f"{w}px on {tab}: the hidden board is out of the accessibility tree")
             # find-in-page can't land inside it
             name = pg.evaluate("() => { const r = document.querySelector('#rank-body tr.player .pl-name'); return r ? r.textContent.trim() : ''; }")
-            hit = pg.evaluate("n => { getSelection().removeAllRanges(); const f = window.find(n); const s = getSelection(); const node = s.rangeCount ? s.getRangeAt(0).startContainer : null; return f && !!node && !!(node.parentElement && node.parentElement.closest('#panel-rankings')); }", name) if name else False
+            hit = pg.evaluate("n => { getSelection().removeAllRanges(); const f = window.find(n, false, false, true); const s = getSelection(); const node = s.rangeCount ? s.getRangeAt(0).startContainer : null; return f && !!node && !!(node.parentElement && node.parentElement.closest('#panel-rankings')); }", name) if name else False
             ok(not hit, f"{w}px on {tab}: find-in-page doesn't land in the hidden board ({name!r})")
 
         pg.click("#tab-rankings"); pg.wait_for_timeout(400)
@@ -87,7 +87,7 @@ with sync_playwright() as p:
         ok(after["n"] == before["n"] and after["ids"] == before["ids"], f"{w}px: every row is still there, in the same order ({after['n']} / {before['n']})")
         foc = pg.evaluate("() => { const f = document.querySelector('#panel-rankings #rank-body button, #panel-rankings #rank-body a[href], #panel-rankings #pos-chips button'); f.focus(); return document.activeElement === f; }")
         ok(foc, f"{w}px: back on Rankings its controls take focus")
-        found = pg.evaluate("n => { getSelection().removeAllRanges(); return window.find(n); }", name) if name else False
+        found = pg.evaluate("n => { getSelection().removeAllRanges(); return window.find(n, false, false, true); }", name) if name else False
         ok(found, f"{w}px: back on Rankings find-in-page finds its rows ({name!r})")
 
         # the slide highlight goes into the masthead's visible strip; the section fade still runs
