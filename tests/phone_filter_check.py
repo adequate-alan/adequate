@@ -131,7 +131,7 @@ with sync_playwright() as p:
     for w in (320, 390):
         pg = page(w, theme="dark", league=True)
         f = pg.evaluate(FULL)
-        ok(f["badge"] is None and f["aria"] == "Sort & filter" and f["h"] >= 40 and pg.evaluate("() => document.getElementById('rk-more').offsetWidth") >= 88, f"{w}px: the button is a comfortable touch target ({f['h']}px tall) and shows no count at the defaults")
+        ok(f["badge"] is None and f["aria"] == "Sort & filter" and f["h"] >= 40 and pg.evaluate("() => document.getElementById('rk-more').offsetWidth") >= (64 if w <= 350 else 88), f"{w}px: the button is a comfortable touch target ({f['h']}px tall) and shows no count at the defaults")
         pg.tap("#rk-more"); pg.wait_for_timeout(250)
         sel(pg, "rk-sort", "ppg"); pg.click("#rk-dir"); pg.wait_for_timeout(300); sel(pg, "owner-filter", "mine")
         pg.tap('#pos-chips button[data-pos="RB"]'); pg.wait_for_timeout(300); pg.fill("#rank-search", "a"); pg.wait_for_timeout(350)
@@ -153,6 +153,7 @@ with sync_playwright() as p:
         pg = page(w, theme="dark" if w % 40 else "light")
         s = pg.evaluate(STATE)
         ok(s["btn"] and not s["week"] and s["doc"] <= 0 and s["sum"] == "Full season · AM Rank", f"{w}px: folded, no sideways overflow ({s['btnTop']} / {s['chipsTop']}, doc {s['doc']})")
+        ok(abs(s["btnTop"] - s["chipsTop"]) <= 4 and pg.evaluate("() => document.getElementById('rk-more').getAttribute('aria-label')") == "Sort & filter", f"{w}px: the button stays on the chips' row, named Sort & filter ({s['btnTop']} / {s['chipsTop']})")
         pg.tap("#rk-more"); pg.wait_for_timeout(200)
         ok(pg.evaluate(STATE)["doc"] <= 0 and pg.evaluate(STATE)["week"], f"{w}px: open, no sideways overflow")
         pg.context.close()

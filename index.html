@@ -4987,6 +4987,13 @@ td.rk, .valbar .num, .num-btn, .num-2, .rail-v, .mx-score { font-weight: 700; fo
   #panel-rankings .controls .rk-sum b { font-weight: 650; color: var(--text-strong); }
   #panel-rankings .controls .rk-more-n { min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--text-strong); color: var(--bg); font: 700 0.62rem/16px var(--font-body); text-align: center; font-variant-numeric: tabular-nums; }
   #panel-rankings .controls .rk-more-n[hidden] { display: none; }
+  #panel-rankings .controls .rk-more-s { display: none; }
+  @media (max-width: 350px) {   /* the narrowest phones: a shorter label keeps the button on the chips' row instead of a row of its own (42px); its accessible name stays "Sort & filter" */
+    #panel-rankings .controls .rk-more-l { display: none; }
+    #panel-rankings .controls .rk-more-s { display: inline; }
+    #panel-rankings .controls .rk-more:not([hidden]) { padding: 0 10px; }
+    #pos-chips .chip-btn { padding: 0 9px; }
+  }
   #panel-rankings .controls:not(.rk-open) > .rk-sort, #panel-rankings .controls:not(.rk-open) #owner-filter-wrap { display: none; }
 }
 @media (max-width: 560px) and (prefers-reduced-motion: reduce) { #panel-rankings .controls .rk-more svg { transition: none; } }
@@ -5692,7 +5699,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     </div>
     <div class="controls">
       <div class="chips" id="pos-chips" role="group" aria-label="Filter by position"></div>
-      <button class="rk-more" id="rk-more" type="button" aria-expanded="false" aria-controls="rk-sort-wrap owner-filter-wrap">Sort &amp; filter<span class="rk-more-n" aria-hidden="true" hidden></span><svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button class="rk-more" id="rk-more" type="button" aria-expanded="false" aria-controls="rk-sort-wrap owner-filter-wrap"><span class="rk-more-l">Sort &amp; filter</span><span class="rk-more-s" aria-hidden="true">Filter</span><span class="rk-more-n" aria-hidden="true" hidden></span><svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       <p class="rk-sum" id="rk-sum"></p>
       <label class="owner-filter rk-board-lab" id="rk-board-lab"><span>Board</span>
         <select class="select" id="rk-board" aria-label="Which AM board to show"></select>
