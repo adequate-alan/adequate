@@ -133,7 +133,8 @@ LAYOUT = """() => { const t = document.getElementById('rank-body').closest('tabl
   return { gm: vis(document.getElementById('rk-gm-head')), ros: vis(document.getElementById('rk-ros-head')), gmHead: (document.getElementById('rk-gm-head') || {}).textContent,
     cells: row ? row.children.length : 0, band: band ? band.colSpan : null, heads: [...document.querySelectorAll('#rk-head-row th')].filter(vis).length,
     over: sc.scrollWidth - sc.clientWidth, doc: document.documentElement.scrollWidth - innerWidth, lines: document.querySelectorAll('#rank-body .rk-line').length,
-    wrapped: [...document.querySelectorAll('#rank-body .rk-line')].filter(l => l.offsetHeight > 20).length, editing: document.body.classList.contains('editing') }; }"""
+    wrapped: [...document.querySelectorAll('#rank-body .rk-line')].filter(l => l.offsetHeight > 20 && !/if he starts|Live/.test(l.textContent)).length,
+    tall: [...document.querySelectorAll('#rank-body .rk-line')].filter(l => l.offsetHeight > 36).length, editing: document.body.classList.contains('editing') }; }"""
 f1 = lambda v: f"{round(v * 10) / 10:.1f}"
 
 with sync_playwright() as p:
@@ -275,7 +276,8 @@ with sync_playwright() as p:
         r = row(ph, NAME["UPCOMING"]); e = exp[sid_of[NAME["UPCOMING"]]]
         ok(r["line"].startswith(f"ROS {f1(e['ros'])}") and OPP["UPCOMING"] in r["line"], f"{w}px: the line carries ROS PPG and the opponent ({r['line']!r})")
         ok("Bye" in row(ph, NAME["BYE"])["line"] and row(ph, OUTS[0])["line"] == "ROS Out" and row(ph, NAME["LIVE"])["line"].endswith("Live"), f"{w}px: Bye, Out and Live read as on desktop")
-        ok(lay["wrapped"] <= lay["lines"] * 0.1, f"{w}px: the line stays on one line for nearly every player ({lay['wrapped']} of {lay['lines']} wrap)")
+        # the two longest reads ("if he starts", a live game) may wrap between the two parts; how many do depends on the font, so they aren't counted
+        ok(lay["wrapped"] <= lay["lines"] * 0.05 and lay["tall"] == 0, f"{w}px: an ordinary line stays on one line, and none takes more than two ({lay['wrapped']} of {lay['lines']} wrap, {lay['tall']} over two lines)")
         if w == 390: ok(any(x["own"] and "Synthetic Team" in x["own"] for x in ph) and not any(x["own"] and "mgr" in x["own"] and "mgr12" not in x["own"] for x in ph), "390px: the owner line shows the team name")
         shot(pg, f"columns_{w}_{theme}")
         pg.context.close()
