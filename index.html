@@ -3402,6 +3402,47 @@ td.ro-num:last-child, th.ro-num:last-child { padding-right: 14px; }
 .ps-combo li.ps-pf-li .ps-gap, .ps-gap { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ps-gap-row { display: block; font-size: 0.68rem; font-weight: 500; color: var(--muted); margin-top: 2px; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ps-combo b { color: var(--heading); }
+.ps-seed-now { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.1; }
+.ps-seed-now b { font-size: 1.05rem; font-weight: 800; color: var(--heading); font-variant-numeric: tabular-nums; }
+.ps-seed-now small { font: 600 var(--micro-fs, 0.62rem)/1.4 var(--font-body); letter-spacing: var(--tag-ls-caps, .07em); text-transform: uppercase; color: var(--muted); }
+.ps-state { display: flex; flex-direction: column; gap: 2px; margin: 12px 0 0; }
+.ps-state b { font-size: 1.05rem; font-weight: 800; letter-spacing: -0.005em; color: var(--heading); }
+.ps-state.alive b { color: var(--warn-text); } .ps-state.in b { color: var(--odds-1-text); } .ps-state.out b { color: var(--muted); }
+.ps-state > span { font-size: 0.82rem; color: var(--text-secondary); }
+.ps-chips { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.ps-chip { font-size: 0.78rem; font-weight: 600; color: var(--odds-1-text); white-space: nowrap; }
+.ps-goal.main h3 { margin-bottom: 8px; }
+.ps-path { background: var(--surface-2); border-radius: 6px; padding: 8px 10px; }
+.ps-path + .ps-more, .ps-path + .ps-out-k, .ps-more-b + .ps-out-k, .ps-none + .ps-out-k, .ps-path + .ps-path { margin-top: 8px; }
+.ps-path-k { margin: 0 0 6px; font: 700 var(--micro-fs, 0.62rem)/1.4 var(--font-body); letter-spacing: var(--tag-ls-caps, .07em); text-transform: uppercase; color: var(--muted); }
+.ps-path-k.g { color: var(--odds-1-text); }
+.ps-path-k span { text-transform: none; letter-spacing: 0; font-weight: 600; font-size: 0.72rem; color: var(--text-secondary); }
+.ps-reqs { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.ps-req { display: grid; grid-template-columns: 74px minmax(0, 1fr) auto; column-gap: 8px; align-items: baseline; font-size: 0.84rem; line-height: 1.35; color: var(--text-secondary); }
+.ps-req-k { font: 700 var(--micro-fs, 0.62rem)/1.4 var(--font-body); letter-spacing: var(--tag-ls-caps, .07em); text-transform: uppercase; color: var(--muted); }
+.ps-req.g0 .ps-req-t { color: var(--heading); font-weight: 600; }
+.ps-req-t b { color: var(--heading); font-weight: 700; }
+.ps-req-t small { display: block; font-size: 0.72rem; font-weight: 500; color: var(--muted); }
+.ps-req-n { font-size: 1.15rem; font-weight: 800; color: var(--heading); font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; line-height: 1.1; }
+.ps-req-n small { display: block; font: 600 var(--micro-fs, 0.62rem)/1.4 var(--font-body); letter-spacing: var(--tag-ls-caps, .07em); text-transform: uppercase; color: var(--muted); }
+.ps-out-k { margin: 0 0 6px; font-size: 0.8rem; font-weight: 700; color: var(--odds-4-text); }
+.ps-path.out.lone { background: none; padding: 0; } .ps-path.out.lone .ps-out-k { margin: 0; }
+.ps-more { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 8px; width: 100%; min-height: 32px; padding: 4px 2px; font-size: 0.78rem; font-weight: 600; color: var(--text-secondary); cursor: pointer; }
+.ps-more:hover { color: var(--heading); }
+.ps-more:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
+.ps-more .mx-chev { margin-left: auto; margin-right: 4px; }
+.ps-more[aria-expanded="true"] .mx-chev { transform: rotate(225deg) translateY(-2px); }
+.ps-more-b { padding-bottom: 4px; }
+.ps-more-b .ps-or { margin: 4px 0 4px 10px; }
+.ps-rest { margin-top: 10px; border-top: 1px solid var(--line-soft); }
+.ps-rest .ps-more, .ps-rest-row { border-bottom: 1px solid var(--line-soft); margin: 0; }
+.ps-rest-row { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 4px 2px; font-size: 0.78rem; }
+.ps-rest-n { font-weight: 700; color: var(--heading); }
+.ps-rest-h { color: var(--muted); font-weight: 500; }
+.ps-rest .ps-more-b { padding: 8px 0; border-bottom: 1px solid var(--line-soft); }
+.ps-card .ps-show { margin-top: 10px; }
+.ps-rest + .ps-show { margin-top: 0; border-top: 0; }
+@media (max-width: 420px) { .ps-req { grid-template-columns: 62px minmax(0, 1fr) auto; } }
 .ps-busy-n { margin: 0 0 6px; font-size: 0.76rem; color: var(--muted); }
 .ps-or { margin: 3px 0 3px 10px; font: 700 0.6rem/1.4 var(--font-body); letter-spacing: var(--tag-ls-caps, .07em); text-transform: uppercase; color: var(--muted); }
 .ps-none { margin: 0; font-size: 0.8rem; color: var(--muted); }
@@ -15781,6 +15822,130 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     const body = PS.mode === "sim" ? simHtml(ev, d, inp, shown, R) : scenListHtml(ev, d, inp, shown, R, left);
     return head + (res ? body : `<div class="ps-busy" aria-busy="true"><p class="ps-busy-n" role="status">Updating with your picks…</p>${body}</div>`);
   }
+  /* The Scenarios cards (Alan, Dec 8: "managers shouldn't have to understand how the scenario engine works to understand
+     what needs to happen on Sunday"). Presentation only: every path the engine lists is shown, none reworded into
+     something weaker or stronger. A card leads with the outcome (in / still alive / out), then ONE objective (the
+     lowest rung not yet clinched: playoffs, division, bye, #1 seed) with its simplest path; the other paths and the
+     other objectives open on demand. A path's requirements are split by who decides them: the team's own game, other
+     teams' games ("Needs help"), and points for (the gap as a figure). "Guaranteed" = results alone settle it;
+     "Depends on points" = it also needs the points-for tiebreak. */
+  const psPop = v => { let c = 0; while (v) { c += v & 1; v >>>= 1; } return c; };
+  // a team's paths to one goal, simplest first: guaranteed before points, fewer results first, its own game before help
+  function psPaths(cc, res, inp, x) {
+    if (!cc) return [];
+    const own = cb => res.wkGames.reduce((n, gi, p) => n + ((cb.care >> p & 1) && (inp.games[gi].a === x || inp.games[gi].b === x) ? 1 : 0), 0);
+    const rank = (cb, pf) => (pf ? 100 + (cb.vs ? 0 : 50) + (cb.vs ? cb.vs.length : 0) * 3 : 0) + (psPop(cb.care) - own(cb)) * 4 + psPop(cb.care);
+    const all = cc.sure.map(cb => ({ cb, kind: "sure" })).concat(cc.pf.map(cb => ({ cb, kind: "pf" }))).sort((a, b) => rank(a.cb, a.kind === "pf") - rank(b.cb, b.kind === "pf"));
+    // a path that only adds requirements to another listed path says nothing new (its results already satisfy that one)
+    const within = (A, B) => A !== B && (A.cb.care & ~B.cb.care) === 0 && (B.cb.val & A.cb.care) === A.cb.val
+      && (A.kind === "sure" || (B.kind === "pf" && A.cb.vs && B.cb.vs && A.cb.vs.every(j => B.cb.vs.includes(j)) && !(A.cb.care === B.cb.care && A.cb.vs.length === B.cb.vs.length)));
+    return all.filter(B => !all.some(A => within(A, B)));
+  }
+  // a playoff spot's paths with the division's own paths added: winning the division is a playoff spot (division winners
+  // are seeded first), so each division path is also a playoff path; ones already listed aren't repeated
+  function psWithDiv(po, dv) {
+    if (!po || !dv) return po;
+    const key = cb => `${cb.care}|${cb.val}|${cb.vs ? cb.vs.join(".") : "x"}`;
+    const add = (list, from) => { const seen = new Set(list.map(key)); return list.concat(from.filter(cb => !seen.has(key(cb)))); };
+    return { sure: add(po.sure, dv.sure), pf: add(po.pf, dv.pf), elim: po.elim };
+  }
+  // does path P to one goal also deliver another goal (its conditions include one of that goal's own paths)?
+  function psImplies(P, cc) {
+    if (!cc) return false;
+    const inC = D => (D.care & ~P.cb.care) === 0 && (P.cb.val & D.care) === D.val;
+    return cc.sure.some(inC) || (P.kind === "pf" && P.cb.vs && cc.pf.some(D => D.vs && inC(D) && D.vs.every(j => P.cb.vs.includes(j))));
+  }
+  // one points-for requirement against one rival: words, the figure, and the gap as it stands (never a projection)
+  function psGapReq(inp, x, j) {
+    const T = inp.teams, nm = esc(LG.teams.find(t => t.rosterId === T[j].id).name), lead = Math.round((T[x].pf - T[j].pf) * 100) / 100;
+    const left = i => inp.games.filter(g => !g.res && (g.a === i || g.b === i)), lx = left(x), lj = left(j);
+    const when = new Set(lx.concat(lj).map(g => g.wk)).size > 1 ? "over the games left" : "this week";
+    if (lead > 0) return { t: `Stay ahead of <b>${nm}</b> on total points`, n: psPts(lead), u: "pts ahead", sub: "Current points-for lead" };
+    if (!lead) return { t: `Outscore <b>${nm}</b> ${when}`, n: "0.01+", u: "pts margin", sub: "Level on points for now" };
+    return lj.length ? { t: `Outscore <b>${nm}</b> ${when}`, n: psPts(-lead + 0.01) + "+", u: "pts margin", sub: `Current points-for deficit: ${psPts(-lead)}` }
+      : { t: `Score enough ${when} to pass <b>${nm}</b>`, n: psPts(-lead + 0.01) + "+", u: "pts", sub: `Current points-for deficit: ${psPts(-lead)}` };
+  }
+  // one path as a short checklist. kind: "sure" (guaranteed), "pf" (depends on points), "out" (elimination)
+  function psPathHtml(P, res, inp, x, o = {}) {
+    const cb = P.cb, nm = i => esc(LG.teams.find(t => t.rosterId === inp.teams[i].id).name), rows = [];
+    res.wkGames.forEach((gi, p) => {
+      if (!(cb.care >> p & 1)) return;
+      const g = inp.games[gi], bW = cb.val >> p & 1, win = bW ? g.b : g.a, lose = bW ? g.a : g.b;
+      if (win === x) rows.push({ g: 0, t: `Beat <b>${nm(lose)}</b>` });
+      else if (lose === x) rows.push({ g: 0, t: `Lose to <b>${nm(win)}</b>` });
+      else rows.push({ g: 1, t: `<b>${nm(win)}</b> beats ${nm(lose)}` });
+    });
+    if (P.kind === "pf") {
+      if (cb.vs && cb.vs.length) cb.vs.forEach(j => rows.push(Object.assign({ g: 2 }, psGapReq(inp, x, j))));
+      else rows.push({ g: 2, t: `Finish ahead on points for of every team level on record`, sub: "Which teams and how many points depends on the other results" });
+    }
+    if (!rows.length) rows.push({ g: 1, t: `Any win or loss this week`, sub: "Only a tied game could stop it" });
+    rows.sort((a, b) => a.g - b.g);
+    const K = [o.mine ? "You" : "Own game", "Needs help", "Points"];
+    const key = `${psRid(inp, x)}|${o.goal}|${P.kind}|${cb.care}|${cb.val}|${cb.vs ? cb.vs.join(".") : P.kind === "pf" ? "any" : ""}`;
+    const lab = P.kind === "out" ? "" : `<p class="ps-path-k ${P.kind === "sure" ? "g" : "p"}">${P.kind === "sure" ? "Guaranteed" : "Depends on points"}${o.also ? `<span>${o.also}</span>` : ""}</p>`;
+    return `<div class="ps-path ${P.kind}" data-ps-path="${esc(key)}">${lab}<ul class="ps-reqs">${rows.map((r, i) => `<li class="ps-req g${r.g}"><span class="ps-req-k">${i && rows[i - 1].g === r.g ? `<span class="sr-only">${K[r.g]}</span>` : K[r.g]}</span><span class="ps-req-t">${r.t}${r.sub ? `<small>${r.sub}</small>` : ""}</span>${r.n ? `<span class="ps-req-n">${r.n}<small>${r.u}</small></span>` : ""}</li>`).join("")}</ul></div>`;
+  }
+  // more paths behind one button; stays open across re-renders (PS.open), toggled in place (no re-render, no jump)
+  function psMore(key, label, html) {
+    PS.open = PS.open || new Set();
+    const open = PS.open.has(key);
+    return `<button class="ps-more" type="button" data-ps-open="${esc(key)}" aria-expanded="${open}">${label}<span class="mx-chev" aria-hidden="true"></span></button><div class="ps-more-b"${open ? "" : " hidden"}>${html}</div>`;
+  }
+  function psCardHtml(ev, d, inp, res, R, x, o) {
+    const id = d.league.league_id, s = res.st[x], c = o.bounds ? null : res.cells[x], rid = psRid(inp, x), t = LG.teams.find(q => String(q.rosterId) === rid), st = t.roster.settings || {};
+    const sd = o.seedOf.get(rid), dvName = R.divs && (R.divs.find(v => v.id === (st.division || 0)) || {}).name, me = !!t.mine;
+    const GOALS = ["po", "dv", "bye", "one"].filter(g => (g !== "dv" || R.divs) && (g !== "bye" || R.byes) && (g !== "one" || R.spots > 1));
+    const NAME = { po: "the playoffs", dv: `the ${esc(dvName || "division")} title`, bye: "a first-round bye", one: "the #1 seed" };
+    const SHORT = { po: "Playoff spot", dv: `${esc(dvName || "Division")} title`, bye: "First-round bye", one: "#1 seed" };
+    const head = `<div class="ps-team" data-standing-team="${esc(rid)}" tabindex="0" title="Open ${esc(t.name)} in Power Rankings">${teamFace(t, "sm")}<div class="pl-text"><span class="pl-name">${esc(t.name)}</span>${me ? `<span class="owner mine">You</span>` : ""}
+          <span class="st-sub">${esc(recordText(st) || "0-0")} · ${st.pf ? pts(st.pf) : "–"} PF${dvName ? ` · ${esc(dvName)}` : ""}</span></div>${sd ? `<span class="ps-seed-now" title="Seed if the season ended today"><b>#${sd.seed}</b><small>today</small></span>` : ""}</div>`;
+    if (s.po === "e") return `<article class="ps-card elim${me ? " mine" : ""}">${head}<p class="ps-state out"><b>Eliminated</b><span>No remaining result gets ${me ? "you" : "this team"} in.</span></p></article>`;
+    const done = GOALS.filter(g => s[g] === "c"), open = GOALS.filter(g => s[g] === "o");
+    const gamesLeft = inp.games.filter(g => !g.res && (g.a === x || g.b === x)).length, win = gamesLeft > 1 ? "win out" : "win";
+    let state;
+    if (s.po === "c") state = `<p class="ps-state in"><b>${open.length ? "In the playoffs" : "Locked in"}</b><span class="ps-chips">${done.map(g => `<span class="ps-chip"><span aria-hidden="true">✓ </span>${g === "po" ? "Playoffs" : g === "dv" ? "Division" : g === "bye" ? "Bye" : "#1 seed"}</span>`).join("")}</span></p>`;
+    else {
+      const v = s.destiny === "c" ? (me ? `${win === "win" ? "Win" : "Win out"} and you're in.` : `In with a ${win === "win" ? "win" : "clean finish"}.`)
+        : s.destiny === "pf" ? `A ${win === "win" ? "win" : "clean finish"} alone isn't enough: it also comes down to points for.`
+        : s.destiny === "o" ? `${me ? "You need" : "Needs"} help even with a ${win === "win" ? "win" : "clean finish"}.` : `No game left: it depends on other results.`;
+      state = `<p class="ps-state alive"><b>${sd ? "Not clinched yet" : "Still alive"}</b><span>${sd ? `Currently the ${ordinal(sd.seed)} seed` : "Currently outside the playoff field"}. ${v}</span></p>`;
+    }
+    // one goal: its simplest path, the rest on demand, and how it can be lost this week
+    const goalHtml = (g, primary) => {
+      const cc = c && c[g], paths = psPaths(g === "po" && res.divs && s.dv === "o" ? psWithDiv(cc, c && c.dv) : cc, res, inp, x), outs = cc && (g === "po" || g === "dv") ? cc.elim.map(cb => ({ cb, kind: "out" })) : [];
+      const also = P => { if (g === "po" && s.dv === "o" && psImplies(P, c.dv)) return ` · also wins ${NAME.dv}`; return ""; };
+      const ph = P => psPathHtml(P, res, inp, x, { mine: me, goal: g, also: P.kind === "out" ? "" : also(P) });
+      let h = "";
+      if (paths.length) h += ph(paths[0]) + (paths.length > 1 ? psMore(`${id}|${rid}|${g}|in`, `${paths.length - 1} other way${paths.length > 2 ? "s" : ""}`, paths.slice(1).map(ph).join(`<p class="ps-or">or</p>`)) : "");
+      else if (!o.bounds) h += `<p class="ps-none">Nothing this week settles it.</p>`;
+      if (outs.length) {
+        const P0 = outs[0], cb = P0.cb, gi = psPop(cb.care) === 1 ? res.wkGames[Math.log2(cb.care)] : -1, g0 = gi >= 0 ? inp.games[gi] : null;
+        const ownLoss = g0 && ((cb.val ? g0.a : g0.b) === x), what = g === "po" ? "eliminated" : "out of the division race";
+        h += ownLoss ? `<div class="ps-path out lone" data-ps-path="${esc(`${rid}|${g}|out|${cb.care}|${cb.val}|`)}"><p class="ps-out-k"><span aria-hidden="true">!</span> ${me ? `Lose and you're ${what}` : `${what[0].toUpperCase() + what.slice(1)} with a loss`}</p></div>`
+          : `<p class="ps-out-k"><span aria-hidden="true">!</span> ${what[0].toUpperCase() + what.slice(1)} this week if</p>` + ph(P0);
+        if (outs.length > 1) h += psMore(`${id}|${rid}|${g}|out`, `${outs.length - 1} other way${outs.length > 2 ? "s" : ""} out`, outs.slice(1).map(ph).join(`<p class="ps-or">or</p>`));
+      }
+      return h;
+    };
+    const first = open[0], rest = open.slice(1);
+    let body = "";
+    if (first) body += `<section class="ps-goal main"><h3>${s.po === "c" ? `How to secure ${NAME[first]}` : `${me ? "Your path" : "Path"} to ${NAME[first]}`}</h3>${goalHtml(first, true)}</section>`;
+    if (rest.length) body += `<div class="ps-rest">${rest.map(g => {
+      const cc = c && c[g], n = cc ? cc.sure.length + cc.pf.length : 0, ne = cc && (g === "po" || g === "dv") ? cc.elim.length : 0;
+      const hint = o.bounds ? "still possible" : n ? `${n} way${n === 1 ? "" : "s"} this week${cc.sure.length ? "" : ", on points"}` : ne ? "can be lost this week" : "not settled this week";
+      return n || ne ? psMore(`${id}|${rid}|${g}|goal`, `<span class="ps-rest-n">${SHORT[g]}</span><span class="ps-rest-h">${hint}</span>`, goalHtml(g, false)) : `<p class="ps-rest-row"><span class="ps-rest-n">${SHORT[g]}</span><span class="ps-rest-h">${hint}</span></p>`;
+    }).join("")}</div>`;
+    // this week's games that matter to this team, with scores and which side helps
+    let mx = "";
+    if (c && o.k) {
+      const rel = res.wkGames.map((gi, p) => ({ gi, p, root: psRoot(c, p) })).filter(q => q.root != null || inp.games[q.gi].a === x || inp.games[q.gi].b === x);
+      const key = `${id}|${rid}`, op = PS.show.has(key);
+      if (rel.length) mx = `<button class="mx-show ps-show" type="button" data-ps-show="${esc(key)}" aria-expanded="${op}">${op ? "Hide matchups" : `Show matchups (${rel.length})`}<span class="mx-chev" aria-hidden="true"></span></button>`
+        + (op ? `<div class="ps-mx">${rel.map(q => psMxRow(ev, d, inp, q.gi, x, q.root)).join("")}</div>` : "");
+    }
+    return `<article class="ps-card${me ? " mine" : ""}${s.po === "c" ? " in" : ""}">${head}${state}${body}${mx}</article>`;
+  }
   function scenListHtml(ev, d, inp, res, R, left) {
     const id = d.league.league_id, P = poSeeds(d), seedOf = new Map(P.seeds.map(r => [r.rid, r]));
     const picked = inp.games.some(g => g.pick);
@@ -15796,46 +15961,10 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     const chips = [["all", "All teams"], ["mine", "My team", mine >= 0], ["po", "Playoffs"], ["dv", "Division", !!R.divs], ["bye", "Bye", R.byes > 0], ["elim", "Elimination"]].filter(x => x[2] !== false);
     const filt = `<div class="ps-filters chips" role="group" aria-label="Show">${chips.map(([v, l]) => `<button class="chip-btn" type="button" data-ps-filter="${v}" aria-pressed="${f === v}">${l}</button>`).join("")}</div>`;
     const legend = `<p class="ps-legend"><span>Clinched:</span>${psTag("one")}${R.byes ? psTag("bye") : ""}${R.divs ? psTag("dv") + psTag("wc") : ""}${psTag("po")}<span>· Out:</span>${psTag("out")}<span class="muted">Each one holds under every remaining result.</span></p>`;
-    const TGN = { one: "the #1 seed", bye: "a first-round bye", dv: "the division", po: "a playoff spot" };
-    const cards = order.filter(x => relevant(x, res.st[x], res.cells && res.cells[x])).map(x => {
-      const s = res.st[x], c = bounds ? null : res.cells[x], rid = psRid(inp, x), t = LG.teams.find(q => String(q.rosterId) === rid), st = t.roster.settings || {};
-      const sd = seedOf.get(rid), dvName = R.divs && (R.divs.find(v => v.id === (st.division || 0)) || {}).name;
-      const tag = psStatusOf(s, R);
-      const lines = [];
-      if (s.po === "e") lines.push(`<p class="ps-line out">Eliminated: can't reach a playoff spot under any remaining result.</p>`);
-      else {
-        const done = ["one", "bye", "dv", "po"].filter(g => (g !== "dv" || R.divs) && (g !== "bye" || R.byes) && s[g] === "c");
-        if (done.length) lines.push(`<p class="ps-line in">Clinched ${done.map(g => TGN[g]).join(", ")}.</p>`);
-        ["one", "bye", "dv", "po"].forEach(g => {
-          if ((g === "dv" && !R.divs) || (g === "bye" && !R.byes) || s[g] !== "o" || (g === "one" && R.spots < 2)) return;
-          if (g !== "po" && g !== "dv" && s.po === "e") return;
-          const cc = c && c[g], blocks = [];
-          if (cc && cc.sure.length) blocks.push(`<div class="ps-block"><h4>Clinches ${TGN[g]} this week if</h4>${cc.sure.map(cb => `<ul class="ps-combo">${psCombo(cb, res, inp, x)}</ul>`).join(`<div class="ps-or">or</div>`)}</div>`);
-          if (cc && cc.pf.length) blocks.push(`<div class="ps-block pf"><h4>${cc.sure.length ? "Or, on points for, " : "Can clinch "}${cc.sure.length ? "" : `${TGN[g]} this week `}if <span class="ps-pf" title="A tie on record decided by points for: not settled until the games are over">tiebreaker</span></h4>${cc.pf.map(cb => `<ul class="ps-combo">${psCombo(cb, res, inp, x, cb.vs && cb.vs.length ? "vs" : true)}${cb.vs && cb.vs.length ? cb.vs.map(j => `<li class="ps-pf-li">${psGap(inp, x, j)}</li>`).join("") : `<li class="ps-pf-li">it finishes ahead on points for</li>`}</ul>`).join(`<div class="ps-or">or</div>`)}</div>`);
-          if (cc && (g === "po" || g === "dv") && cc.elim.length) blocks.push(`<div class="ps-block el"><h4>Eliminated from ${g === "po" ? "the playoffs" : "the division race"} this week if</h4>${cc.elim.map(cb => `<ul class="ps-combo">${psCombo(cb, res, inp, x)}</ul>`).join(`<div class="ps-or">or</div>`)}</div>`);
-          if (blocks.length || g === "po" || g === "dv") {
-            const dest = g === "po" ? s.destiny : g === "dv" ? s.destinyDv : null;
-            const dtxt = dest === "c" ? `Controls its own destiny: winning out ${g === "po" ? "clinches a spot" : "wins the division"}.` : dest === "pf" ? `Winning out is enough only with the points-for tiebreaker.` : dest === "o" ? `Needs help even if it wins out.` : "";
-            lines.push(`<section class="ps-goal"><h3>${g === "po" ? "Playoff spot" : g === "dv" ? `${esc(dvName || "Division")} title` : g === "bye" ? "First-round bye" : "#1 seed"}${dtxt ? `<small>${dtxt}</small>` : ""}</h3>${blocks.join("") || (bounds ? "" : `<p class="ps-none">No result this week settles it either way.</p>`)}</section>`);
-          }
-        });
-      }
-      // this week's games that matter to this team, with scores and which side helps
-      let mx = "";
-      if (c && k) {
-        const rel = res.wkGames.map((gi, p) => ({ gi, p, root: psRoot(c, p) })).filter(o => o.root != null || inp.games[o.gi].a === x || inp.games[o.gi].b === x);
-        const key = `${id}|${rid}`, open = PS.show.has(key);
-        if (rel.length) mx = `<button class="mx-show ps-show" type="button" data-ps-show="${esc(key)}" aria-expanded="${open}">${open ? "Hide matchups" : `Show matchups (${rel.length})`}<span class="mx-chev" aria-hidden="true"></span></button>`
-          + (open ? `<div class="ps-mx">${rel.map(o => psMxRow(ev, d, inp, o.gi, x, o.root)).join("")}</div>` : "");
-      }
-      return `<article class="ps-card${t.mine ? " mine" : ""}${s.po === "e" ? " elim" : ""}">
-        <div class="ps-team" data-standing-team="${esc(rid)}" tabindex="0" title="Open ${esc(t.name)} in Power Rankings">${teamFace(t, "sm")}<div class="pl-text"><span class="pl-name">${esc(t.name)}</span>${t.mine ? `<span class="owner mine">You</span>` : ""}
-          <span class="st-sub">${esc(recordText(st) || "0-0")} · PF ${st.pf ? pts(st.pf) : "–"}${dvName ? ` · ${esc(dvName)}` : ""} · ${sd ? `${ordinal(sd.seed)} seed today` : "outside the field today"}</span></div>${psTag(tag)}</div>
-        ${lines.join("")}${mx}</article>`;
-    });
+    const cards = order.filter(x => relevant(x, res.st[x], res.cells && res.cells[x])).map(x => psCardHtml(ev, d, inp, res, R, x, { bounds, seedOf, k, mine }));
     const intro = bounds ? `<p class="method-note">With ${left} games left there are too many combinations to list every scenario, so only what the records already prove is shown. The full scenarios open once ${Math.max(1, Math.floor(Math.log(1594323) / Math.log(3)))} or fewer games remain (about the last two weeks).</p>`
-      : `<p class="method-note">Week ${wk}: ${k} game${k === 1 ? "" : "s"} this week, ${left - k} after it. Each list is the shortest set of this week's results that settles it whatever else happens; alternatives are separated by “or”.</p>`;
-    return note + intro + `<div class="ps-bar">${filt}${legend}</div>` + (cards.length ? `<div class="ps-grid">${cards.join("")}</div>` : `<p class="empty-note">No team matches this filter.</p>`);
+      : `<p class="method-note">Week ${wk} · ${k} game${k === 1 ? "" : "s"} this week${left - k ? `, ${left - k} after it` : ""}. Every path is exact. <b>Guaranteed</b> needs only the results listed; <b>Depends on points</b> also needs the points-for tiebreak, which isn't settled until the games end.</p>`;
+    return note + intro + `<div class="ps-bar">${filt}</div>` + (cards.length ? `<div class="ps-grid">${cards.join("")}</div>` : `<p class="empty-note">No team matches this filter.</p>`);
   }
   // one game under a team's card: both teams, Sleeper's score or the live projection, and who to root for
   function psMxRow(ev, d, inp, gi, x, root) {
@@ -16872,6 +17001,9 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     if (psm) { PS.mode = psm.dataset.psMode; renderLeague(); return; }
     const psf = e.target.closest("[data-ps-filter]");
     if (psf) { PS.filter = psf.dataset.psFilter; renderLeague(); return; }
+    const pso = e.target.closest("[data-ps-open]");
+    if (pso) { PS.open = PS.open || new Set(); const k = pso.dataset.psOpen, on = !PS.open.has(k); if (on) PS.open.add(k); else PS.open.delete(k);
+      pso.setAttribute("aria-expanded", on); const b = pso.nextElementSibling; if (b) b.hidden = !on; return; }
     const pss = e.target.closest("[data-ps-show]");
     if (pss) { const k = pss.dataset.psShow; if (PS.show.has(k)) PS.show.delete(k); else PS.show.add(k); keepScroll(renderLeague); return; }
     const psp = e.target.closest("[data-ps-pick]");
@@ -22217,7 +22349,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   SPM.boards = f => ({ boards: BOARDS.map(b => ({ id: b.id, label: b.label, tierScope: b.tierScope, fmt: { ...b.fmt } })), active: ACTIVE_BOARD.id,
     league: leagueBoard().id, view: viewBoard().id, auto: f ? autoBoardFor(fmtLeague({ ...FMT_DEFAULT, ...f })).id : undefined });
   // Playoff Scenarios' engine on its own (synthetic inputs), never the page's league
-  SPM.psSolve = inp => psSolve(inp); SPM.psMinimize = (want, k) => psMinimize(c => want.includes(c), k);
+  SPM.psSolve = inp => psSolve(inp); SPM.psMinimize = (want, k) => psMinimize(c => want.includes(c), k); SPM.psState = () => { const d = activeData(); return d ? psBase(d) : null; };   // the engine's current input and answer (tests: every listed path is on the page)
   // the Trade Finder result cache's counters, and (tests only) the current searches as plain data, kept and fresh
   SPM.finderCache = () => ({ hits: TF_CACHE.hits, misses: TF_CACHE.misses, clears: TF_CACHE.clears, size: TF_CACHE.map.size, max: TF_CACHE.max, verified: TF_CACHE.verified, mismatch: TF_CACHE.mismatch.slice() });
   if (window.__SPM_TEST_HOOKS === true) SPM.finderPoke = fn => fn({ players, LG, sl, TF, data: activeData() });   // tests change one input in place
