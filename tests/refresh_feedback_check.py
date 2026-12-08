@@ -114,6 +114,7 @@ with sync_playwright() as p:
         # what-if picks and scroll survive a refresh
         pg.click('[data-ps-mode="sim"]'); pg.wait_for_selector(".ps-pick")
         pg.locator(".ps-pick").first.click(); pg.wait_for_selector(".ps-pick.on", timeout=10000)
+        pg.wait_for_function("!document.querySelector('.ps-busy')", timeout=20000)   # the pick shows at once now; wait for its answer, as before
         on0 = pg.locator(".ps-pick.on").count()
         pg.evaluate("window.scrollTo(0, 120)"); y0 = pg.evaluate("scrollY")
 
