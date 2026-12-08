@@ -8570,7 +8570,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
         <div class="th-sec th-cols">${R.rosters.map(x => `<div><h4>${esc(x.name)} just before the trade · ${x.ids.length}</h4><ul class="th-roster">${li(x.ids.map(y => y.name))}</ul></div>`).join("")}</div>
         <div class="th-sec"><h4>Later moves undone, newest first · ${R.moves.length}</h4>${R.moves.length ? `<ul class="th-moves">${R.moves.map(m => `<li${m.issues.length ? ' class="bad"' : ""}><span class="muted">${esc(m.when)} · ${esc(m.type)} · ${esc(m.teams)}</span> ${esc([...m.adds, ...m.drops].join(", "))}${m.issues.length ? ` <b>! ${esc(m.issues.join("; "))}</b>` : ""}</li>`).join("")}</ul>` : `<p class="muted">None: the trade is the latest move on these rosters.</p>`}</div>
         <p class="muted">What the checks prove: Sleeper's log and today's rosters agree with each other. They can't catch a move Sleeper never returned if everything else still lines up, so compare the rosters above with what you remember. IR and taxi at the time aren't in Sleeper's log, so every rostered player counts. Editing the trade switches to today's rosters.</p>
-        <button class="btn" type="button" data-th-copy>Copy report</button>
+        ${fbBtn("th-copy", { idle: "Copy report", busy: "Copy report", done: "Copied", fail: "Couldn't copy" }, "data-th-copy")}
       </details>`;
   }
   $("tc-hist").addEventListener("toggle", e => { if (e.target.matches("details.th-diag")) TC.histOpen = e.target.open; }, true);
@@ -8578,8 +8578,10 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     if (!e.target.closest("[data-th-copy]")) return;
     const R = histReport(); if (!R) return;
     const txt = histText(R);
-    (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast("Report copied"), () => { window.__thReport = txt; toast("Couldn't copy: open the browser console and run copy(__thReport)"); });
     window.__thReport = txt;
+    // the button says it in place (Alan, Dec 8, F6): Copied, or Couldn't copy with the console fallback in its title
+    fbRun("th-copy", () => (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject())
+      .then(() => ({ s: "done", msg: "Report copied." }), () => ({ s: "fail", msg: "Couldn't copy: open the browser console and run copy(__thReport)." })));
   });
 
   /* Roster context: how the trade changes each team's best lineup in this league */
