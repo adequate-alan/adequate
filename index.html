@@ -5245,8 +5245,8 @@ td.rk-ros.if b { color: var(--muted); }
 #rank-body .rk-line { display: block; flex: 1 0 100%; width: 0; min-width: 100%; margin-top: 3px; line-height: 1.35; white-space: normal;
   font-size: 0.68rem; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; }
 #rank-body .rk-line > span { white-space: nowrap; }   /* a narrow row wraps between the two reads, never inside one */
+@media (max-width: 560px) { #rank-body .pl-cell > .pl-text:has(.rk-line) { flex: 1 1 0; } }   /* the line gets the whole name cell, not just the width of a short name */
 #rank-body .rk-line .rk-g-sub { font-size: inherit; }
-@media (max-width: 400px) { #rank-body .rk-line .rk-g-sub:not(.live) { display: none; } }   /* the narrowest phones keep the opponent and drop the status word, so the line stays one line */
 #rank-body .rk-line b { font-weight: 650; color: var(--ink-2); }
 #rank-body .rk-line .rk-l-lab { font-size: 0.6rem; font-weight: 600; letter-spacing: 0.06em; }
 #rank-body .rk-line .rk-l-sep { opacity: .7; }
@@ -7756,8 +7756,8 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   function rkRos(p, D) {
     const r = D.ros && D.ros.get(p.id);
     if (!D.ros) return null;
+    if ((r && r.out) || outForSeason(p)) return { kind: "out", text: "Out", sub: "", title: "Out for the season: no rest-of-season projection" };   // Out first: it holds whether or not a projection exists for him
     if (!r || r.v == null) return { kind: "none", text: "—", sub: "", title: "No rest-of-season projection for him yet" };
-    if (r.out) return { kind: "out", text: "Out", sub: "", title: "Out for the season: no rest-of-season projection" };
     if (r.backup) return { kind: "if", text: fp(r.v), sub: "If he starts", title: "Projected per game if he starts. Not the expected starter, so no ROS rank." };
     return { kind: "proj", text: fp(r.v), sub: `${p.pos}${r.rank}`, title: `Projected per game, rest of season · ${p.pos}${r.rank} of ${r.n}` };
   }
@@ -7767,13 +7767,16 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     if (r.kind === "none" || r.kind === "out") return `<td class="rk-ros rk-x" title="${esc(r.title)}">${r.text}</td>`;
     return `<td class="rk-ros ${r.kind}" title="${esc(r.title)}"><b>${r.text}</b><span class="rk-r-sub">${esc(r.sub)}</span></td>`;
   }
-  // phones: the same two reads on one line under the name ("ROS 19.1 · @ GB · Sun 1:00 PM")
+  // phones: the same two reads on one line under the name ("ROS 19.1 · @ GB Sun"; a finished game: "vs JAX Final")
   function rkLine(p, D) {
     if (!EDIT_POS.includes(p.pos)) return "";
     const r = rkRos(p, D), g = rkGame(p, D), parts = [];
     if (r && r.kind !== "none") parts.push(`<span title="${esc(r.title)}"><span class="rk-l-lab">ROS</span> ${r.kind === "out" ? "Out" : `<b>${r.text}</b>${r.kind === "if" ? " if he starts" : ""}`}</span>`);
     if (g && g.kind === "bye") parts.push(`<span title="${esc(g.title)}">Bye</span>`);
-    else if (g && g.kind !== "x") parts.push(`<span title="${esc(g.title)}">${g.home ? "vs" : "@"} ${esc(g.opp)} <span class="rk-g-sub ${g.cls}">${esc(g.kind === "final" ? "Final" : g.kind === "upcoming" ? g.sub.split(" ")[0] : g.sub)}</span></span>`);   // "@ GB Sun": the short status; kickoff time and his points are in the tooltip, the Week view and his page
+    else if (g && g.kind !== "x") {   // "@ GB Sun", "vs DET Live", "vs JAX Final": the status always shows at every width (Alan, Dec 8). The line carries no actual points, so the one number on it is always the ROS projection; the kickoff time and what he scored are in the tooltip, the Week view and his page
+      const st = esc(g.kind === "final" ? (/DNP/.test(g.sub) ? "Final DNP" : "Final") : g.kind === "upcoming" ? g.sub.split(" ")[0] : g.sub);
+      parts.push(`<span title="${esc(g.title)}">${g.home ? "vs" : "@"} ${esc(g.opp)} <span class="rk-g-sub ${g.cls}">${st}</span></span>`);
+    }
     return parts.length ? `<span class="rk-line">${parts.join(` <span class="rk-l-sep" aria-hidden="true">·</span> `)}</span>` : "";
   }
   /* ROS PPG sort (Alan, Dec 8: "ROS PPG must be sortable, AM rank stays the default"): the board ranked by AM's

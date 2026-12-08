@@ -83,6 +83,8 @@ PJ = json.load(open(os.path.join(ROOT, "data/projections.json")))
 NOPROJ = next(s for s, r in board.items() if not r["proj_ppg"] and r["tier"] != "99" and s not in WHO.values())
 for k in ("ppg", "f", "line", "line4"): PJ.get(k, {}).pop(NOPROJ, None)
 OUTS = [r["player"] for r in board.values() if r["tier"] == "99"]
+OUT_NOPROJ = next(s for s, r in board.items() if r["tier"] == "99")   # an Out for season player with no projection at all must still read Out, never "no projection" (Alan, Dec 8)
+for k in ("ppg", "f", "line", "line4"): PJ.get(k, {}).pop(OUT_NOPROJ, None)
 
 sids = list(board)[:144]
 LEAGUE = {"league_id": "L1", "name": "Columns League", "season": str(season), "status": "in_season", "total_rosters": 12,
@@ -133,7 +135,7 @@ LAYOUT = """() => { const t = document.getElementById('rank-body').closest('tabl
   return { gm: vis(document.getElementById('rk-gm-head')), ros: vis(document.getElementById('rk-ros-head')), gmHead: (document.getElementById('rk-gm-head') || {}).textContent,
     cells: row ? row.children.length : 0, band: band ? band.colSpan : null, heads: [...document.querySelectorAll('#rk-head-row th')].filter(vis).length,
     over: sc.scrollWidth - sc.clientWidth, doc: document.documentElement.scrollWidth - innerWidth, lines: document.querySelectorAll('#rank-body .rk-line').length,
-    wrapped: [...document.querySelectorAll('#rank-body .rk-line')].filter(l => l.offsetHeight > 20 && !/if he starts|Live/.test(l.textContent)).length,
+    wrapped: [...document.querySelectorAll('#rank-body .rk-line')].filter(l => l.offsetHeight > 20 && !/if he starts|Live|Final/.test(l.textContent)).length,
     tall: [...document.querySelectorAll('#rank-body .rk-line')].filter(l => l.offsetHeight > 36).length, editing: document.body.classList.contains('editing') }; }"""
 f1 = lambda v: f"{round(v * 10) / 10:.1f}"
 
@@ -269,15 +271,25 @@ with sync_playwright() as p:
            f"{w}px {theme}: game column {'on' if gm else 'off'}, ROS PPG on, no phone line, no overflow ({lay})")
         shot(pg, f"columns_{w}_{theme}")
         pg.context.close()
-    for w, theme in [(390, "dark"), (390, "light"), (360, "dark")]:
+    for w, theme in [(430, "light"), (390, "dark"), (390, "light"), (360, "dark"), (320, "light")]:
         pg = page(w=w, h=844, theme=theme, mobile=True)
         lay = pg.evaluate(LAYOUT); ph = pg.evaluate(READ)
         ok(not lay["gm"] and not lay["ros"] and lay["lines"] > 200 and lay["over"] <= 0 and lay["doc"] <= 0, f"{w}px {theme}: no extra columns, one line under the name, no overflow ({lay})")
         r = row(ph, NAME["UPCOMING"]); e = exp[sid_of[NAME["UPCOMING"]]]
-        ok(r["line"].startswith(f"ROS {f1(e['ros'])}") and OPP["UPCOMING"] in r["line"], f"{w}px: the line carries ROS PPG and the opponent ({r['line']!r})")
-        ok("Bye" in row(ph, NAME["BYE"])["line"] and row(ph, OUTS[0])["line"] == "ROS Out" and row(ph, NAME["LIVE"])["line"].endswith("Live"), f"{w}px: Bye, Out and Live read as on desktop")
-        # the two longest reads ("if he starts", a live game) may wrap between the two parts; how many do depends on the font, so they aren't counted
-        ok(lay["wrapped"] <= lay["lines"] * 0.05 and lay["tall"] == 0, f"{w}px: an ordinary line stays on one line, and none takes more than two ({lay['wrapped']} of {lay['lines']} wrap, {lay['tall']} over two lines)")
+        ok(r["line"].startswith(f"ROS {f1(e['ros'])}") and OPP["UPCOMING"] in r["line"] and re.search(r" (Sun|Mon|Thu|Sat|Fri|Tue|Wed)$", r["line"]), f"{w}px: the line carries ROS PPG, the opponent and the day ({r['line']!r})")
+        ok("Bye" in row(ph, NAME["BYE"])["line"] and all(row(ph, n)["line"] == "ROS Out" for n in OUTS) and row(ph, NAME["LIVE"])["line"].endswith("Live"), f"{w}px: Bye, Out (with or without a projection) and Live read as on desktop")
+        fl, dl = row(ph, NAME["FINAL"])["line"], row(ph, NAME["DNP"])["line"]
+        ok(fl.endswith(f"{OPP['FINAL']} Final") and dl.endswith("Final DNP") and len(re.findall(r"\d+\.\d", fl)) == 1, f"{w}px: a finished game keeps its status; the only number on the line is the ROS projection, never actual points ({fl!r} / {dl!r})")
+        st = pg.evaluate("() => [...document.querySelectorAll('#rank-body .rk-line .rk-g-sub')].filter(e => !e.getClientRects().length || getComputedStyle(e).display === 'none').length")
+        ok(st == 0, f"{w}px: no game status is hidden ({st} hidden)")
+        # H2 doesn't touch the Value column: the number may hang a few px left of its own cell (as on main), but it is never cut by the screen, hidden, or run into the position chip
+        vc = pg.evaluate("""() => [...document.querySelectorAll('#rank-body tr.player')].filter(tr => { const n = tr.querySelector('.val .num, .val .num-btn, .val .num-2'); if (!n) return false;
+          const r = n.getBoundingClientRect(), chip = tr.querySelector('.pos-col .pos').getBoundingClientRect(), cs = getComputedStyle(tr.querySelector('.val'));
+          return r.right > innerWidth + 0.5 || r.width === 0 || n.scrollWidth > n.clientWidth + 1 || cs.overflow !== 'visible' || r.left < chip.right - 3; }).length""")
+        ok(vc == 0 and re.fullmatch(r"\d{1,2},\d{3}", row(ph, NAME["UPCOMING"])["val"] or ""), f"{w}px: every Value number shows in full ({vc} clipped; {row(ph, NAME['UPCOMING'])['val']!r})")
+        # the longest reads ("if he starts", a live or finished game) may wrap between the two parts; how many do depends on the font, so they aren't counted
+        # the status always shows, so the narrowest phones wrap the line between its two reads: one line from 390px for an ordinary line, never more than two anywhere
+        ok((w < 390 or lay["wrapped"] <= lay["lines"] * 0.05) and lay["tall"] == 0, f"{w}px: {'an ordinary line stays on one line, and ' if w >= 390 else ''}no line takes more than two ({lay['wrapped']} of {lay['lines']} wrap, {lay['tall']} over two lines)")
         if w == 390: ok(any(x["own"] and "Synthetic Team" in x["own"] for x in ph) and not any(x["own"] and "mgr" in x["own"] and "mgr12" not in x["own"] for x in ph), "390px: the owner line shows the team name")
         shot(pg, f"columns_{w}_{theme}")
         pg.context.close()
