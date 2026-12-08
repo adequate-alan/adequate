@@ -13,7 +13,7 @@ Run from the repo root:  CHROMIUM=/path/to/chromium python3 tests/injury_check.p
    corrections: Mark injury on another game and Clear flag on Week 2 change the counts, survive a reload, and a
    signed-in editor publishes them to data/injury_overrides.json (GitHub mocked).
 """
-import functools, gzip, http.server, io, json, os, re, socketserver, sys, tempfile, threading
+import functools, http.server, io, json, os, re, socketserver, sys, tempfile, threading
 import pandas as pd
 from playwright.sync_api import sync_playwright
 

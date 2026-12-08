@@ -266,7 +266,6 @@ with sync_playwright() as pw:
         shown = pg.locator("#mv-out").is_visible()
         if shown: pg.click("#mv-out"); pg.wait_for_timeout(500)
         return shown
-    def tier_of(pg, pid): return next(r[3] for r in state(pg)["board"] if r[0] == pid)
     for board, fmt, live in [("sf-tep", FMT, False), ("sf-tep", FMT, True), ("ppr", FMT_1QB, True)]:
         for v in ["league", "base"]:
             name = f"{'AM PPR' if board == 'ppr' else 'AM SF PPR TE+'}{' (live)' if live else ''}, {'League-adjusted' if v == 'league' else 'AM Board'}"
