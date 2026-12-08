@@ -4967,6 +4967,20 @@ td.rk, .valbar .num, .num-btn, .num-2, .rail-v, .mx-score { font-weight: 700; fo
 #panel-rankings .controls .league-controls[hidden] { display: none; }
 #panel-rankings .controls .fmt-note { flex: 1 1 auto; min-width: 0; font-size: 0.7rem; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 1279px) { #panel-rankings .controls .league-controls { flex: 1 0 100%; } }
+/* With a league connected, switching AM Board / League-adjusted shows or hides the Board picker. From 1280px it sits
+   after Sort, in the free space before the search, so the view switch and the controls left of it never move (Alan, Dec 8,
+   UI/UX audit M2). The search gives up width before anything wraps. Below 1280px the picker keeps its own row. */
+@media (min-width: 1280px) {
+  #panel-rankings .controls:has(.league-controls:not([hidden])) .rk-board-lab { order: 3; }
+  #panel-rankings .controls:has(.league-controls:not([hidden])) .rk-board-lab > span { display: none; }   /* the AM Board switch beside it names it; the select keeps its aria-label */
+  #panel-rankings .controls:has(.league-controls:not([hidden])) .rk-board-lab .select { width: auto; min-width: 0; }
+  #panel-rankings .controls:has(.league-controls:not([hidden])) .ctl-right { order: 4; flex: 1 1 284px; min-width: 0; margin-left: 0; justify-content: flex-end; }   /* 284 = the narrowest search + Show: it joins the row whenever that fits, then takes the rest */
+  #panel-rankings .controls:has(.league-controls:not([hidden])) .ctl-right .search { flex: 0 1 220px; min-width: 120px; text-overflow: ellipsis; }
+}
+@media (min-width: 1280px) and (max-width: 1339px) {   /* the narrowest desktops: with the picker on the row, the Show menu drops its label (its choices say what it is) so the row still fits */
+  #panel-rankings .controls:has(.league-controls:not([hidden])) .rk-board-lab:not([hidden]) ~ .ctl-right { flex-basis: 236px; }
+  #panel-rankings .controls:has(.league-controls:not([hidden])) .rk-board-lab:not([hidden]) ~ .ctl-right #owner-filter-wrap > span { display: none; }
+}
 #panel-rankings .controls #pos-chips { order: 1; }
 #panel-rankings .controls .rk-sort { order: 2; margin: 0; }
 #panel-rankings .controls .ctl-right { order: 3; display: flex; align-items: center; margin: 0 0 0 auto; gap: 12px; }
@@ -7482,7 +7496,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   function renderBoardPick() {
     const sel = $("rk-board"); if (!sel) return;
     const lb = leagueBoard(), cur = viewBoard();
-    const html = BOARDS.map(b => `<option value="${esc(b.id)}"${b === cur ? " selected" : ""}>${esc(b.label)}${b === lb && (LG.fmtOn) ? " · your format" : ""}${b.readOnly ? " · view only" : ""}</option>`).join("");
+    const html = BOARDS.map(b => `<option value="${esc(b.id)}"${b === cur ? " selected" : ""}${b === lb && LG.fmtOn ? ` data-short="${esc(b.label)}${b.readOnly ? " · view only" : ""}"` : ""}>${esc(b.label)}${b === lb && (LG.fmtOn) ? " · your format" : ""}${b.readOnly ? " · view only" : ""}</option>`).join("");
     if (sel.dataset.h !== html) { sel.innerHTML = html; sel.dataset.h = html; }
     sel.value = cur.id;
     $("rk-board-lab").hidden = leagueView() || BOARDS.length < 2;
@@ -22499,7 +22513,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       sel, btn,
       sync() {
         const o = sel.options[sel.selectedIndex];
-        btn.querySelector(".dd-label").textContent = o ? optText(o) : "";
+        btn.querySelector(".dd-label").textContent = o ? (o.dataset.short || optText(o)) : "";   // data-short: a shorter text for the closed button; the list and the aria-label keep the full one
         btn.setAttribute("aria-label", (lab ? lab + ": " : "") + (o ? optText(o) : ""));
         btn.disabled = sel.disabled;
         btn.hidden = sel.hidden;
