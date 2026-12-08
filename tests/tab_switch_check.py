@@ -58,6 +58,10 @@ with sync_playwright() as p:
         pg.route("**/*", lambda r: r.abort() if not r.request.url.startswith("http://127.0.0.1") and "api.sleeper.app" not in r.request.url else r.fallback())
         pg.add_init_script(f"if (!sessionStorage.getItem('t')) {{ sessionStorage.setItem('t', '1'); localStorage.clear(); localStorage.setItem('spm_sleeper', {json.dumps(json.dumps(SL))}); }}")
         pg.goto(f"http://127.0.0.1:{srv.server_address[1]}/#rankings"); pg.wait_for_timeout(1500)
+        # window.find doesn't work in every Chromium build (the headless shell finds nothing), so find-in-page is
+        # checked only where it finds text that is plainly on screen
+        FIND = pg.evaluate("() => { const n = document.querySelector('#rank-body tr.player .pl-name').textContent.trim(); getSelection().removeAllRanges(); const f = window.find(n, false, false, true); getSelection().removeAllRanges(); return f; }")
+        print(("" if FIND else "NOTE find-in-page not supported by this browser build: its checks are skipped\n"), end="")
         before = pg.evaluate(BOARD)
         ok(before["n"] > 100 and before["seen"] and before["rowSeen"], f"{w}px: the board shows its rows ({before['n']})")
 
@@ -79,7 +83,7 @@ with sync_playwright() as p:
             # find-in-page can't land inside it
             name = pg.evaluate("() => { const r = document.querySelector('#rank-body tr.player .pl-name'); return r ? r.textContent.trim() : ''; }")
             hit = pg.evaluate("n => { getSelection().removeAllRanges(); const f = window.find(n, false, false, true); const s = getSelection(); const node = s.rangeCount ? s.getRangeAt(0).startContainer : null; return f && !!node && !!(node.parentElement && node.parentElement.closest('#panel-rankings')); }", name) if name else False
-            ok(not hit, f"{w}px on {tab}: find-in-page doesn't land in the hidden board ({name!r})")
+            if FIND: ok(not hit, f"{w}px on {tab}: find-in-page doesn't land in the hidden board ({name!r})")
 
         pg.click("#tab-rankings"); pg.wait_for_timeout(400)
         after = pg.evaluate(BOARD)
@@ -88,7 +92,7 @@ with sync_playwright() as p:
         foc = pg.evaluate("() => { const f = document.querySelector('#panel-rankings #rank-body button, #panel-rankings #rank-body a[href], #panel-rankings #pos-chips button'); f.focus(); return document.activeElement === f; }")
         ok(foc, f"{w}px: back on Rankings its controls take focus")
         found = pg.evaluate("n => { getSelection().removeAllRanges(); return window.find(n, false, false, true); }", name) if name else False
-        ok(found, f"{w}px: back on Rankings find-in-page finds its rows ({name!r})")
+        if FIND: ok(found, f"{w}px: back on Rankings find-in-page finds its rows ({name!r})")
 
         # the slide highlight goes into the masthead's visible strip; the section fade still runs
         pg.evaluate("""() => { window.__ind = []; new MutationObserver(m => { for (const r of m) for (const n of r.addedNodes) if (n.classList && n.classList.contains('sw-ind')) window.__ind.push(n.parentElement.matches('.masthead .tabs') && !n.parentElement.closest('[hidden]')); }).observe(document.body, { childList: true, subtree: true });

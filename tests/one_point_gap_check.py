@@ -286,7 +286,10 @@ with sync_playwright() as p:
             if st["both"]:
                 pg.click("#apply-both"); pg.wait_for_timeout(200)
                 pg.locator("#apply-dialog button.primary, #apply-go").first.click()
-                pg.wait_for_function("() => !document.getElementById('apply-dialog').open", timeout=30000); pg.wait_for_timeout(1500)
+                pg.wait_for_function("() => !document.getElementById('apply-dialog').open", timeout=30000)
+                for _ in range(60):   # the commit lands after the dialog closes; under CI load it took over 1.5s
+                    if len(repo.log()) > n0: break
+                    pg.wait_for_timeout(250)
                 ok(len(repo.log()) > n0, "Apply to both formats: one commit lands")
                 ppr_after = block_rows(repo.read("index.html"), "ppr")
                 ph2, prow2 = parse(RX["ppr"].search(repo.read("index.html"))[2].decode()); nm = {r[ph2.index("sleeper_id")]: r[ph2.index("player")] for r in prow2}
