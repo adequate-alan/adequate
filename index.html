@@ -4975,6 +4975,7 @@ td.rk, .valbar .num, .num-btn, .num-2, .rail-v, .mx-score { font-weight: 700; fo
 .rk-more, .rk-sum { display: none; }
 @media (max-width: 560px) {
   #panel-rankings .controls #pos-chips { flex: 1 1 auto; min-width: 0; }
+  #panel-rankings .controls .rk-board-lab:not([hidden]) { flex: 1 0 100%; }   /* the Board picker keeps a row of its own at every phone width, so Sort & filter always sits beside the chips (Alan, Dec 8: it wrapped under them at 430px) */
   #panel-rankings .controls .rk-more:not([hidden]) { order: 1; flex: none; display: inline-flex; align-items: center; gap: 6px; height: 40px; margin: -2px 0; padding: 0 12px; border: 1px solid transparent; border-radius: var(--r-sm, 6px);
     background: var(--fill-1); color: var(--text-secondary); font: 600 0.76rem/1 var(--font-body); white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; }
   #panel-rankings .controls .rk-more:hover { background: var(--fill-2); }
@@ -5247,6 +5248,39 @@ body.editing #panel-rankings table td.val { width: 220px; min-width: 0; }   /* r
    right (fixed widths), and the player column takes the spare width, so a wide board leaves no ~350px gap between the
    tier and the value (Alan, Oct 12; replaces the Oct 9 player-column cap, which put that space in the tier column) */
 #panel-rankings table th.pos-col, #panel-rankings table td.pos-col { width: 140px; }
+/* This week and ROS PPG (Dec 8): two quiet fixed-width columns between Position and Value; the value stays the lead number */
+#panel-rankings table th.rk-gm, #panel-rankings table td.rk-gm { width: 132px; white-space: nowrap; }
+#panel-rankings table th.rk-ros, #panel-rankings table td.rk-ros { width: 92px; white-space: nowrap; text-align: right; }
+#panel-rankings thead th.rk-ros { text-align: right; }
+#panel-rankings table th.rk-ros, #panel-rankings tbody tr.player td.rk-ros { padding-left: 4px; } #panel-rankings table th.rk-gm, #panel-rankings tbody tr.player td.rk-gm { padding-right: 4px; }
+@media (min-width: 1280px) and (max-width: 1439px) {   /* beside the rail the board is ~885px: the two middle columns give the names their room back */
+  #panel-rankings table th.pos-col, #panel-rankings table td.pos-col { width: 122px; } #panel-rankings table .pos-col { padding-left: 10px; }
+  #panel-rankings table th.rk-gm, #panel-rankings table td.rk-gm { width: 118px; } #panel-rankings table th.rk-ros, #panel-rankings table td.rk-ros { width: 84px; }
+  body:not(.editing) #panel-rankings table td.val { width: 136px; }
+}
+.rk-proj { margin-left: 5px; font-size: 0.58rem; font-weight: 600; letter-spacing: 0.06em; color: var(--muted); }
+.rk-g-top { font-size: 0.8rem; color: var(--muted); }
+.rk-g-top b { font-weight: 600; color: var(--ink); }
+.rk-g-top, td.rk-gm .rk-g-sub, td.rk-ros b, .rk-r-sub { display: block; }
+td.rk-gm .rk-g-sub, .rk-r-sub { margin-top: 3px; }
+.rk-g-sub { font-size: 0.68rem; color: var(--muted); }
+.rk-g-sub.live { color: var(--rb-text); font-weight: 650; }
+td.rk-ros b { font: 650 0.92rem/1.1 var(--font-display); color: var(--ink-2); font-variant-numeric: tabular-nums; }
+td.rk-ros.if b { color: var(--muted); }
+.rk-r-sub { font-size: 0.6rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+#rank-body td.rk-x { font-size: 0.8rem; color: var(--muted); }
+#rank-body .rk-sub { display: block; margin-top: 3px; font-size: 0.64rem; line-height: 1.2; font-weight: 500; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+#rank-body .rk-sub b { font-weight: 650; color: var(--ink-2); }
+#rank-body .rk-sub i { font-style: normal; margin-left: 3px; }
+#rank-body .rk-sub .rk-l-lab { font-size: 0.56rem; font-weight: 600; letter-spacing: 0.06em; }
+#rank-body .rk-sub-gm { text-align: right; margin-left: -48px; }   /* may reach left under the value, into the free space beside the ROS read */
+#rank-body .rk-sub .rk-g-sub { font-size: inherit; }
+#rank-body .rk-sub abbr { text-decoration: none; }
+.rk-key b { font-weight: 650; color: var(--ink-2); } .rk-key .st-s { display: none; }
+@media (max-width: 350px) { .rk-key .st-s { display: inline; } }
+#rank-body .rk-sub .st-s { display: none; }
+@media (max-width: 350px) { #rank-body .rk-sub .st-l { display: none; } #rank-body .rk-sub .st-s { display: inline; } #rank-body .rk-sub { font-size: 0.62rem; } #rank-body .rk-sub-gm { margin-left: -30px; }
+  #rank-body .rk-sub-ros { margin-left: -6px; } #rank-body .rk-sub-ros.if .rk-l-lab { display: none; } }   /* a backup's "17.2 if" drops the label to fit; every other row says ROS */
 #panel-rankings .valbar.stack { display: grid; grid-template-columns: auto auto; justify-content: end; justify-items: end; align-items: center; column-gap: 8px; row-gap: 4px; }
 #panel-rankings .valbar.stack .num, #panel-rankings .valbar.stack .num-btn { grid-row: 1; grid-column: 2; min-width: 0; font: 700 1.02rem/1.1 var(--font-display); letter-spacing: -0.005em; color: var(--text-strong); font-variant-numeric: tabular-nums; }
 #panel-rankings .valbar.stack .val-extra { grid-row: 1; grid-column: 1; }
@@ -5266,6 +5300,10 @@ body.editing #panel-rankings table td.val { width: 220px; min-width: 0; }   /* r
   #panel-rankings table th.pos-col, #panel-rankings table td.pos-col { width: 56px; } .tier-tag, #rank-body .tier-tag { display: none; }
   #panel-rankings td.val { width: 76px; padding-right: 8px; } #panel-rankings thead th.val { padding-right: 8px; }
 }
+/* 350px and under: a five-figure value ("10,000") ran into the position chip. The photo circle is a little smaller and
+   the value column takes exactly that room, so the value keeps its size and the name keeps its width (Alan, Dec 8) */
+@media (max-width: 350px) { #panel-rankings table td.val { min-width: 54px; }
+  #panel-rankings #rank-body .face { width: 24px; height: 24px; font-size: 0.56rem; } #panel-rankings #rank-body .pl-cell { gap: 5px; } }
 
 /* ---- context rail: the league context card (Updated · Format · Your team) and the Biggest risers / fallers card,
    desktop only; same surface, border and radius as the board ---- */
@@ -5402,9 +5440,9 @@ body.editing #panel-rankings table td.val { width: 220px; min-width: 0; }   /* r
   #rank-body .pl-text { min-width: 0; display: flex; flex-wrap: wrap; align-items: center; }
   #rank-body .pl-text > .own-tag { flex: 1 0 100%; }
   #rank-body .own-tag, #rank-body .own-tag.mine { width: 0; min-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  /* "MGR: MANAGER11" rather than "OWNED BY MANAGE…": a compact visible label; screen readers still hear "Owned by" */
+  /* "TEAM: PUKA SHELLS" rather than "OWNED BY PUKA SH…": a compact visible label; screen readers still hear "Owned by" */
   #rank-body .own-tag .own-by { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  #rank-body .own-tag:has(.own-by)::before { content: "Mgr:" / ""; margin-right: 4px; font-weight: 500; }
+  #rank-body .own-tag:has(.own-by)::before { content: "Team:" / ""; margin-right: 4px; font-weight: 500; }
   #rank-body .own-tag { letter-spacing: 0.05em; }
   body:not(.editing) #panel-rankings td.rk { padding-left: 10px; }
   body.editing #panel-rankings .table-scroll table { min-width: 0; }
@@ -5727,6 +5765,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
         <label class="owner-filter rk-sort-lab" id="rk-sort-lab"><span>Sort</span>
           <select class="select" id="rk-sort" aria-label="Sort">
             <option value="spam">AM Rank</option>
+            <option value="ros">ROS PPG (projected)</option>
             <option value="ppg">Season PPG</option>
             <option value="recent">Recent PPG</option>
             <option value="pts">Season Points</option>
@@ -5772,7 +5811,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
         <div class="table-scroll">
           <table>
             <thead>
-              <tr id="rk-head-row"><th scope="col" id="edit-head" hidden><span class="sr-only">Reorder</span></th><th scope="col" id="rk-head">Rk</th><th scope="col">Player</th><th scope="col" class="pos-col">Pos</th><th scope="col" class="val">Value</th></tr>
+              <tr id="rk-head-row"><th scope="col" id="edit-head" hidden><span class="sr-only">Reorder</span></th><th scope="col" id="rk-head">Rk</th><th scope="col">Player</th><th scope="col" class="pos-col">Pos</th><th scope="col" class="rk-gm" id="rk-gm-head" hidden>This week</th><th scope="col" class="rk-ros" id="rk-ros-head" hidden><button class="wk-sort" type="button" data-rk-sort="ros" title="AM's projected points per game for the rest of the season. Click to sort the board by it.">ROS PPG<span class="rk-proj" aria-hidden="true">proj</span></button></th><th scope="col" class="val">Value</th></tr>
             </thead>
             <tbody id="rank-body"></tbody>
           </table>
@@ -7219,10 +7258,14 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
      scoring (Season PPG, Recent PPG over his last RK.n games played, Season Points). A viewing mode only: it never touches ranks, tiers,
      values, publishing or history; AM Rank restores the normal board. RK.min null = the default for this week. */
   const RK = { sort: "spam", min: null, dir: "desc" };
+  // the board's This week / ROS PPG columns (rkExtra below): where they fit, and whether the page has finished starting up
+  const RKX_ROS = matchMedia("(min-width: 561px)"), RKX_GM = matchMedia("(min-width: 1024px)"), RKX_ED = matchMedia("(min-width: 1440px)");
+  let rkWait = null, rkBoot = false;
   const RK_HEAD = $("rk-head-row").innerHTML;
   const PROD_MODES = { ppg: { label: "Season PPG", short: "PPG", unit: "PPG" }, recent: { label: "Recent PPG", short: "L", unit: "PPG", recent: true },
     pts: { label: "Season Points", short: "Pts", unit: "pts" } };
   const prodOn = () => !!PROD_MODES[RK.sort] && posFilter !== "PICK" && RK.week == null;
+  const rosOn = () => RK.sort === "ros" && posFilter !== "PICK" && RK.week == null;   // ROS PPG sort (Dec 8): the projection, never production
   /* Recent PPG (Alan, Nov 18; replaced Last 3 / Last 5 PPG): points per game over his last RK.n games actually played
      (1–18, default 5), counted back from the selected week, so byes and weeks he missed never use up a game and a
      past week never sees later games. The count is its own saved setting (spm_rk_recent), kept across positions,
@@ -7266,8 +7309,8 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     $("rk-cols-wrap").hidden = !wk || rw;
     if ((!wk || rw) && WK_POP.open) setColsPop(false);
     $("rk-sort").value = RK.sort;
-    $("rk-prod-opts").hidden = !PROD_MODES[RK.sort] && !wk;
-    $("rk-min").hidden = wk && !rw;
+    $("rk-prod-opts").hidden = !PROD_MODES[RK.sort] && RK.sort !== "ros" && !wk;
+    $("rk-min").hidden = (wk && !rw) || (!wk && RK.sort === "ros");   // a projection has no games-played minimum
     $("rk-min").value = String(rkMin());
     $("rk-n-wrap").hidden = !(rw || (!wk && RK.sort === "recent"));
     syncRkN();
@@ -7308,6 +7351,13 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   $("rk-wsort").addEventListener("change", e => { RK.wsort = e.target.value; RK.dir = "desc"; syncRkControls(); saveRk(); renderRankings(); });
   // the week view's column headers sort too (click again to flip the direction)
   $("rk-head-row").addEventListener("click", e => {
+    const r = e.target.closest("[data-rk-sort]");
+    if (r && !wkOn()) {   // the board's ROS PPG header: sort by it; in that view the header flips the direction
+      if (RK.sort === r.dataset.rkSort) RK.dir = RK.dir === "desc" ? "asc" : "desc"; else { RK.sort = r.dataset.rkSort; RK.dir = "desc"; }
+      syncRkControls(); saveRk(); renderRankings();
+      const again = $("rk-head-row").querySelector("[data-rk-sort]"); if (again) again.focus({ preventScroll: true });
+      return;
+    }
     const b = e.target.closest("[data-wk-sort]"); if (!b || !wkOn()) return;
     const k = b.dataset.wkSort;
     if (RK.wsort === k) RK.dir = RK.dir === "desc" ? "asc" : "desc"; else { RK.wsort = k; RK.dir = "desc"; }
@@ -7350,12 +7400,14 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     if (!o || o === "fa") return `<span class="${c} fa">Free agent</span>`;
     if (o.mine) return `<span class="${c} mine">My team</span>`;
     const shown = nameOf(o);   // the full name stays one tap away when a phone row truncates it (Alan, Oct 12)
-    return `<span class="${c}" title="${shown !== o.name ? `Manager: ${esc(shown)} · ` : ""}Fantasy team: ${esc(o.name)}"><span class="own-by">Owned by</span> ${esc(shown)}</span>`;
+    const mgr = shown !== o.name ? shown : o.manager && o.manager !== o.name ? o.manager : "";
+    return `<span class="${c}" title="${shown !== o.name ? `Manager: ${esc(shown)} · Fantasy team: ${esc(o.name)}` : `Fantasy team: ${esc(o.name)}${mgr ? ` · Manager: ${esc(mgr)}` : ""}`}"><span class="own-by">Owned by</span> ${esc(shown)}</span>`;
   }
-  // Who owns a player in the active league (rankings rows use the shorter manager name)
+  // Who owns a player in the active league: the fantasy team's name, as everywhere else (Alan, Dec 8; rankings rows
+  // used the manager's username until then). The manager stays in the tooltip.
   function ownerTag(p, cls = "") {
     if (!LG.active || !p.sleeperId) return "";
-    return ownPill(LG.ownerOf.get(p.id), cls, t => t.short || t.name);
+    return ownPill(LG.ownerOf.get(p.id), cls);
   }
   function ownerMatch(p) {
     if (!LG.active || LG.ownerFilter === "all") return true;
@@ -7573,6 +7625,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     if (wkOn() && !recentWk()) return renderWeek();
     $("rk-head-row").closest("table").classList.remove("wk-many", "wk-st-on");
     if (prodOn() || recentWk()) return renderProd();
+    if (rosOn()) return renderRos();
     if (mkOn()) return renderMkt();
     if ($("rk-head-row").dataset.prod) { $("rk-head-row").innerHTML = RK_HEAD; delete $("rk-head-row").dataset.prod; }
     let list, rk, group;
@@ -7621,7 +7674,12 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     $("rk-head").textContent = posFilter === "ALL" && hasOverall() ? "Rk" : posFilter === "PICK" ? "" : "Rank";
     $("edit-head").hidden = !editing;
     document.body.classList.toggle("editing", editing);
-    const cols = editing ? 5 : 4;
+    // This week and ROS PPG (Alan, Dec 8): columns where the board has room, one line under the name on phones
+    const X = rkExtra(editing), XD = X.on ? rkExtraData() : null;
+    $("rk-gm-head").hidden = !X.gm; $("rk-ros-head").hidden = !X.ros;
+    if (X.gm) { $("rk-gm-head").textContent = XD.week != null ? `Week ${XD.week}` : "This week"; $("rk-gm-head").title = `His team's game this week: kickoff, Live, Bye, or his actual points once it's final${XD.scoring ? ` (${XD.scoring})` : ""}`; }
+    if (X.ros && XD.scoring) $("rk-ros-head").firstElementChild.title = `AM's projected points per game for the rest of the season, in ${XD.scoring}. A projection, not production. Click to sort the board by it.`;
+    const cols = (editing ? 5 : 4) + (X.gm ? 1 : 0) + (X.ros ? 1 : 0);
 
     const out = [];
     let lastGroup = null;
@@ -7680,8 +7738,8 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
         <td class="rk">${(() => { const h = rk(p), n = String(numOf(p)); return canReorder && numOf(p) != null && h.startsWith(n)
           ? `<button class="rk-btn" type="button" data-mv="${p.id}" aria-haspopup="dialog" aria-expanded="${MV.id === p.id ? "true" : "false"}" title="Move to rank…" aria-label="Move ${esc(p.name)} to a rank (now ${posFilter === "ALL" ? "#" + n : esc(posLabel(p))})">${n}</button>` + h.slice(n.length) : h; })()}</td>
         <td><div class="pl-cell">${CMP.on && p.sleeperId ? (cmpA ? `<span class="cmp-pick a" title="Player A">A</span>` : `<button class="cmp-pick" type="button" data-cmp-pick="${esc(p.sleeperId)}" aria-label="Compare ${esc(p.name)} with ${esc(CMP.name)}"></button>`) : ""}${face(p.sleeperId, p.name)}<div class="pl-text">${nameLink(p.sleeperId, p.name)}${editing && p.source === "auto" ? `<span class="src-auto" title="Auto-ranked: added under your rankings. Move, re-tier or set his value and save to make him yours.">Auto</span>` : CALC_BOARD.provisionalAuto && p.source === "auto" ? provTag() : ""}${nflMark(p.team)}${ownerTag(p)}</div></div></td>
-        <td class="pos-col"><span class="pos ${esc(p.pos)}">${esc(posLabel(p))}</span>${posFilter === "ALL" && p.tier ? tierTag(p) : ""}</td>
-        <td class="val"${p.hasValue === false ? "" : ` data-hc="am:${p.id}" data-hc-side="left"`}>${editing && !lvEdit ? valueCellEdit(p) : valueCell(p)}</td>
+        <td class="pos-col"><span class="pos ${esc(p.pos)}">${esc(posLabel(p))}</span>${posFilter === "ALL" && p.tier ? tierTag(p) : ""}${X.line ? rkSubRos(p, XD) : ""}</td>${X.gm ? rkGameCell(p, XD) : ""}${X.ros ? rkRosCell(p, XD) : ""}
+        <td class="val"${p.hasValue === false ? "" : ` data-hc="am:${p.id}" data-hc-side="left"`}>${editing && !lvEdit ? valueCellEdit(p) : valueCell(p)}${X.line ? rkSubGame(p, XD) : ""}</td>
       </tr>`);
     });
     if (tierEdit) flushEmpties(Infinity);
@@ -7693,6 +7751,164 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     patchRankRows($("rank-body"), out, out.length ? out.join("") :
       `<tr><td class="empty" colspan="${cols}">${query ? `No players match “${esc(query)}”.` : "No ranked players here."}</td></tr>`, editing);
     $("rank-count").textContent = list.length + (posFilter === "PICK" ? " picks" : " players");
+    // phones: the short forms in the rows are spelled out here, where a touch screen can read them (their tooltips need a pointer; Alan, Dec 8)
+    if (X.line) $("rank-count").insertAdjacentHTML("beforeend", `<span class="rk-key"> · <b>ROS</b> AM's projected points per game for the rest of the season · <b>if</b> only if he starts<span class="st-s"> · <b>F</b> final</span></span>`);
+    updateEditorBar();
+    queueRail();
+    if ($("player-modal").open) markCurrent();
+  }
+  /* This week and ROS PPG on the board (Alan, Dec 8, UI/UX audit H2: "the board shows worth but not production").
+     Display only: the numbers are the ones the player page, hover cards and Waiver Wire already show (rosPPG, rosBackup,
+     outForSeason, nflGameState, weekOutlook), so no rank, tier, value or projection changes. Each kind of information
+     reads differently and is never mixed: ROS PPG is a projection (header "proj", "If he starts" for a backup
+     quarterback, "Out", "—" when there is no projection); this week's game is a status (kickoff, Live, Bye) and, once
+     it is final, his actual points ("Final · 18.4 pts", "Final · DNP", plain "Final" while the points aren't in).
+     Where they show: both columns from 1024px and ROS PPG alone from 561px; with the editor's columns on, the game
+     from 1440px and ROS PPG from 1024px (the drag handle and the wider value cell need the room); on phones one line
+     under the name. The two data files load after the first paint for visitors with no league. */
+  const rkPlain = () => !wkOn() && !prodOn() && !rosOn() && !mkOn();   // the default board (AM Rank order)
+  function rkExtra(editing) {
+    if (posFilter === "PICK") return { on: false, ros: false, gm: false, line: false };
+    const ros = RKX_ROS.matches && (!editing || RKX_GM.matches), gm = editing ? RKX_ED.matches : RKX_GM.matches, line = !RKX_ROS.matches && !editing;
+    return { on: ros || gm || line, ros, gm, line };
+  }
+  [RKX_ROS, RKX_GM, RKX_ED].forEach(m => m.addEventListener("change", () => { if (currentTab === "rankings" && rkPlain()) renderRankings(); }));
+  // every player's ROS PPG, role and position rank in one pass (rosRank's rule: ranked among those at his position
+  // with a projection, Out for season and backup quarterbacks left out; ties share a rank)
+  function rkRosAll() {
+    const R = projRatios(scoringNow()), map = new Map(), by = {};
+    players.forEach(p => {
+      if (!EDIT_POS.includes(p.pos)) return;
+      const out = outForSeason(p), v = rosPPG(p, R), backup = !out && rosBackup(p), r = { v, out, backup, rank: null, n: 0 };
+      map.set(p.id, r);
+      if (v != null && !out && !backup) (by[p.pos] = by[p.pos] || []).push(r);
+    });
+    Object.values(by).forEach(a => { a.sort((x, y) => y.v - x.v);
+      a.forEach((r, i) => { let j = i; while (j > 0 && a[j - 1].v <= r.v + 1e-9) j--; r.rank = j + 1; r.n = a.length; }); });
+    return map;
+  }
+  function rkExtraData() {
+    if (!rkBoot) return { week: null, statsOk: false, ros: null, scoring: "", games: new Map() };   // the first paint runs before the data loaders exist: empty cells, filled right after
+    const s = STATS_SEASONS[0], projOk = !!(PROJ_WEEKLY && ROLES), statsOk = statsCache[s] !== undefined;
+    if ((!projOk || !statsOk) && !rkWait) rkWait = Promise.all([loadProjFile(), loadRolesFile(), loadSeason(s)])
+      .then(() => { if (currentTab === "rankings" && (rkPlain() || rosOn())) renderRankings(); });
+    return { week: statsOk ? currentWeek() : null, statsOk, ros: projOk ? rkRosAll() : null, scoring: scoringLabel(), games: new Map() };   // games: one nflGameState per team per redraw
+  }
+  // His team's game this week: { kind, opp, home, sub, cls, title }, null while the schedule loads
+  function rkGame(p, D) {
+    if (!D.statsOk) return null;
+    if (outForSeason(p)) return { kind: "x", title: "Out for the season" };
+    if (D.week == null) return { kind: "x", title: "No games left this season" };
+    let g = D.games.get(p.team);
+    if (!g) D.games.set(p.team, g = nflGameState(p.team, D.week));
+    if (g.kind === "none") return { kind: "x", title: p.team && p.team !== "FA" ? "No schedule for his team" : "Not on an NFL team" };
+    if (g.kind === "bye") return { kind: "bye", title: `${p.team} is on a bye in Week ${D.week}` };
+    const o = { kind: g.kind, opp: g.oppTeam, home: g.home, sub: g.text, cls: g.kind, title: `Week ${D.week}: ${p.team} ${g.opp}` };
+    if (g.kind === "upcoming") o.title += ` · ${kickoffText(g.date, g.time)}`;
+    else if (g.kind === "live") o.title += " · in progress";
+    else {   // final: his actual points in the page's scoring, never a projection
+      const w = weekOutlook({ sid: p.sleeperId, pos: p.pos, team: p.team, p }, D.week);
+      o.sub = w.dnp ? "Final · DNP" : w.pts != null ? `Final · ${fp(w.pts)} pts` : "Final";
+      o.title += w.dnp ? " · final, he didn't play" : w.pts != null ? ` · final · ${fp(w.pts)} actual points` : ` · final${g.result ? " " + g.result : ""} · his points aren't in yet`;
+    }
+    return o;
+  }
+  // Lean cells (class and tooltip on the td, text only): the board redraws ~260 rows on every filter click, and a
+  // second logo per row plus wrapper spans cost more layout than the two columns are worth
+  function rkGameCell(p, D) {
+    const g = rkGame(p, D);
+    if (!g) return `<td class="rk-gm"></td>`;
+    if (g.kind === "x" || g.kind === "bye") return `<td class="rk-gm rk-x" title="${esc(g.title)}">${g.kind === "bye" ? "Bye" : "—"}</td>`;
+    return `<td class="rk-gm" title="${esc(g.title)}"><span class="rk-g-top">${g.home ? "vs" : "@"} <b>${esc(g.opp)}</b></span><span class="rk-g-sub ${g.cls}">${esc(g.sub)}</span></td>`;
+  }
+  // ROS PPG: { text, sub, title, kind: "proj" | "if" | "out" | "none" }, null while the projections load
+  function rkRos(p, D) {
+    const r = D.ros && D.ros.get(p.id);
+    if (!D.ros) return null;
+    if ((r && r.out) || outForSeason(p)) return { kind: "out", text: "Out", sub: "", title: "Out for the season: no rest-of-season projection" };   // Out first: it holds whether or not a projection exists for him
+    if (!r || r.v == null) return { kind: "none", text: "—", sub: "", title: "No rest-of-season projection for him yet" };
+    if (r.backup) return { kind: "if", text: fp(r.v), sub: "If he starts", title: "Projected per game if he starts. Not the expected starter, so no ROS rank." };
+    return { kind: "proj", text: fp(r.v), sub: `${p.pos}${r.rank}`, title: `Projected per game, rest of season · ${p.pos}${r.rank} of ${r.n}` };
+  }
+  function rkRosCell(p, D) {
+    const r = rkRos(p, D);
+    if (!r) return `<td class="rk-ros"></td>`;
+    if (r.kind === "none" || r.kind === "out") return `<td class="rk-ros rk-x" title="${esc(r.title)}">${r.text}</td>`;
+    return `<td class="rk-ros ${r.kind}" title="${esc(r.title)}"><b>${r.text}</b><span class="rk-r-sub">${esc(r.sub)}</span></td>`;
+  }
+  // phones: the same two reads in the row's free space, so a row is no taller: ROS PPG under the position chip, the game under the value ("@ GB Sun", "vs JAX Final")
+  function rkSubRos(p, D) {
+    if (!EDIT_POS.includes(p.pos)) return "";
+    const r = rkRos(p, D);
+    if (!r || r.kind === "none") return "";
+    return `<span class="rk-sub rk-sub-ros${r.kind === "if" ? " if" : ""}" title="${esc(r.title)}"><span class="rk-l-lab">ROS</span> ${r.kind === "out" ? "Out" : `<b>${r.text}</b>${r.kind === "if" ? "<i>if</i>" : ""}`}</span>`;
+  }
+  function rkSubGame(p, D) {
+    if (!EDIT_POS.includes(p.pos)) return "";
+    const g = rkGame(p, D);
+    if (!g || g.kind === "x") return "";
+    if (g.kind === "bye") return `<span class="rk-sub rk-sub-gm" title="${esc(g.title)}">Bye</span>`;
+    const dnp = g.kind === "final" && /DNP/.test(g.sub);
+    // a finished game he sat out reads "DNP" (it only exists once the game is final); 350px and under: "F" for Final, the scoreboard short form
+    const st = dnp ? `<abbr title="Final, did not play">DNP</abbr>` : g.kind === "final" ? `<span class="st-l">Final</span><abbr class="st-s" title="Final">F</abbr>` : esc(g.kind === "upcoming" ? g.sub.split(" ")[0] : g.sub);
+    return `<span class="rk-sub rk-sub-gm" title="${esc(g.title)}">${g.home ? "vs" : "@"} ${esc(g.opp)} <span class="rk-g-sub ${g.cls}">${st}</span></span>`;
+  }
+  /* ROS PPG sort (Alan, Dec 8: "ROS PPG must be sortable, AM rank stays the default"): the board ranked by AM's
+     rest-of-season projection in the page's scoring, laid out like the production sorts (the row number is the ROS
+     rank, his AM rank stays beside the position, the AM value is the small number). A projection, so the bar is the
+     lighter projected style and every row says "proj". Out for season, backup quarterbacks (their number assumes a
+     start) and players without a projection are counted in the note under the table, never ranked. Read-only. */
+  function renderRos() {
+    const head = $("rk-head-row");
+    document.body.classList.remove("editing");
+    if (head.dataset.prod !== "ros") {
+      head.innerHTML = `<th scope="col" id="edit-head" hidden></th><th scope="col" id="rk-head"><span class="hd-lg">ROS Rk</span><span class="hd-sm">Rk</span></th><th scope="col">Player</th><th scope="col" class="pos-col">Pos</th><th scope="col" class="prod-col on"><button class="wk-sort" type="button" data-rk-sort="ros" title="AM's projected points per game for the rest of the season. Click to flip the order.">ROS PPG<span class="rk-proj" aria-hidden="true">proj</span></button></th><th scope="col" class="val val-2">Value</th>`;
+      head.dataset.prod = "ros";
+    }
+    const D = rkExtraData();
+    if (!D.ros) {
+      $("rank-body").innerHTML = `<tr><td class="empty" colspan="5">Loading projections…</td></tr>`;
+      $("rank-count").textContent = "";
+      return;
+    }
+    const spamRk = p => (leagueView() ? LG.adjRank.get(p.id) : p.rank) ?? 1e9;
+    const pool = players.filter(p => EDIT_POS.includes(p.pos) && (posFilter === "ALL" || p.pos === posFilter));
+    let none = 0, outs = 0, backups = 0;
+    const rows = [];
+    pool.forEach(p => { const r = D.ros.get(p.id);
+      if ((r && r.out) || outForSeason(p)) { outs++; return; }   // Out first: an Out player with no projection is out, not "without a projection" (Alan, Dec 8)
+      if (!r || r.v == null) { none++; return; }
+      if (r.backup) { backups++; return; }
+      rows.push({ p, v: r.v, pr: r.rank }); });
+    rows.sort((a, b) => (b.v - a.v) || (spamRk(a.p) - spamRk(b.p)));
+    rows.forEach((r, i) => { r.rank = i + 1; });
+    const top = Math.max(0, ...rows.map(r => r.v));
+    if (RK.dir === "asc") rows.reverse();
+    let list = rows;
+    const filtered = LG.active && LG.ownerFilter !== "all";
+    if (filtered) list = list.filter(r => ownerMatch(r.p));
+    if (query) list = list.filter(r => (r.p.name + " " + r.p.team).toLowerCase().includes(query));
+    const out = list.map(r => {
+      const p = r.p, own = LG.active && LG.ownerOf.get(p.id);
+      const cmpA = CMP.on && p.sleeperId && String(p.sleeperId) === String(PP.sid);
+      const pct = top > 0 ? Math.max(0, r.v) / top * 100 : 0;
+      const sr = spamRk(p), spamTxt = sr < 1e9 ? `AM #${sr}` : "AM —";
+      return `<tr class="player prod${own && own.mine ? " mine" : ""}${CMP.on ? (cmpA ? " cmp-a" : " cmp-row") : ""}" data-id="${p.id}"${CMP.on && !cmpA && p.sleeperId ? ` title="Compare with ${esc(CMP.name)}"` : ""}>
+        <td class="rk">${r.rank}</td>
+        <td><div class="pl-cell">${CMP.on && p.sleeperId ? (cmpA ? `<span class="cmp-pick a" title="Player A">A</span>` : `<button class="cmp-pick" type="button" data-cmp-pick="${esc(p.sleeperId)}" aria-label="Compare ${esc(p.name)} with ${esc(CMP.name)}"></button>`) : ""}${face(p.sleeperId, p.name)}<div class="pl-text">${nameLink(p.sleeperId, p.name)}${nflMark(p.team)}${ownerTag(p)}</div></div></td>
+        <td class="pos-col"><span class="pos ${esc(p.pos)}">${esc(posLabel(p))}</span>${posFilter === "ALL" && p.tier ? tierTag(p) : ""}<span class="spam-rk" title="${leagueView() ? "League-adjusted AM rank" : "AM Board rank"}">${spamTxt}</span></td>
+        <td class="prod-col"><div class="prodbar proj" style="--c: var(--${p.pos.toLowerCase()}, var(--ink))" title="${esc(`Projected ${fp(r.v)} points per game for the rest of the season (${D.scoring})`)}"><div class="track"><div class="fill" style="width:${pct.toFixed(1)}%"></div></div><span class="pnum">${fp(r.v)}</span><span class="psub">Proj · ${esc(p.pos)}${r.pr}</span></div></td>
+        <td class="val val-2" data-hc="am:${p.id}" data-hc-side="left"><span class="num-2">${p.hasValue === false ? "—" : fmt(dv(p))}</span></td>
+      </tr>`;
+    });
+    $("rank-body").innerHTML = out.length ? out.join("") :
+      `<tr><td class="empty" colspan="5">${query ? `No players match “${esc(query)}”.` : "No projected players here."}</td></tr>`;
+    const notes = [`${list.length} player${list.length === 1 ? "" : "s"} · ROS PPG, AM's rest-of-season projection in ${D.scoring}`];
+    if (backups) notes.push(`${backups} backup quarterback${backups === 1 ? "" : "s"} not ranked (${backups === 1 ? "his number assumes" : "their numbers assume"} a start)`);
+    if (outs) notes.push(`${outs} out for the season`);
+    if (none) notes.push(`${none} without a projection`);
+    notes.push("AM-ranked players only");
+    $("rank-count").textContent = notes.join(" · ");
     updateEditorBar();
     queueRail();
     if ($("player-modal").open) markCurrent();
@@ -9888,7 +10104,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     renderOvCheck();
     if (RV && RV.open) renderReview();
     $("editor-bar").hidden = !editorShown();
-    $("ed-reveal-wrap").hidden = !editor.on || editorShown() || (leagueView() && !EDIT_POS.includes(posFilter)) || prodOn() || mkOn() || wkOn();
+    $("ed-reveal-wrap").hidden = !editor.on || editorShown() || (leagueView() && !EDIT_POS.includes(posFilter)) || prodOn() || rosOn() || mkOn() || wkOn();
     if (!editor.on || savedCsv == null) return;
     const n = changedRows().length, local = Object.keys(localEdits).length;
     $("eb-who").textContent = editor.login ? "@" + editor.login : "";
@@ -9933,7 +10149,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   function boardLocalCount(b) { try { return Object.keys(JSON.parse(localStorage.getItem(boardKey("spm_local_edits", b)) || "{}") || {}).length; } catch (e) { return 0; } }
   function renderBoardSwitch() {
     const w = $("ed-switch-wrap"); if (!w) return;
-    const rb = rankBoard(), show = editor.on && rb !== ACTIVE_BOARD && (!leagueView() || EDIT_POS.includes(posFilter)) && !prodOn() && !mkOn() && !wkOn()
+    const rb = rankBoard(), show = editor.on && rb !== ACTIVE_BOARD && (!leagueView() || EDIT_POS.includes(posFilter)) && !prodOn() && !rosOn() && !mkOn() && !wkOn()
       && (!EDIT_PHONE.matches || !!editor.token || editReveal || DIAG_DEBUG);
     w.hidden = !show; if (!show) return;
     const n = savedCsv == null ? 0 : changedRows().length, saved = boardLocalCount(rb), b = $("ed-switch");
@@ -12439,9 +12655,17 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     const get = async url => { try { const r = await fetch(url); return r.ok ? r.json() : null; } catch (e) { return null; } };
     if (!slPlayers) slPlayers = (await get("data/sleeper_players.json")) || {};
     if (!comps) { comps = await get("data/curve_components.json"); if (comps && ACTIVE_BOARD.model) nativeRaw(players, ACTIVE_BOARD); }
-    if (!PROJ_WEEKLY) { const pj = (await get("data/projections.json")) || {}; PROJ_WEEKLY = pj.ppg || {}; PROJ_ROS = pj.f || {}; PROJ_LINE = pj.line || {}; PROJ_LINE4 = pj.line4 || {}; PROJ_AT = pj.updated || ""; }
-    if (!ROLES) { const rj = await get("data/roles.json"); setRoles(rj ? rj.players : {}, rj ? rj.updated || "" : ""); if (rolesNote()) console.warn("Adequate: " + rolesNote()); }
+    if (!PROJ_WEEKLY) await loadProjFile();
+    if (!ROLES) await loadRolesFile();
   }
+  /* The projections and depth-chart roles, each fetched once and shared: loadStatic above, and the Rankings board's
+     ROS PPG column, which needs these two files but not the league files (Dec 8). */
+  const getJson = async url => { try { const r = await fetch(url); return r.ok ? r.json() : null; } catch (e) { return null; } };
+  let projLoad = null, rolesLoad = null;
+  const loadProjFile = () => projLoad || (projLoad = getJson("data/projections.json").then(pj => { if (PROJ_WEEKLY) return; pj = pj || {};
+    PROJ_WEEKLY = pj.ppg || {}; PROJ_ROS = pj.f || {}; PROJ_LINE = pj.line || {}; PROJ_LINE4 = pj.line4 || {}; PROJ_AT = pj.updated || ""; }));
+  const loadRolesFile = () => rolesLoad || (rolesLoad = getJson("data/roles.json").then(rj => { if (ROLES) return;
+    setRoles(rj ? rj.players : {}, rj ? rj.updated || "" : ""); if (rolesNote()) console.warn("Adequate: " + rolesNote()); }));
 
   /* League summaries */
   function lineupOf(league) {
@@ -16197,10 +16421,18 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     return { ...g, kind: "upcoming", text: kickoffText(row[3], row[6]).replace(/^(\w+), \w+ \d+/, "$1").replace(/ ET$/, "") };
   }
   // His fantasy points in a given week of this season (league scoring), or null if he has no stat line that week
+  // Reads that one week's line (Dec 8: the board asks for every ranked player on each render, and building each
+  // player's whole season log for one game cost ~5 ms a render). Same answer as seasonLog's entry for the week:
+  // SPM.weekPointsCheck() compares the two for every player and week (tests/board_columns_check.py).
   function weekPoints(sid, pos, week) {
-    const log = sid ? seasonLog(STATS_SEASONS[0], sid, pos) : null, g = log && log.games.find(x => x.w === week);
-    return g ? g.pts : null;
+    const d = statsCache[STATS_SEASONS[0]], pl = sid && d && d.players[sid];
+    if (!pl) return null;
+    const wi = d.cols.indexOf("w"), a = pl.g.find(x => x[wi] === week);
+    if (!a) return null;
+    const g = {}; d.cols.forEach((c, i) => { g[c] = a[i]; });
+    return enteredGame(g) ? gamePoints(g, pos || pl.p, scoringNow()) : null;
   }
+  const weekPointsSlow = (sid, pos, week) => { const log = sid ? seasonLog(STATS_SEASONS[0], sid, pos) : null, g = log && log.games.find(x => x.w === week); return g ? g.pts : null; };
   const mxKey = (id, w) => id + "|" + w;
   // every score Sleeper reports for a week, in a fixed order: equal strings = nothing changed
   const mxSig = list => JSON.stringify((list || []).map(m => [m.roster_id, m.matchup_id, m.points, m.custom_points, m.starters_points,
@@ -17801,8 +18033,8 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       if (!has) RK.n = saved.sort === "l3" ? 3 : 5;
       saved.sort = "recent";
     }
-    if (!saved || !(PROD_MODES[saved.sort] || MK_MODES[saved.sort] || Number.isInteger(saved.week))) return;
-    if (PROD_MODES[saved.sort] || MK_MODES[saved.sort]) RK.sort = saved.sort;
+    if (!saved || !(PROD_MODES[saved.sort] || MK_MODES[saved.sort] || saved.sort === "ros" || Number.isInteger(saved.week))) return;
+    if (PROD_MODES[saved.sort] || MK_MODES[saved.sort] || saved.sort === "ros") RK.sort = saved.sort;
     RK.dir = saved.dir === "asc" ? "asc" : "desc";
     if (Number.isInteger(saved.week) && saved.week >= 0 && saved.week <= 22) { RK.week = saved.week; RK.wsort = WK_STATS[saved.wsort] || saved.wsort === "rppg" ? saved.wsort : "pts"; }
     RK.min = [0, 2, 3, 4].includes(saved.min) ? saved.min : null;
@@ -22118,6 +22350,12 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     } finally { Object.assign(PWR, keep); }
   };
   if (window.__SPM_TEST_HOOKS === true) SPM.roomSlots = (slots, pos) => roomSlots(slots, pos);   // players a room counts in full for a lineup (tests)
+  if (window.__SPM_TEST_HOOKS === true) SPM.weekPointsCheck = () => {   // weekPoints against the season log, every player and week
+    const d = statsCache[STATS_SEASONS[0]]; let n = 0; const bad = [];
+    Object.keys((d && d.players) || {}).forEach(sid => { for (let w = 1; w <= 18; w++) { const a = weekPoints(sid, null, w), b = weekPointsSlow(sid, null, w); n++; if (a !== b) bad.push([sid, w, a, b]); } });
+    players.forEach(p => { if (!p.sleeperId) return; for (let w = 1; w <= 18; w++) { const a = weekPoints(p.sleeperId, p.pos, w), b = weekPointsSlow(p.sleeperId, p.pos, w); n++; if (a !== b) bad.push([p.sleeperId, w, a, b]); } });
+    return { n, bad: bad.slice(0, 10) };
+  };
   if (window.__SPM_TEST_HOOKS === true) SPM.setRoles = (map, at) => setRoles(map, at);   // swap the roles file in tests
   // one team's 3-team read (what it receives vs what it sends, values as numbers) next to the 2-team read of the same
   // packages, with the floor of the board (tests of the Oct 14 3-team alignment)
@@ -22571,6 +22809,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     loadStatic().then(() => { renderLeagueAll(); showTab((location.hash || "#rankings").slice(1)); });
   }
   syncFmtUrl();
+  rkBoot = true;   // the board's This week / ROS PPG cells may read the data loaders from here on
 
   rebuild();   // show any edits saved in this browser
   renderLeagueUI();   // header settings chip and the rankings view row
