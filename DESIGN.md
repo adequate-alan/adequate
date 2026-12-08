@@ -225,9 +225,11 @@ These are the shared primitives (the "Shared components" block at the end of the
 - **Don't** add a second accent color, gradients, glows, decorative icons, or cards nested in cards.
 - **Don't** use red for ordinary data or warnings.
 - **Don't** hide essential information behind hover only, or truncate a name mid-word.
-- **Don't** redesign a page wholesale; improve it incrementally and record the decision in `CLAUDE.md` §10.
+- **Don't** redesign a page wholesale; improve it incrementally and record the decision in its `docs/claude/10-features/` file.
 
 ## Motion and interaction standard
+
+Alan's standing design preferences (button feedback states, motion restraint never dropping feedback), the open recommendations and the QA additions are in `docs/claude/design-knowledge.md`. Where they conflict with a rule here, that file lists the conflict; this file stays the rule until Alan approves the change.
 
 From the 30-principle UI/UX audit (Dec 7, 2026). These rules are shared by Adequate, Draft Assistant and the portfolio; the site block after them overrides where it says so.
 
@@ -235,7 +237,7 @@ From the 30-principle UI/UX audit (Dec 7, 2026). These rules are shared by Adequ
 - **No artificial delay.** Nothing waits before it responds: no anticipation wind-ups, no stagger on data, no delay on a primary result. A secondary element may finish after the primary one (at most 60ms).
 - **Committing actions confirm in place** (Dec 7, action-by-action review). An action that commits something (lock, pin, add to a trade) confirms on the thing that changed, within 600ms (`--dur-confirm`), and the change itself applies at once. Actions that only select, sort, filter or search stay instant. Removing something never animates. No stagger on tables, and no bounce, anticipation, squash or delay. Reduced motion turns every confirmation off.
 - **Arrive with a strong ease-out, leave faster with an ease-in.** Arrival `cubic-bezier(.16,1,.3,1)`; exit `cubic-bezier(.4,0,1,1)` at about 70% of the arrival; on-screen moves and crossfades `cubic-bezier(.4,0,.2,1)`.
-- **Durations:** hover 100ms, selection 140ms, menus and popovers at most 140ms in and 90ms out, panels at most 220ms in and 160ms out, theme 200ms. Never over 250ms for anything opened repeatedly.
+- **Durations:** hover 100ms, selection 140–180ms (the sliding highlight is 180ms), menus and popovers at most 140ms in and 90ms out, panels at most 220ms in and 160ms out, theme 200ms. Never over 250ms for anything opened repeatedly.
 - **Come from somewhere.** A menu, popover or overlay arrives from its trigger and leaves toward it. Nothing scales from 0: start at 0.95 or more, or at the source element's own size.
 - **No bounce, squash, arcs or rubber-banding.** Scroll overscroll stays native.
 - **The theme switch is one crossfade** through View Transitions, never a transition on every element.
@@ -250,10 +252,11 @@ From the 30-principle UI/UX audit (Dec 7, 2026). These rules are shared by Adequ
 - **Menus:** 120ms in, 3px from the trigger; 80ms fade out. **Drawer:** 180ms in and an instant close, because the Compare and swap flows depend on it. The phone sheet behaves the same.
 - **Theme:** the existing 200ms View Transition, unchanged.
 - **Confirmations:** `rowFlash` for edits. In the trade calculator a player new to a side rises 4px and fades in over `--dur-pop`, with a `--fill-2` tint that fades over `--dur-confirm`. A side total that changes after its first draw gets one neutral fill flash; the first draw, an unchanged total and removals never animate. Neutral colors only, never the brand red.
-- **Buttons:** primary buttons press to 0.97; rows, chips and tabs never move.
+- **Buttons:** every `.btn` presses to 0.97 (100ms in, 160ms back; since video 4 rule 2, Dec 7); rows, chips and tabs never move.
 - **Opening things**: whatever opens fades in over `--dur-pop` (120ms, opacity only): details sections, Power Rankings teams, Rosters rows, Trade Finder full analysis and trade history. Closing stays instant.
 - **Toast:** rises in over `--dur-pop`; it still hides at once, and an inert copy fades out over `--dur-pop-out`.
 - **Phone Player sections sheet:** rises in over `--dur-panel` while its scrim fades; it closes instantly.
+- **Also shipped Dec 7 (video 4 rules 1–6, 8):** menus and hover cards grow from .97 at the trigger side; `shakeEl` on a failed submit (±4px, 240ms, once, never while typing; the message stays); Rosters ‹ › slide 14px over 160ms; opened sections grow over 180ms; the trade meter fills with `scaleX`; a 400ms tooltip warm window (`HC.warmUntil`). Details in `docs/claude/10-features/themes.md`.
 - **Reduced motion:** removes all transitions and animations, including the sliding selection, the section fade, the opening fades, the toast and the sheet.
 - **Never:** stagger on the board, Week view, Waiver Wire, Trade Finder or any table; animation on value changes, sorts or drag beyond what exists.
 

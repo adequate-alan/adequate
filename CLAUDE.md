@@ -82,7 +82,7 @@ The full text of these sections moved, word for word, into topic files on Dec 7,
 | 10 | Features and the decisions behind them | `docs/claude/10-features/` (one file per feature, below) | changing that feature |
 | 11 | Known limitations and unfinished work | `docs/claude/11-known-limitations.md` | planning new work |
 
-§10 by feature: `general.md` (format labels, class names, responsive fixes, hover cards, player identity layout, phone widths, main nav) · `rankings-tab.md` · `editor.md` (with review tools) · `ranking-history.md` · `player-modal.md` (with the player props contract) · `roles.md` · `nfl-game-status.md` · `my-team.md` · `league-hub.md` · `trade-calculator.md` · `trade-finder.md` · `market-edge.md` · `themes.md`. Visual design rules, the motion standard and the design workflow are in `DESIGN.md`.
+§10 by feature: `general.md` (format labels, class names, responsive fixes, hover cards, player identity layout, phone widths, main nav) · `rankings-tab.md` · `editor.md` (with review tools) · `ranking-history.md` · `player-modal.md` (with the player props contract) · `roles.md` · `nfl-game-status.md` · `my-team.md` · `league-hub.md` · `trade-calculator.md` · `trade-finder.md` · `market-edge.md` · `themes.md`. Visual design rules, the motion standard and the design workflow are in `DESIGN.md`. Alan's standing design preferences, open design recommendations and QA additions are in `docs/claude/design-knowledge.md`: read it with `DESIGN.md` before UI work.
 
 ## 13. Working agreement for AI assistants
 
