@@ -59,6 +59,7 @@
       "production_check",
       "recent_ppg_check",
       "search_positions_check",
+      "phone_filter_check",
       "week_stats_check",
       "roster_fit_check",
       "package_model_check",
@@ -72,6 +73,8 @@
       "nav_check",
       "find_leagues_button_check",
       "tab_switch_check",
+      "finder_cache_check",
+      "waiver_render_check",
       "trade_history_check",
       "power_rank_check",
       "trade_target_check",
@@ -135,6 +138,7 @@
       "production_check": 59,
       "recent_ppg_check": 60,
       "search_positions_check": 45,
+      "phone_filter_check": 45,
       "flock_manager_check": 58,
       "drag_scroll_check": 49,
       "drawer_check": 42,
@@ -192,6 +196,8 @@
       "nav_check": 150,
       "find_leagues_button_check": 15,
       "tab_switch_check": 30,
+      "finder_cache_check": 90,
+      "waiver_render_check": 45,
       "auto_step_check": 70
     },
     "exclusive": [

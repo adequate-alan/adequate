@@ -308,6 +308,8 @@ with sync_playwright() as p:
     for theme in ("dark", "light"):
         for w, h in ((1440, 900), (390, 844)):
             pg = page({"spm_rk_sort": {"sort": "recent", "min": 0, "dir": "desc", "pos": "ALL"}, "spm_rk_recent": "8"}, w=w, h=h, theme=theme, scale=2 if SHOTS else 1)
+            if w <= 560:  # phones fold Week and Sort behind Sort & filter (phone_filter_check)
+                pg.click("#rk-more"); pg.wait_for_timeout(150)
             over = pg.evaluate("() => document.documentElement.scrollWidth - document.documentElement.clientWidth")
             vis = pg.evaluate("() => { const r = document.getElementById('rk-n-wrap').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth + 0.5 && r.width > 0; }")
             hit = pg.evaluate("() => ['rk-n-dec', 'rk-n-inc'].map(i => { const r = document.getElementById(i).getBoundingClientRect(); return Math.min(r.width, r.height); })")
