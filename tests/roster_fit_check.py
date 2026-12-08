@@ -350,7 +350,9 @@ with sync_playwright() as p:
         pg.evaluate("() => { const b = document.querySelector('[data-th-copy]'); b && b.click(); }"); pg.wait_for_timeout(300)
         info = pg.evaluate("""() => { const h = document.getElementById('tc-hist');
           return { text: h.hidden ? '' : h.textContent.replace(/\\s+/g, ' ').trim(), approx: h.classList.contains('approx'),
-                   bad: [...h.querySelectorAll('.th-checks .bad')].map(e => e.textContent.trim()), report: window.__thReport || '' }; }""")
+                   bad: [...h.querySelectorAll('.th-checks .bad')].map(e => e.textContent.trim()), report: window.__thReport || '',
+                   fb: (h.querySelector('[data-th-copy]') || {}).dataset ? h.querySelector('[data-th-copy]').dataset.fb : '',
+                   fbLabel: (() => { const b = h.querySelector('[data-th-copy]'); const v = b && [...b.querySelectorAll('.fb-st')].find(x => getComputedStyle(x).visibility === 'visible'); return v ? v.textContent : ''; })() }; }""")
         return pg, info
     for mode in ("simple", "busy"):
         pg, info = open_past(mode)
@@ -368,6 +370,7 @@ with sync_playwright() as p:
         rep = info["report"]
         ok("Team Alpha received: Chuba Hubbard, Dalton Kincaid" in rep and "Rebuild: all checks passed" in rep and "!!" not in rep and "starters before:" in rep,
            f"[{mode}] Copy report: the record, the checks, the rebuilt rosters and the lineups ({len(rep)} chars)")
+        ok((info["fb"], info["fbLabel"]) in (("done", "Copied"), ("fail", "Couldn't copy")), f"[{mode}] Copy report says the outcome on the button (Dec 8, F6): {info['fb']} {info['fbLabel']!r}")
         if mode == "simple":
             meta = pg.evaluate("() => ['A', 'B'].map(x => [...document.querySelectorAll('#roster-' + x + ' .tc-pl-meta')].map(e => e.textContent.replace(/\\s+/g, ' ').trim()))")
             strip = pg.evaluate("() => document.getElementById('teamroster-A').textContent")
