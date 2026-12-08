@@ -99,9 +99,16 @@ with sync_playwright() as p:
         if pg.evaluate("document.documentElement.dataset.theme") != t: pg.click("#theme-toggle"); pg.wait_for_timeout(250)
 
     # every breakpoint boundary, no league / a league / a long name with a long format; both themes on each page
+    # one page per league and device class (touch phones / desktop), resized through the widths: media queries follow
+    # the viewport, and a fresh page per width added minutes without covering more
     for lid in (None, "L1", "L2"):
+        pg = None
         for w in WIDTHS:
-            pg = page(w, "dark", lid)
+            if pg is None or (w <= 760) != (pg.viewport_size["width"] <= 760):
+                if pg: pg.context.close()
+                pg = page(w, "dark", lid)
+            else:
+                pg.set_viewport_size({"width": w, "height": 900}); pg.wait_for_timeout(120)
             tag = f"{'no league' if not lid else 'long league + long format' if lid == 'L2' else 'league'} {w}px"
             for t in ("dark", "light"):
                 theme_to(pg, t)
@@ -115,7 +122,7 @@ with sync_playwright() as p:
                 ok(b[0] <= b[1] and b[2], f"{tag}: M17 the board fits and the value is whole ({b})")
             if SHOTS and w in (320, 390, 1100, 1280, 1440, 1920):
                 os.makedirs(SHOTS, exist_ok=True); pg.screenshot(path=os.path.join(SHOTS, f"nav_{lid or 'N'}_{w}.png"), clip={"x": 0, "y": 0, "width": w, "height": 200})
-            pg.context.close()
+        pg.context.close()
 
     if FIT_ONLY:
         br.close(); srv.shutdown()
