@@ -4971,6 +4971,23 @@ td.rk, .valbar .num, .num-btn, .num-2, .rail-v, .mx-score { font-weight: 700; fo
 #panel-rankings .controls .rk-sort { order: 2; margin: 0; }
 #panel-rankings .controls .ctl-right { order: 3; display: flex; align-items: center; margin: 0 0 0 auto; gap: 12px; }
 #panel-rankings .controls .search { margin: 0; }
+/* Sort & filter (phones only, H3): the button sits at the end of the chips row, the summary line under it */
+.rk-more, .rk-sum { display: none; }
+@media (max-width: 560px) {
+  #panel-rankings .controls #pos-chips { flex: 1 1 auto; min-width: 0; }
+  #panel-rankings .controls .rk-more:not([hidden]) { order: 1; flex: none; display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 10px; border: 1px solid transparent; border-radius: var(--r-sm, 6px);
+    background: var(--fill-1); color: var(--text-secondary); font: 600 0.76rem/1 var(--font-body); white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  #panel-rankings .controls .rk-more:hover { background: var(--fill-2); }
+  #panel-rankings .controls .rk-more:focus-visible { outline: 2px solid var(--focus-line); outline-offset: 2px; }
+  #panel-rankings .controls .rk-more[aria-expanded="true"] { color: var(--text-strong); }
+  #panel-rankings .controls .rk-more svg { transition: transform var(--dur-fast, 120ms) var(--ease-out, ease-out); }
+  #panel-rankings .controls .rk-more[aria-expanded="true"] svg { transform: rotate(180deg); }
+  #panel-rankings .controls .rk-sum:not([hidden]) { order: 1; display: block; flex: 1 0 100%; min-width: 0; margin: -2px 0 0; padding: 0 2px; font-size: 0.7rem; line-height: 1.3; color: var(--muted);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #panel-rankings .controls .rk-sum b { font-weight: 650; color: var(--text-strong); }
+  #panel-rankings .controls:not(.rk-open) > .rk-sort, #panel-rankings .controls:not(.rk-open) #owner-filter-wrap { display: none; }
+}
+@media (max-width: 560px) and (prefers-reduced-motion: reduce) { #panel-rankings .controls .rk-more svg { transition: none; } }
 #pos-chips { display: flex; gap: 0; padding: 0; background: none; border: 0; border-radius: 0; }
 #pos-chips .chip-btn { height: 36px; padding: 0 11px; border-radius: 0; font-size: 0.84rem; background: none; box-shadow: none; transition: color .16s var(--ease); }
 #pos-chips .chip-btn::after { left: 11px; right: 11px; bottom: 2px; height: 2px; border-radius: 2px; box-shadow: none; }
@@ -5673,6 +5690,8 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     </div>
     <div class="controls">
       <div class="chips" id="pos-chips" role="group" aria-label="Filter by position"></div>
+      <button class="rk-more" id="rk-more" type="button" aria-expanded="false" aria-controls="rk-sort-wrap owner-filter-wrap">Sort &amp; filter<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <p class="rk-sum" id="rk-sum"></p>
       <label class="owner-filter rk-board-lab" id="rk-board-lab"><span>Board</span>
         <select class="select" id="rk-board" aria-label="Which AM board to show"></select>
       </label>
@@ -7472,7 +7491,34 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   const MV = { id: null, mode: "overall", btn: null };   // Move to rank: the open popover's player (see mvOpen)
   // Another board on the Rankings tab (AM PPR): drawn with that board's players in place, read-only (no editor, no
   // movement arrows: it has no history yet); the editor bar and rail are drawn for it afterwards
+  /* Phones (Alan, Dec 8, UI/UX audit H3): Week, Sort and Show fold behind one "Sort & filter" button beside the
+     position chips, so the first player starts two rows higher; the line under it always says what is in effect
+     ("Full season · AM Rank · All players"), with anything that isn't the default in stronger text. The controls are
+     the same ones, shown in place when the button is open: nothing is duplicated and no setting changes by folding.
+     Wider screens never see the button (CSS). Open or closed is kept for the page only. */
+  let rkFoldOpen = false;
+  function rkFoldSync() {
+    const btn = $("rk-more"), sum = $("rk-sum"); if (!btn) return;
+    const wk = RK.week != null, sortOff = $("rk-sort-wrap").hidden, of = $("owner-filter"), showOn = !$("owner-filter-wrap").hidden && of && of.options.length > 0;
+    const txt = sel => { const o = sel && sel.selectedOptions && sel.selectedOptions[0]; return o ? o.textContent.trim() : ""; };
+    const parts = [];
+    if (!sortOff) {
+      parts.push([wk ? txt($("rk-week")).replace(/ · (now|proj)$/, "") : "Full season", wk]);
+      let s = wk ? txt($("rk-wsort")) : txt($("rk-sort")), on = wk ? RK.wsort !== "pts" : RK.sort !== "spam";
+      if (!wk && RK.sort === "recent" || recentWk()) s = `Last ${RK.n} PPG`;
+      if ((on || wk) && RK.dir === "asc") s += ", low to high";
+      parts.push([s, on || (wk && RK.dir === "asc")]);
+    }
+    if (showOn) parts.push([txt(of), of.value !== "all"]);
+    btn.hidden = !parts.length; sum.hidden = !parts.length;
+    const html = parts.map(([t, on]) => (on ? `<b>${esc(t)}</b>` : esc(t))).join(" · ");
+    if (sum._html !== html) { sum.innerHTML = html; sum._html = html; }
+    btn.setAttribute("aria-expanded", rkFoldOpen ? "true" : "false");
+    btn.closest(".controls").classList.toggle("rk-open", rkFoldOpen);
+  }
+  $("rk-more").addEventListener("click", () => { rkFoldOpen = !rkFoldOpen; rkFoldSync(); });
   function renderRankings() {
+    rkFoldSync();
     const rb = rankBoard();
     if (rb === ACTIVE_BOARD) return renderRankingsIn();
     if (DRAG_STATE.on) { DRAG_STATE.pending = true; return; }
