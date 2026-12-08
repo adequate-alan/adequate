@@ -68,6 +68,7 @@
       "playoff_odds_check",
       "playoff_scenarios_check",
       "refresh_feedback_check",
+      "find_leagues_button_check",
       "trade_history_check",
       "power_rank_check",
       "trade_target_check",
@@ -184,6 +185,7 @@
       "playoff_odds_check": 25,
       "playoff_scenarios_check": 60,
       "refresh_feedback_check": 30,
+      "find_leagues_button_check": 15,
       "auto_step_check": 70
     },
     "exclusive": [

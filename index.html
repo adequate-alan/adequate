@@ -5956,7 +5956,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       <p class="signin-error" id="sd-error" role="alert"></p>
       <div class="signin-actions">
         <button class="btn" id="sd-cancel" type="button">Cancel</button>
-        <button class="btn primary" id="sd-find" type="submit">Find my leagues</button>
+        <button class="btn primary fb-btn" id="sd-find" type="submit" data-fb-key="sd-find" data-fb="idle"><span class="fb-st" data-s="idle"><span>Find my leagues</span></span><span class="fb-st" data-s="busy"><svg class="fb-ic fb-spin" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 8A5.5 5.5 0 1 1 8 2.5"/></svg><span>Finding…</span></span></button>
       </div>
     </form>
   </div>
@@ -13240,18 +13240,22 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     e.preventDefault();
     const name = $("sd-username").value.trim();
     if (!name) { $("sd-error").textContent = "Enter your Sleeper username."; return; }
-    $("sd-find").disabled = true; $("sd-error").textContent = "Looking up your Sleeper account…";
-    try {
-      const user = await slGet(`/user/${encodeURIComponent(name)}`);
-      if (!user || !user.user_id) throw new Error(`No Sleeper account named “${name}”. Check the spelling.`);
-      const state = await slGet("/state/nfl");
-      const season = String(state.league_season || state.season);
-      const leagues = (await slGet(`/user/${user.user_id}/leagues/nfl/${season}`)) || [];
-      pending = { user, season, leagues };
-      $("sd-error").textContent = "";
-      showLeaguePicker(user, season, leagues);
-    } catch (err) { $("sd-error").textContent = err.message; }
-    finally { $("sd-find").disabled = false; }
+    // the button reads "Finding…" while it looks (Alan, Dec 8, F8); the league list or the error line is the result, so no result state
+    if (fbState("sd-find") === "busy") return;
+    $("sd-error").textContent = "Looking up your Sleeper account…";
+    fbRun("sd-find", async () => {
+      try {
+        const user = await slGet(`/user/${encodeURIComponent(name)}`);
+        if (!user || !user.user_id) throw new Error(`No Sleeper account named “${name}”. Check the spelling.`);
+        const state = await slGet("/state/nfl");
+        const season = String(state.league_season || state.season);
+        const leagues = (await slGet(`/user/${user.user_id}/leagues/nfl/${season}`)) || [];
+        pending = { user, season, leagues };
+        $("sd-error").textContent = "";
+        showLeaguePicker(user, season, leagues);
+      } catch (err) { $("sd-error").textContent = err.message; }
+      return null;
+    });
   });
   $("sd-leagues").addEventListener("click", async e => {
     const b = e.target.closest("[data-league]");
