@@ -57,6 +57,17 @@ stamp = next(st for st in bsteps if st.get("name") == "Stamp the build ID")
 ok(bnames.index("Stamp the build ID") < next(i for i, n in enumerate(bnames) if "upload-pages-artifact" in n)
    and "release_fingerprint.py --page" in stamp["run"] and "n != 1" in stamp["run"] and stamp.get("if") == "steps.head.outputs.current == 'true'",
    "The build job stamps BUILD_ID (exactly one placeholder, a 12-hex page hash) before uploading the site")
+up = next(st for st in bsteps if "upload-pages-artifact" in str(st.get("uses", "")))
+stage_i = bnames.index("Stage the site's runtime files")
+ok(up.get("with", {}).get("path") == "_site" and bnames.index("Stamp the build ID") < stage_i < bnames.index(up.get("uses"))
+   and "site_files.py --stage _site" in bsteps[stage_i]["run"],
+   "The build uploads only the staged runtime files (_site), after the BUILD_ID stamp, never the whole checkout")
+sys.path.insert(0, os.path.join(ROOT, "tests")); import site_files
+bad, missing = site_files.check()
+ok(not bad and not missing, f"Every local file index.html / legal.html load is in the deployed set ({bad + missing or 'all present'})")
+ok(not site_files.served("docs/x.md") and not site_files.served("tests/run_ci.py") and not site_files.served("CLAUDE.md")
+   and site_files.served("data/stats/${season}.json") and "pipeline/x.json" in site_files.local_refs('fetch("pipeline/x.json")'),
+   "The deployed set leaves out docs, tests and CLAUDE.md, and a fetch outside it would be caught")
 ok(wf["permissions"] == {"contents": "read"}, "Default permissions are read-only")
 ok(jobs["refresh"]["permissions"] == {"contents": "write"} and jobs["deploy"]["permissions"] == {"pages": "write", "id-token": "write"}
    and jobs["plan"]["permissions"] == {"contents": "read", "actions": "read", "pull-requests": "read"} and jobs["verify"]["permissions"] == {"contents": "read"}
