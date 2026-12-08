@@ -265,6 +265,7 @@ with sync_playwright() as p:
     # the editor (AM Board view): the edit column joins, the bands still span every column
     pg.click('#league-controls [data-view="base"]')
     pg.wait_for_timeout(600)
+    pg.click("#rk-rail [data-ed-reveal]"); pg.wait_for_timeout(500)   # a visitor opens it with Edit rankings (H1)
     lay = pg.evaluate(LAYOUT); ed = pg.evaluate(READ)
     ok(lay["editing"] and lay["gm"] and lay["ros"] and lay["cells"] == lay["heads"] == 7 and lay["over"] <= 0, f"1440px with the editor on: both columns beside the edit column, no overflow ({lay})")
     pg.click('#pos-chips button[data-pos="RB"]'); pg.wait_for_timeout(400)
