@@ -237,6 +237,19 @@ with sync_playwright() as p:
     wr = pg.evaluate(READ)
     ok(all(r["pos"].startswith("WR") for r in wr) and [r["psub"] for r in wr][:3] == ["Proj · WR1", "Proj · WR2", "Proj · WR3"], "a position tab ranks that position by ROS PPG")
     pg.click('#pos-chips button[data-pos="ALL"]'); pg.wait_for_timeout(300)
+    # switching views keeps what was chosen and changes no number (Alan, Dec 8): position, search, the ROS sort, then back to AM Rank
+    SNAP = "() => ({ sort: document.getElementById('rk-sort').value, pos: (document.querySelector('#pos-chips button[aria-pressed=\"true\"]') || {}).dataset?.pos, q: document.getElementById('rank-search').value })"
+    pg.click('#pos-chips button[data-pos="WR"]'); pg.wait_for_timeout(300)
+    pg.fill("#rank-search", "an"); pg.wait_for_timeout(350)
+    wrq = pg.evaluate(READ); before = pg.evaluate(SNAP)
+    ok(before["sort"] == "ros" and before["pos"] == "WR" and before["q"] == "an" and 0 < len(wrq) < len(wr), f"WR + a search in the ROS view ({before}, {len(wrq)} rows)")
+    pg.click('.vt-btn[data-view="base"]'); pg.wait_for_timeout(500)
+    ok(pg.evaluate(SNAP) == before and {r["name"]: r["pnum"] for r in pg.evaluate(READ)} == {r["name"]: r["pnum"] for r in wrq}, f"AM Board view: sort, position and search are kept and every projection is the same ({pg.evaluate(SNAP)})")
+    pg.click('.vt-btn[data-view="league"]'); pg.wait_for_timeout(500)
+    back = pg.evaluate(READ)
+    ok(pg.evaluate(SNAP) == before and [(r["name"], r["pnum"], r["amrk"]) for r in back] == [(r["name"], r["pnum"], r["amrk"]) for r in wrq], "back on League-adjusted: the same rows, projections and AM ranks in the same order")
+    pg.fill("#rank-search", ""); pg.wait_for_timeout(350)
+    pg.click('#pos-chips button[data-pos="ALL"]'); pg.wait_for_timeout(300)
     pg.reload(); pg.wait_for_selector("#rank-body tr.player"); pg.wait_for_timeout(1500)
     ok(pg.input_value("#rk-sort") == "ros" and pg.evaluate(READ)[0]["name"] == srt[0]["name"], "the ROS PPG sort is remembered across a reload")
     sel(pg, "rk-sort", "spam")
@@ -293,8 +306,10 @@ with sync_playwright() as p:
         # H2 doesn't touch the Value column: the number may hang a few px left of its own cell (as on main), but it is never cut by the screen, hidden, or run into the position chip
         vc = pg.evaluate("""() => [...document.querySelectorAll('#rank-body tr.player')].filter(tr => { const n = tr.querySelector('.val .num, .val .num-btn, .val .num-2'); if (!n) return false;
           const r = n.getBoundingClientRect(), chip = tr.querySelector('.pos-col .pos').getBoundingClientRect(), cs = getComputedStyle(tr.querySelector('.val'));
-          return r.right > innerWidth + 0.5 || r.width === 0 || n.scrollWidth > n.clientWidth + 1 || cs.overflow !== 'visible' || r.left < chip.right - 3; }).length""")
+          return r.right > innerWidth + 0.5 || r.width === 0 || n.scrollWidth > n.clientWidth + 1 || cs.overflow !== 'visible' || r.left < chip.right + (innerWidth <= 350 ? 4 : -3); }).length""")
         ok(vc == 0 and re.fullmatch(r"\d{1,2},\d{3}", row(ph, NAME["UPCOMING"])["val"] or ""), f"{w}px: every Value number shows in full ({vc} clipped; {row(ph, NAME['UPCOMING'])['val']!r})")
+        key = pg.inner_text("#rank-count")
+        ok("ROS AM's projected points per game" in key.replace("\n", " ") and "if only if he starts" in key and ("F final" in key) == (w <= 350), f"{w}px: the short forms are spelled out under the board, where touch can read them ({key!r})")
         if w == 390: ok(any(x["own"] and "Synthetic Team" in x["own"] for x in ph) and not any(x["own"] and "mgr" in x["own"] and "mgr12" not in x["own"] for x in ph), "390px: the owner line shows the team name")
         shot(pg, f"columns_{w}_{theme}")
         # the point of the layout (Alan, Dec 8: H2 must not cost H3's room): with the reads hidden the rows are the same height

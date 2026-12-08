@@ -4975,6 +4975,7 @@ td.rk, .valbar .num, .num-btn, .num-2, .rail-v, .mx-score { font-weight: 700; fo
 .rk-more, .rk-sum { display: none; }
 @media (max-width: 560px) {
   #panel-rankings .controls #pos-chips { flex: 1 1 auto; min-width: 0; }
+  #panel-rankings .controls .rk-board-lab:not([hidden]) { flex: 1 0 100%; }   /* the Board picker keeps a row of its own at every phone width, so Sort & filter always sits beside the chips (Alan, Dec 8: it wrapped under them at 430px) */
   #panel-rankings .controls .rk-more:not([hidden]) { order: 1; flex: none; display: inline-flex; align-items: center; gap: 6px; height: 40px; margin: -2px 0; padding: 0 12px; border: 1px solid transparent; border-radius: var(--r-sm, 6px);
     background: var(--fill-1); color: var(--text-secondary); font: 600 0.76rem/1 var(--font-body); white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; }
   #panel-rankings .controls .rk-more:hover { background: var(--fill-2); }
@@ -5275,6 +5276,8 @@ td.rk-ros.if b { color: var(--muted); }
 #rank-body .rk-sub-gm { text-align: right; margin-left: -48px; }   /* may reach left under the value, into the free space beside the ROS read */
 #rank-body .rk-sub .rk-g-sub { font-size: inherit; }
 #rank-body .rk-sub abbr { text-decoration: none; }
+.rk-key b { font-weight: 650; color: var(--ink-2); } .rk-key .st-s { display: none; }
+@media (max-width: 350px) { .rk-key .st-s { display: inline; } }
 #rank-body .rk-sub .st-s { display: none; }
 @media (max-width: 350px) { #rank-body .rk-sub .st-l { display: none; } #rank-body .rk-sub .st-s { display: inline; } #rank-body .rk-sub { font-size: 0.62rem; } #rank-body .rk-sub-gm { margin-left: -30px; }
   #rank-body .rk-sub-ros { margin-left: -6px; } #rank-body .rk-sub-ros.if .rk-l-lab { display: none; } }   /* a backup's "17.2 if" drops the label to fit; every other row says ROS */
@@ -5297,6 +5300,10 @@ td.rk-ros.if b { color: var(--muted); }
   #panel-rankings table th.pos-col, #panel-rankings table td.pos-col { width: 56px; } .tier-tag, #rank-body .tier-tag { display: none; }
   #panel-rankings td.val { width: 76px; padding-right: 8px; } #panel-rankings thead th.val { padding-right: 8px; }
 }
+/* 350px and under: a five-figure value ("10,000") ran into the position chip. The photo circle is a little smaller and
+   the value column takes exactly that room, so the value keeps its size and the name keeps its width (Alan, Dec 8) */
+@media (max-width: 350px) { #panel-rankings table td.val { min-width: 54px; }
+  #panel-rankings #rank-body .face { width: 24px; height: 24px; font-size: 0.56rem; } #panel-rankings #rank-body .pl-cell { gap: 5px; } }
 
 /* ---- context rail: the league context card (Updated · Format · Your team) and the Biggest risers / fallers card,
    desktop only; same surface, border and radius as the board ---- */
@@ -7744,6 +7751,8 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     patchRankRows($("rank-body"), out, out.length ? out.join("") :
       `<tr><td class="empty" colspan="${cols}">${query ? `No players match “${esc(query)}”.` : "No ranked players here."}</td></tr>`, editing);
     $("rank-count").textContent = list.length + (posFilter === "PICK" ? " picks" : " players");
+    // phones: the short forms in the rows are spelled out here, where a touch screen can read them (their tooltips need a pointer; Alan, Dec 8)
+    if (X.line) $("rank-count").insertAdjacentHTML("beforeend", `<span class="rk-key"> · <b>ROS</b> AM's projected points per game for the rest of the season · <b>if</b> only if he starts<span class="st-s"> · <b>F</b> final</span></span>`);
     updateEditorBar();
     queueRail();
     if ($("player-modal").open) markCurrent();
@@ -7867,8 +7876,8 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     let none = 0, outs = 0, backups = 0;
     const rows = [];
     pool.forEach(p => { const r = D.ros.get(p.id);
+      if ((r && r.out) || outForSeason(p)) { outs++; return; }   // Out first: an Out player with no projection is out, not "without a projection" (Alan, Dec 8)
       if (!r || r.v == null) { none++; return; }
-      if (r.out) { outs++; return; }
       if (r.backup) { backups++; return; }
       rows.push({ p, v: r.v, pr: r.rank }); });
     rows.sort((a, b) => (b.v - a.v) || (spamRk(a.p) - spamRk(b.p)));
