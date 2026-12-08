@@ -292,10 +292,10 @@ def main():
     # a merge left unresolved must never ship (Dec 8: a suite list in docs was committed with its conflict markers and CI stayed green)
     tracked = subprocess.run(["git", "ls-files", "*.md", "*.html", "*.py", "*.json", "*.yml", "*.js", "*.css"], cwd=ROOT, capture_output=True, text=True).stdout.split("\n")
     marked = []
-    for path in filter(None, tracked):
-        try: text = open(os.path.join(ROOT, path), encoding="utf-8", errors="replace").read()
+    for cm_path in filter(None, tracked):
+        try: cm_text = open(os.path.join(ROOT, cm_path), encoding="utf-8", errors="replace").read()
         except OSError: continue
-        if re.search(r"^(<{7}|>{7}) \S", text, re.M): marked.append(path)
+        if re.search(r"^(<{7}|>{7}) \S", cm_text, re.M): marked.append(cm_path)
     ok(not marked, f"No file holds merge conflict markers ({len(tracked)} files) {marked[:5]}")
 
     # against a base commit
