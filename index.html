@@ -10461,7 +10461,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   function fbBtn(key, labels, attrs = "", cls = "btn") {
     const s = fbState(key), f = FB[key];
     return `<button class="${cls} fb-btn" type="button" ${attrs} data-fb-key="${esc(key)}" data-fb="${s}"${s === "busy" ? ` aria-disabled="true"` : ""}${f && f.msg ? ` title="${esc(f.msg)}"` : ""}>`
-      + Object.keys(labels).map(k => `<span class="fb-st" data-s="${k}">${FB_ICON[k] || ""}<span>${esc(labels[k])}</span></span>`).join("") + `</button>`;
+      + Object.keys(labels).map(k => `<span class="fb-st" data-s="${k}">${FB_ICON[k] || ""}<span>${esc(f && f.s === k && f.label || labels[k])}</span></span>`).join("") + `</button>`;
   }
   function fbPaint(key) {
     const s = fbState(key), f = FB[key];
@@ -10469,6 +10469,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       b.dataset.fb = s;
       if (b.classList.contains("fb-btn")) { if (s === "busy") b.setAttribute("aria-disabled", "true"); else b.removeAttribute("aria-disabled"); }
       if (f && f.msg) b.title = f.msg; else b.removeAttribute("title");
+      if (f && f.label) { const t = b.querySelector(`.fb-st[data-s="${f.s}"] > span:last-child`); if (t) t.textContent = f.label; }   // a result worded at run time ("2 new moves")
     });
   }
   function fbAnnounce(msg) {
@@ -10476,7 +10477,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     if (!r) { r = document.createElement("div"); r.id = "fb-live"; r.className = "sr-only"; r.setAttribute("role", "status"); r.setAttribute("aria-live", "polite"); document.body.appendChild(r); }
     r.textContent = ""; setTimeout(() => { r.textContent = msg; }, 30);   // cleared first, so the same result twice is read twice
   }
-  // run(): resolves to { s: "done" | "same" | "fail", msg } or null (nothing to report: back to idle at once)
+  // run(): resolves to { s: "done" | "same" | "fail", msg, label? } (label: this result's own wording) or null (nothing to report: back to idle at once)
   async function fbRun(key, run) {
     if (fbState(key) === "busy") return;
     const seq = ++fbSeq;
@@ -10485,7 +10486,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     try { r = await run(); } catch (err) { console.error(err); r = { s: "fail", msg: "Something went wrong. Try again." }; }
     if (!FB[key] || FB[key].seq !== seq) return;
     if (!r || !FB_HOLD[r.s]) { delete FB[key]; fbPaint(key); return; }
-    FB[key] = { s: r.s, seq, msg: r.msg || "", until: Date.now() + FB_HOLD[r.s] }; fbPaint(key);
+    FB[key] = { s: r.s, seq, msg: r.msg || "", label: r.label || "", until: Date.now() + FB_HOLD[r.s] }; fbPaint(key);
     if (r.msg) fbAnnounce(r.msg);
     setTimeout(() => { if (FB[key] && FB[key].seq === seq) { delete FB[key]; fbPaint(key); } }, FB_HOLD[r.s]);
   }
@@ -15447,11 +15448,15 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   // so a claim's bidder count is the teams that claimed that player in that run (shown only when 2 or more).
   const txOn = () => currentTab === "league" && (LT.sub === "tx" || LT.sub === "waivers");
   const TX_VERSION = 4;   // bump when the stored transaction shape changes (2: waiver bids), so saved logs reload
+  // resolves to { ok, added } after a request (added: moves whose ids weren't loaded before; changed: anything differs),
+  // { ok: false, error } when Sleeper didn't answer, or undefined when nothing was loaded
   async function loadTrades(force) {
     const d = activeData();
     if (!d || slSource() !== "sleeper") return;
     const id = d.league.league_id;
     if (LT.loading === id) return;
+    const prevIds = new Set((d.tx || []).map(t => t.id)), prevSig = JSON.stringify(d.tx || null);
+    let out;
     if (!force && d.tx && d.txV === TX_VERSION && Date.now() - (d.tradesAt || 0) < 3600e3) return;
     LT.loading = id; LT.error[id] = "";
     if (txOn()) renderLeague();
@@ -15496,9 +15501,11 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       tx.sort((a, b) => b.at - a.at);
       const cur = sl && sl.data && sl.data[id];   // by league id: a background refresh may have replaced the object
       if (cur) { cur.tx = tx; cur.txV = TX_VERSION; cur.txFailed = failedWeeks.sort((a, b) => a - b); cur.trades = tx.filter(t => t.type === "trade"); cur.tradesAt = Date.now(); writeSl(); }
-    } catch (err) { LT.error[id] = err.message || "unknown error"; }
+      out = { ok: true, added: tx.filter(t => !prevIds.has(t.id)).length, changed: JSON.stringify(tx) !== prevSig, partial: failed };
+    } catch (err) { LT.error[id] = err.message || "unknown error"; out = { ok: false, error: LT.error[id] }; }
     finally { if (LT.loading === id) LT.loading = null; }
     if (txOn()) renderLeague();
+    return out;
   }
   function ensureTrades() {
     const d = activeData();
@@ -15785,9 +15792,9 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
         <span class="tx-selects">
           <select class="select" id="tx-week" aria-label="Week"><option value="all">All weeks</option>${weeks.map(w => `<option value="${w}"${String(w) === String(LT.txWeek) ? " selected" : ""}>Week ${w}</option>`).join("")}</select>
           <select class="select" id="tx-team" aria-label="Team"><option value="all">All teams</option>${LG.teams.map(t => `<option value="${t.rosterId}"${String(t.rosterId) === LT.txTeam ? " selected" : ""}>${esc(t.mine ? t.name + " (you)" : t.name)}</option>`).join("")}</select>
-          <button class="btn" type="button" data-th-refresh${loading ? " disabled" : ""}>${loading ? "Loading…" : "Refresh"}</button>
+          ${fbBtn("th-refresh|" + d.league.league_id, { idle: "Refresh", busy: "Refreshing…", done: "Moves updated", same: "Already up to date", fail: "Refresh failed" }, "data-th-refresh")}
         </span></div>`;
-    if (error) return head + `<div class="lg-error"><p>Couldn't load transactions for ${esc(d.league.name)} from Sleeper (${esc(error)}).</p><button class="btn primary" type="button" data-th-refresh>Retry</button></div></div>`;
+    if (error && !d.tx) return head + `<div class="lg-error"><p>Couldn't load transactions for ${esc(d.league.name)} from Sleeper (${esc(error)}).</p><button class="btn primary" type="button" data-th-refresh>Retry</button></div></div>`;
     if (!d.tx) return head + `<p class="empty-note lg-loading">Loading transactions for ${esc(d.league.name)}…</p></div>`;
     const tradeNote = LT.txType === "all" || LT.txType === "trade"
       ? `<p class="method-note">Each trade shows two separate AM verdicts: <b>at trade</b> (the AM values published at or before it: was it fair when it happened?) and <b>today</b> (the same assets at today's values: how it aged). Trades from before AM values existed show today only.</p>` : "";
@@ -16359,7 +16366,15 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     if (full) { const id = full.dataset.thFull; if (LT.tradesFull.has(id)) LT.tradesFull.delete(id); else LT.tradesFull.add(id); renderLeague(); return; }
     const an = e.target.closest("[data-th-analyze]");
     if (an) { analyzeTrade(an.dataset.thAnalyze); return; }
-    if (e.target.closest("[data-th-refresh]")) { const d = activeData(); if (d) LT.error[d.league.league_id] = ""; loadTrades(true); return; }
+    if (e.target.closest("[data-th-refresh]")) { const d = activeData(); if (!d) return; const id = d.league.league_id; LT.error[id] = "";
+      // the button says whether Sleeper had new moves (Alan, Dec 8); a failure keeps the list on screen
+      fbRun("th-refresh|" + id, async () => { const r = await loadTrades(true);
+        if (!r) return null;
+        if (!r.ok) return { s: "fail", msg: `Refresh failed. ${String(r.error).replace(/\.?$/, ".")} The moves on screen are unchanged.` };
+        const part = r.partial ? ` ${r.partial} week${r.partial === 1 ? "" : "s"} didn't load; the rest are current.` : "";
+        if (r.added) return { s: "done", label: `${r.added} new move${r.added === 1 ? "" : "s"}`, msg: `${r.added} new move${r.added === 1 ? "" : "s"} from Sleeper.${part}` };
+        if (r.changed) return { s: "done", msg: `Moves updated from Sleeper.${part}` };
+        return { s: "same", msg: `Already up to date: no new moves on Sleeper since the last check.${part}` }; }); return; }
     if (e.target.closest("[data-lg-retry]")) { renderLeague(); return; }
     const por = e.target.closest("[data-po-route]");   // the odds open how the team gets in, never the row's team page
     if (por) { if (HC.trig === por && HC.sheet) hcClose(); else hcOpen(por, { sheet: !HC_FINE.matches }); return; }

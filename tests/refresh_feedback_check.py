@@ -1,4 +1,4 @@
-"""Refresh scores reports its outcome (Alan, Dec 8): League → Standings → Playoff scenarios, League → Matchups; Update rosters on the league chip.
+"""Refresh scores reports its outcome (Alan, Dec 8): League → Standings → Playoff scenarios, League → Matchups; Update rosters on the league chip; Transactions Refresh.
 
 The button acknowledges the press and then says what Sleeper did: "Refreshing…" with a spinner while the request is
 out, "Scores updated" (green check) only when the week's scores really changed, "Already up to date" (neutral check)
@@ -50,7 +50,7 @@ with sync_playwright() as p:
         SL = {"source": "sleeper", "username": "u1", "userId": "u1", "displayName": "u1", "season": "2026",
               "leagues": [{"id": k, "name": v[0]["name"], "season": "2026", "status": "in_season", "format": ""} for k, v in all_.items()],
               "activeId": lid, "data": {k: {"league": v[0], "users": v[1], "rosters": v[2]} for k, v in all_.items()}, "view": "league"}
-        st = {"pts": 0, "fail": False, "fail_all": False, "bump": 0}
+        st = {"pts": 0, "fail": False, "fail_all": False, "bump": 0, "tx": []}
         st["body"] = lambda lg_id, w: body_for(lg_id, w)
         def body_for(lg_id, w):
             ids = [r["roster_id"] for r in all_[lg_id][2]]
@@ -69,6 +69,9 @@ with sync_playwright() as p:
                 return answer(route, mw.group(1), int(mw.group(2)))
             body = []
             if m and m.group(2) == "/winners_bracket": return route.fulfill(status=404, body="null")
+            elif re.match(r"/league/L\d/transactions/\d+$", path):
+                if st["fail"]: return route.fulfill(status=500, body="oops")
+                body = st["tx"] if path.endswith("/transactions/1") else []
             elif m and st["fail_all"] and m.group(2) == "/rosters": return route.fulfill(status=500, body="oops")
             elif m:
                 body = all_[m.group(1)][{None: 0, "/users": 1, "/rosters": 2}[m.group(2)]]
@@ -247,6 +250,36 @@ with sync_playwright() as p:
         ok(not pg.evaluate("window.__toasts"), f"{tag}: no toasts ({pg.evaluate('window.__toasts')})")
         pg.wait_for_function("document.getElementById('league-chip').dataset.fb === 'idle'", timeout=6000)
         ok(pg.inner_text("#lc-format-text") == fmt0 and pg.get_attribute(CH, "aria-disabled") is None, f"{tag}: back to its format, never aria-disabled")
+    # Transactions Refresh (F3, Dec 8): new moves counted, unchanged, failed (the list stays)
+    def fa(n): return {"transaction_id": f"t{n}", "type": "free_agent", "status": "complete", "leg": 1, "created": 1760000000000 + n, "status_updated": 1760000000000 + n,
+                       "roster_ids": [1], "adds": {"4046": 1}, "drops": None, "settings": None, "metadata": None, "draft_picks": [], "waiver_budget": []}
+    for theme, width in (("dark", 1440), ("light", 390)):
+        tag = f"Transactions {theme} {width}"
+        pg, st = page([league("L1", REC, DIVS)], theme, width)
+        st["tx"] = [fa(1)]
+        pg.click('[data-lsub="tx"]'); TB = ".fb-btn[data-th-refresh]"; pg.wait_for_selector(TB, timeout=20000); pg.wait_for_timeout(800)
+        tstate = lambda: pg.get_attribute(TB, "data-fb")
+        tlabel = lambda: pg.evaluate("s => { const v = [...document.querySelector(s).querySelectorAll('.fb-st')].find(x => getComputedStyle(x).visibility === 'visible'); return v ? v.textContent : ''; }", TB)
+        tgeom = lambda: pg.evaluate("s => { const b = document.querySelector(s).getBoundingClientRect(); return [Math.round(b.width * 10), Math.round(b.height * 10)]; }", TB)
+        ok(tstate() == "idle" and tlabel() == "Refresh", f"{tag}: default reads Refresh ({tlabel()!r})")
+        g0 = tgeom()
+        pg.click(TB); pg.wait_for_function(f"document.querySelector('{TB}').dataset.fb === 'same'", timeout=10000); pg.wait_for_timeout(200)
+        ok(tlabel() == "Already up to date" and "no new moves" in live(pg), f"{tag}: no new moves read Already up to date ({tlabel()!r})")
+        g1 = tgeom()
+        pg.wait_for_function(f"document.querySelector('{TB}').dataset.fb === 'idle'", timeout=4000)
+        st["tx"] = [fa(1), fa(2), fa(3)]
+        pg.click(TB); pg.wait_for_function(f"document.querySelector('{TB}').dataset.fb === 'done'", timeout=10000); pg.wait_for_timeout(200)
+        ok(tlabel() == "2 new moves" and "2 new moves" in live(pg), f"{tag}: new moves counted ({tlabel()!r})")
+        g2 = tgeom()
+        if SHOTS: pg.locator(".tx-filters").screenshot(path=f"{SHOTS}/tx_done_{theme}_{width}.png")
+        pg.wait_for_function(f"document.querySelector('{TB}').dataset.fb === 'idle'", timeout=4000); pg.wait_for_timeout(200)
+        ok(tlabel() == "Refresh", f"{tag}: back to Refresh")
+        st["fail"] = True
+        pg.click(TB); pg.wait_for_function(f"document.querySelector('{TB}').dataset.fb === 'fail'", timeout=20000); pg.wait_for_timeout(200)
+        ok(tlabel() == "Refresh failed" and "unchanged" in live(pg), f"{tag}: failure reads Refresh failed ({live(pg)!r})")
+        ok(pg.locator(".tx-wrap .lg-error").count() == 0, f"{tag}: a failed refresh keeps the list on screen")
+        g3 = tgeom(); st["fail"] = False
+        ok(g0 == g1 == g2 == g3, f"{tag}: no width change ({g0} {g1} {g2} {g3})")
         pg.context.close()
 
     # reduced motion: states still change, nothing transitions or spins
