@@ -12208,7 +12208,12 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     REVALUED.clear(); RECALC_TAG.clear(); hideEdWarn();
     draft = csvToTable(savedCsv); touchDraft = new Map(touchSaved); resetEditSession(); rebuild(); toast("Changes discarded.");
   });
-  $("eb-publish").addEventListener("click", () => { const ps = fbState("eb-publish"); if (ps === "idle" || ps === "fail") publishLive(); });
+  $("eb-publish").addEventListener("click", () => {
+    const ps = fbState("eb-publish"); if (ps !== "idle" && ps !== "fail") return;
+    // lit while it shows a result, but a click then does what a disabled button did: nothing
+    if (ps === "fail" && !editor.saving && (changedRows().length > 0 || (!Object.keys(localEdits).length && !(readPublish() || {}).commit))) return;
+    publishLive();
+  });
   $("eb-discard").addEventListener("click", discardLocal);
   $("eb-signout").addEventListener("click", forgetToken);
 
