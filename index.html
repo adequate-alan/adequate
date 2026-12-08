@@ -21438,6 +21438,61 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
         <button class="btn secondary" type="button" data-tf-target="${esc(x.p.sleeperId)}">See offers</button></article>`).join("") + `</div>${mkCredit(all.srcs)}`;
   }
 
+  /* Trade Finder result cache (Alan, Dec 8, UI/UX audit H13; docs/claude/10-features/trade-finder.md, "Result cache").
+     findTrades / findThree are pure reads of the page's state, and opening the tab, Show more, Full analysis and a
+     sort change all asked for the same search again (~65 ms a time). Their result is kept in memory only (nothing in
+     localStorage) and reused only while EVERY input is unchanged:
+       the world (tfWorldKey): which objects hold the board, the league-adjusted values, the teams and the market read
+       (a rebuild, leagueRecalc or a market / history load replaces them), AND their contents (every player's id,
+       position, tier, source, board value, league-adjusted value and Provisional flag; every roster's players, IR and
+       taxi; the league and the valuation league's settings; the view, depth, boards and bench weight; the calculator's
+       side names, which word each idea's package note). Any difference
+       empties the cache, so nothing is ever reused across leagues, formats, boards, edits or roster moves;
+       the search (tfCached): which search, the player(s), the mode, the starting team and every option.
+     The search is synchronous and the key is read at the moment of each render, so a late answer (the market or the
+     history file arriving) can only make the next render search again, never put an older result back. Nothing in the
+     algorithms changed: a miss runs the same function. Each call gets its own array (renderFinder sorts it in place).
+     Not restored on a hit: LEAGUE_DEPTH as the last runModel left it; every tradeModel caller sets it before reading.
+     window.__SPM_TF_VERIFY = true makes every hit also run the search fresh and compare it with what the kept search
+     returned; window.__SPM_TF_CACHE_OFF = true searches every time (tests/finder_cache_check.py). */
+  const TF_CACHE = { max: 8, world: null, map: new Map(), ids: new WeakMap(), n: 0, hits: 0, misses: 0, clears: 0, verified: 0, mismatch: [] };
+  const tfRef = o => { if (o == null || typeof o !== "object") return String(o); let i = TF_CACHE.ids.get(o); if (!i) TF_CACHE.ids.set(o, i = ++TF_CACHE.n); return "#" + i; };
+  function tfWorldKey() {
+    const d = activeData(), b = LG.board, vl = valueLeague();
+    const mk = typeof MK_READY !== "undefined" && MK_READY ? tfRef(mkAll()) : "off";
+    const refs = [players, byId, LG.teams, LG.adj, LG.ownerOf, d, d && d.rosters, b, CALC_BOARD || ACTIVE_BOARD].map(tfRef).join(",");
+    const flags = [sl && sl.activeId, sl && sl.userId, leagueView(), LG.active, LG.fmtOn, LG.mode, LG.depth, FMT_SRC, VALUE_MODEL.benchWeight, mk,
+                   sideName("A"), sideName("B")].join(",");   // the calculator's side names: runModel words each idea's package note with them
+    const pl = players.map(p => [p.id, p.sleeperId, p.pos, p.posNum, p.tier, p.source, p.value, dv(p), provisionalOn(p, b) ? 1 : 0].join("~")).join("|");
+    const tm = LG.teams.map(t => [t.rosterId, t.mine ? 1 : 0, t.name, (t.roster.players || []).join(","), (t.roster.reserve || []).join(","), (t.roster.taxi || []).join(",")].join("~")).join("|");
+    return [refs, flags, JSON.stringify([d && d.league, vl === (d && d.league) ? 0 : vl]), pl, tm].join("\n");
+  }
+  // what a search returned, as plain data (ids and numbers), to compare a kept result with a fresh one
+  const tfPlain = out => JSON.stringify(out, (k, v) => {
+    if (v instanceof Map) return [...v].map(([a, x]) => [a && a.id != null && typeof a === "object" ? "p" + a.id : a, x]);
+    if (v instanceof Set) return [...v];
+    if (typeof v === "function") return undefined;
+    if (v && typeof v === "object" && v.rosterId != null && v.roster) return "team" + v.rosterId;
+    if (v && typeof v === "object" && v.id != null && v.pos && v.name && k !== "") return "p" + v.id;
+    return typeof v === "number" && !Number.isFinite(v) ? String(v) : v;
+  });
+  function tfCached(name, fn, target, mode, S, opts) {
+    if (window.__SPM_TF_CACHE_OFF === true) return fn(target, mode, S, opts);   // tests: the search as it was, every time
+    const world = tfWorldKey();
+    if (TF_CACHE.world !== world) { TF_CACHE.world = world; TF_CACHE.map.clear(); TF_CACHE.clears++; }
+    const key = JSON.stringify([name, mode, S.rosterId, (Array.isArray(target) ? target : [target]).map(p => p.id), opts]);
+    const check = window.__SPM_TF_VERIFY === true, hit = TF_CACHE.map.get(key);
+    if (hit) {
+      TF_CACHE.hits++; TF_CACHE.map.delete(key); TF_CACHE.map.set(key, hit);   // most recently used last
+      if (check && hit.plain != null) { TF_CACHE.verified++; const now = tfPlain(fn(target, mode, S, opts)); if (hit.plain !== now) { let i = 0; while (hit.plain[i] === now[i]) i++; TF_CACHE.mismatch.push({ name, key, kept: hit.plain.slice(Math.max(0, i - 60), i + 60), fresh: now.slice(Math.max(0, i - 60), i + 60) }); } }
+      return hit.out.slice();
+    }
+    TF_CACHE.misses++;
+    const out = fn(target, mode, S, opts);
+    TF_CACHE.map.set(key, { out: out.slice(), plain: check ? tfPlain(out) : null });   // plain: as returned, before a card adds its own reads
+    while (TF_CACHE.map.size > TF_CACHE.max) TF_CACHE.map.delete(TF_CACHE.map.keys().next().value);
+    return out;
+  }
   function renderFinder() {
     const d = activeData(), body = $("tf-body");
     if (!d) { body.innerHTML = ""; return; }
@@ -21499,7 +21554,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     const gap = TF.goal === "edge" ? 10 : TF.goal === "value" ? 15 : TF.goal === "market" ? ML_MAX : TF.goal === "any" ? Math.max(TF.gap, 15) : TF.fair ? 2.99 : TF.gap;
     const opts = { pos: TF.pos, against: TF.against, gap, packages: !(shapes && shapes.every(([a, b]) => a === 1 && b === 1)), shapes, goal: TF.goal, triples: !!tgt };
     const within = TF.goal === "market" ? `where AM favors ${S.mine ? "you" : S.name} (2–${ML_MAX}% AM Edge) and the market sees their side as fair or better` : TF.goal === "edge" ? `with a ${GOAL_RANGE.edge.join("–")}% edge for ${S.mine ? "you" : S.name}` : TF.goal === "value" ? `with a ${GOAL_RANGE.value.join("–")}% edge for ${S.mine ? "you" : S.name}` : TF.goal === "any" ? `within ${gap}%` : TF.fair ? "within the fair range" : `within ${TF.gap}%`;
-    let ideas = findTrades(pkg || X, mode, S, opts);
+    let ideas = tfCached("trades", findTrades, pkg || X, mode, S, opts);
     const sortKey = {
       best: (a, b) => b.score - a.score,
       fair: (a, b) => (a.mid ?? a.more) - (b.mid ?? b.more) || b.score - a.score,
@@ -21513,7 +21568,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     if (tgt && !mlOn) { ideas.forEach(it => enrichTarget(it, TK, X)); if (TF.sort === "best") ideas.sort((a, b) => b.real - a.real); }
     ideas = ideas.slice().sort(tgt && !mlOn && TF.sort === "best" ? (a, b) => b.real - a.real : sortKey).slice(0, 20);
     TF.ideas = ideas;
-    TF.ideas3 = TF.three && !pkg ? findThree(X, mode, S, opts) : [];   // 3-team cycles are for single players
+    TF.ideas3 = TF.three && !pkg ? tfCached("three", findThree, X, mode, S, opts) : [];   // 3-team cycles are for single players
 
     const you = S.mine, sLabel = you ? "You" : S.name;
     lead.innerHTML += tgt ? `<span class="tf-persp">Offers you could make to get ${esc(X.name)} from ${esc(owner.name)} · ${ideas.length} idea${ideas.length === 1 ? "" : "s"} ${esc(within)} · ranked by how realistic they are · + = in your favor; the verdict uses league-adjusted values, where an extra piece counts less next to the star</span>` : `<span class="tf-persp">${mode === "give" ? `Trades ${esc(you ? "you" : S.name)} could make with ${pkg ? "the pair" : "him"}` : `Ways ${esc(you ? "you" : S.name)} could get ${pkg ? "both" : "him"} from ${esc(owner.name)}`} · ${ideas.length} idea${ideas.length === 1 ? "" : "s"} ${esc(within)}</span>`;
@@ -21813,6 +21868,9 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     league: leagueBoard().id, view: viewBoard().id, auto: f ? autoBoardFor(fmtLeague({ ...FMT_DEFAULT, ...f })).id : undefined });
   // Playoff Scenarios' engine on its own (synthetic inputs), never the page's league
   SPM.psSolve = inp => psSolve(inp); SPM.psMinimize = (want, k) => psMinimize(c => want.includes(c), k);
+  // the Trade Finder result cache's counters, and (tests only) the current searches as plain data, kept and fresh
+  SPM.finderCache = () => ({ hits: TF_CACHE.hits, misses: TF_CACHE.misses, clears: TF_CACHE.clears, size: TF_CACHE.map.size, max: TF_CACHE.max, verified: TF_CACHE.verified, mismatch: TF_CACHE.mismatch.slice() });
+  if (window.__SPM_TEST_HOOKS === true) SPM.finderPoke = fn => fn({ players, LG, sl, TF, data: activeData() });   // tests change one input in place
   SPM.leagueValues = () => ({ board: LG.board ? LG.board.id : null, adj: Object.fromEntries([...LG.adj].map(([k, v]) => [String(k), v])) });
   // Waiver upgrades (Oct 22): the list the Waiver Wire shows, by Sleeper ID, and the league-adjusted numbers it reads
   SPM.waiverUpgrades = (mode = "pos") => { const W = waiverUpgrades(mode); return W && W.list.map(x => ({ sid: x.p.sleeperId, over: x.over.sleeperId, gain: x.gain, ranks: x.ranks, bench: x.bench, more: x.more })); };
