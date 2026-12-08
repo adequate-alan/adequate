@@ -142,7 +142,7 @@ LAYOUT = """() => { const t = document.getElementById('rank-body').closest('tabl
       return (ra && rb && ra.right > rb.left - 1) || (ra && ra.left < nm.right - 0.5) || [ra, rb].some(r => r && (r.right > innerWidth + 0.5 || r.bottom > R.bottom + 0.5 || r.width === 0)); }).length,
     rowH: (h => h.sort((x, y) => x - y)[h.length >> 1])([...document.querySelectorAll('#rank-body tr.player')].map(tr => Math.round(tr.getBoundingClientRect().height))),
     editing: document.body.classList.contains('editing') }; }"""
-f1 = lambda v: f"{round(v * 10) / 10:.1f}"
+f1 = lambda v: f"{__import__("math").floor(v * 10 + 0.5) / 10:.1f}"   # Math.round in the page rounds a half up; Python's round goes to even (11.25 read 11.2 here, 11.3 on the page)
 
 with sync_playwright() as p:
     kw = {"executable_path": os.environ["CHROMIUM"]} if os.environ.get("CHROMIUM") else {}
