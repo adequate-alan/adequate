@@ -79,7 +79,7 @@ with sync_playwright() as p:
 
     def page(width, theme="dark", lid=None, hash="#rankings", owner=False):
         ctx = br.new_context(viewport={"width": width, "height": 900}, is_mobile=width <= 760, has_touch=width <= 760)
-        pg = ctx.new_page(); pg.add_init_script("window.__SPM_EDITOR_WIDE = true")  # H1: keep the editor open like a signed-in desktop session
+        pg = ctx.new_page()
         pg.on("pageerror", lambda e: errs.append(str(e)))
         pg.route("https://api.sleeper.app/**", sleeper)
         if REAL_FONTS:   # the kit serves only the live site's address, so font requests carry its referer

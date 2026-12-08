@@ -143,7 +143,7 @@ with sync_playwright() as p:
     br = p.chromium.launch(**kw)
     errs = []
     def page(store=None, w=1440, h=1000, theme="dark", league=True, scale=1):
-        pg = br.new_page(viewport={"width": w, "height": h}, device_scale_factor=scale); pg.add_init_script("window.__SPM_EDITOR_WIDE = true")  # H1: keep the editor open like a signed-in desktop session
+        pg = br.new_page(viewport={"width": w, "height": h}, device_scale_factor=scale)
         pg.on("pageerror", lambda e: errs.append(str(e)))
         pg.route("https://api.sleeper.app/**", sleeper)
         pg.route(re.compile(r"https://(sleepercdn\.com|a\.espncdn\.com|api\.sleeper\.com)/.*"), lambda r: r.abort())

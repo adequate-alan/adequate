@@ -158,7 +158,7 @@ with sync_playwright() as p:
     kw = {"executable_path": os.environ["CHROMIUM"]} if os.environ.get("CHROMIUM") else {}
     br = p.chromium.launch(**kw)
     errs = []
-    pg = br.new_page(viewport={"width": 1440, "height": 1000}); pg.add_init_script("window.__SPM_EDITOR_WIDE = true")  # H1: keep the editor open like a signed-in desktop session
+    pg = br.new_page(viewport={"width": 1440, "height": 1000})
     freeze(pg, FRIDAY)
     pg.on("pageerror", lambda e: errs.append(str(e)))
     pg.route("https://api.sleeper.app/**", sleeper)
@@ -714,7 +714,7 @@ with sync_playwright() as p:
     ok(after == base_board, "Base AM Board unchanged by any league data")
     # live matchups: the browser clock at Sunday 2:30 PM ET of week 4 (1:00 PM games in progress)
     saved = pg.evaluate("() => localStorage.getItem('spm_sleeper')")
-    pg2 = br.new_page(viewport={"width": 1440, "height": 1000}); pg2.add_init_script("window.__SPM_EDITOR_WIDE = true")  # H1: keep the editor open like a signed-in desktop session
+    pg2 = br.new_page(viewport={"width": 1440, "height": 1000})
     pg2.on("pageerror", lambda e: errs.append(str(e)))
     freeze(pg2, SUNDAY)
     pg2.route("https://api.sleeper.app/**", sleeper)

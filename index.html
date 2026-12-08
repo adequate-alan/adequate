@@ -5335,6 +5335,14 @@ td.rk-ros.if b { color: var(--muted); }
 .rr-edit { margin: 10px 0 0; padding-top: 9px; border-top: 1px solid var(--line-soft); font-size: 0.72rem; line-height: 1.4; color: var(--muted); }
 .rr-edit .btn.link.inline { display: block; font-size: 0.78rem; color: var(--ink-2); }
 .ed-reveal-note { color: var(--muted); }
+/* H1: below 1280px the rail (which carries Edit rankings) isn't beside the board, and the link under the board sits after
+   hundreds of rows: one quiet text action by the controls. On phones it joins the summary line, so the board loses no height. */
+.ed-top { display: none; margin: -6px 2px 6px; text-align: right; font-size: 0.72rem; line-height: 1.3; }
+.ed-top .btn.link.inline, .rk-sum .btn.link.inline { font-size: inherit; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line); padding: 0; border: 0; min-height: 0; height: auto; line-height: inherit; vertical-align: top; position: relative; }
+.ed-top .btn.link.inline::after, .rk-sum .btn.link.inline::after { content: ""; position: absolute; inset: -9px -8px; }   /* a 32px touch target without a taller line */
+.ed-top .btn.link.inline:hover, .rk-sum .btn.link.inline:hover { color: var(--text-strong); }
+@media (max-width: 1279px) { .ed-top:not([hidden]) { display: block; } }
+@media (max-width: 560px) { body.ed-in-sum .ed-top { display: none !important; } .rk-sum .rk-sum-ed { float: right; margin-left: 10px; } }
 .rr-row dd { margin: 0; font-size: 0.78rem; color: var(--ink-2); line-height: 1.4; }
 .rr-sec .rr-fmt, .rr-sec .btn.link.inline { font-size: 0.72rem; padding: 0; height: auto; color: var(--muted); }
 .rr-sec .rr-fmt:hover:not(:disabled) { color: var(--ink); text-decoration: underline; text-underline-offset: 2px; }
@@ -5831,6 +5839,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     <div class="cmp-banner" id="cmp-banner" role="status" hidden></div>
     <div class="rk-layout">
       <div class="rk-main">
+        <p class="ed-top" id="ed-top" hidden><button class="btn link inline" type="button" data-ed-reveal title="Your own copy: changes only affect the values you see in this browser, never the published rankings.">Edit rankings</button></p>
         <div class="mk-bar" id="mk-bar" hidden></div>
         <div class="table-scroll">
           <table>
@@ -7634,7 +7643,9 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     }
     if (showOn) parts.push([txt(of), of.value !== "all"]);
     btn.hidden = !parts.length; sum.hidden = !parts.length;
-    const html = parts.map(([t, on]) => (on ? `<b>${esc(t)}</b>` : esc(t))).join(" · ");
+    let offer = false; try { offer = edOffer(); } catch (e) {}   // H1: a visitor's Edit rankings, in this line on phones
+    document.body.classList.toggle("ed-in-sum", offer && parts.length > 0);
+    const html = (offer ? `<span class="rk-sum-ed"><button class="btn link inline" type="button" data-ed-reveal>Edit rankings</button></span>` : "") + parts.map(([t, on]) => (on ? `<b>${esc(t)}</b>` : esc(t))).join(" · ");
     if (sum._html !== html) { sum.innerHTML = html; sum._html = html; }
     const n = parts.filter(x => x[1]).length, badge = btn.querySelector(".rk-more-n");   // how many choices aren't the default: on the button itself, so a folded filter shows even before the line is read
     if (badge) { badge.hidden = !n; badge.textContent = n || ""; }
@@ -10160,16 +10171,19 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       + `<p class="rv-source">Based on ${esc(all.srcs.map(s => s.name).join(" + "))} comparison · ${esc(mkFresh(all.srcs))} ${mkCredit(all.srcs)}</p>`;
   }
 
+  // a visitor is offered Edit rankings: the editor isn't showing and this view can be edited
+  function edOffer() { return editor.on && rankBoard() === ACTIVE_BOARD && !editorShown() && !(leagueView() && !EDIT_POS.includes(posFilter)) && !prodOn() && !rosOn() && !mkOn() && !wkOn(); }
   function updateEditorBar() {
     if (CALC_BOARD && CALC_BOARD !== ACTIVE_BOARD) return;   // the wrapper redraws it once the board is put back
     renderBoardSwitch();
-    if (rankBoard() !== ACTIVE_BOARD) { $("editor-bar").hidden = true; $("ed-reveal-wrap").hidden = true; return; }   // another board is showing, as published
+    if (rankBoard() !== ACTIVE_BOARD) { $("editor-bar").hidden = true; $("ed-reveal-wrap").hidden = true; $("ed-top").hidden = true; try { rkFoldSync(); } catch (e) {} return; }   // another board is showing, as published
     renderValueCheck();
     renderMarketAudit();
     renderOvCheck();
     if (RV && RV.open) renderReview();
     $("editor-bar").hidden = !editorShown();
-    $("ed-reveal-wrap").hidden = !editor.on || editorShown() || (leagueView() && !EDIT_POS.includes(posFilter)) || prodOn() || rosOn() || mkOn() || wkOn();
+    $("ed-reveal-wrap").hidden = !edOffer(); $("ed-top").hidden = !edOffer();
+    try { rkFoldSync(); } catch (e) {}
     if (!editor.on || savedCsv == null) return;
     const n = changedRows().length, local = Object.keys(localEdits).length;
     // a visitor's editor says whose board it is; with nothing changed it can be put away again (a token or pending edits keep it)
@@ -14346,12 +14360,19 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     renderViewSwitch();
   });
   $("owner-filter").addEventListener("change", e => { LG.ownerFilter = e.target.value; renderRankings(); });
+  // Opening or closing the editor keeps the reader's place: the row at the top of the screen stays where it is while the
+  // bar and the edit column come and go (board, filters, search and league aren't touched: only the board is redrawn)
   function setEditReveal(on) {
     editReveal = on; try { on ? sessionStorage.setItem("spm_edit_reveal", "1") : sessionStorage.removeItem("spm_edit_reveal"); } catch (e) {}
+    const top = (parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--mast-h")) || 0) + 8;
+    const row = window.scrollY > 0 ? [...document.querySelectorAll("#rank-body tr.player")].find(tr => tr.getBoundingClientRect().bottom > top) : null;
+    const id = row && row.dataset.id, y = row ? row.getBoundingClientRect().top : 0;
     renderRankings();
+    const now = id != null ? document.querySelector(`#rank-body tr.player[data-id="${id}"]`) : null;
+    if (now) window.scrollBy(0, now.getBoundingClientRect().top - y);
   }
   document.addEventListener("click", e => {
-    if (e.target.closest("[data-ed-reveal]")) { setEditReveal(true); const b = $("editor-bar"); if (b && !b.hidden) b.scrollIntoView({ block: "nearest" }); }
+    if (e.target.closest("[data-ed-reveal]")) setEditReveal(true);
     else if (e.target.closest("#eb-close")) setEditReveal(false);
   });
   EDIT_PHONE.addEventListener("change", () => { if (!drag) renderRankings(); });

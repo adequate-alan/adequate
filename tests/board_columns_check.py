@@ -151,7 +151,7 @@ with sync_playwright() as p:
     errs, fetched = [], []
     def page(w=1440, h=1000, theme="dark", league=True, store=None, mobile=False):
         ctx = br.new_context(viewport={"width": w, "height": h}, device_scale_factor=1, **({"has_touch": True, "is_mobile": True} if mobile else {}))
-        pg = ctx.new_page(); pg.add_init_script("window.__SPM_EDITOR_WIDE = true")  # H1: keep the editor open like a signed-in desktop session
+        pg = ctx.new_page()
         pg.on("pageerror", lambda e: errs.append(str(e)))
         pg.on("request", lambda r: fetched.append(r.url.split("?")[0].split("/data/")[-1]) if "/data/" in r.url else None)
         pg.clock.install(time=NOW)
