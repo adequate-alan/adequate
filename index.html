@@ -10469,7 +10469,11 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       b.dataset.fb = s;
       if (b.classList.contains("fb-btn")) { if (s === "busy") b.setAttribute("aria-disabled", "true"); else b.removeAttribute("aria-disabled"); }
       if (f && f.msg) b.title = f.msg; else b.removeAttribute("title");
-      if (f && f.label) { const t = b.querySelector(`.fb-st[data-s="${f.s}"] > span:last-child`); if (t) t.textContent = f.label; }   // a result worded at run time ("2 new moves")
+      // a result worded at run time ("2 new moves"); every other state gets its own words back, so one result's wording never sticks to the next
+      b.querySelectorAll(".fb-st > span:last-child").forEach(t => {
+        if (t.dataset.def === undefined) t.dataset.def = t.textContent;
+        t.textContent = f && f.label && t.parentNode.dataset.s === f.s ? f.label : t.dataset.def;
+      });
     });
   }
   function fbAnnounce(msg) {
@@ -18523,23 +18527,25 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       ? t.toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
       : t.toLocaleDateString("en-US", { month: "short", day: "numeric" });
     return `<p class="pp-updated">Stats updated ${esc(when)}${d.through_week ? ` · through Week ${d.through_week}` : ""}
-      ${editor.on && editor.token ? `<button class="btn link inline" type="button" data-refresh-stats>Refresh stats</button>` : ""}</p>`;
+      ${editor.on && editor.token ? `${fbBtn("refresh-stats", { idle: "Refresh stats", busy: "Starting…", done: "Refresh started", fail: "Couldn't start" }, "data-refresh-stats", "btn link inline")}` : ""}</p>`;
   }
   // Editors: start the stats-only refresh on GitHub (needs a token with Actions: Read and write)
   document.addEventListener("click", async e => {
     const b = e.target.closest("[data-refresh-stats]"); if (!b) return;
     if (!editor.token) { toast("Connect GitHub first: click Publish to live site once."); return; }
-    b.disabled = true;
-    try {
-      const res = await fetch(`https://api.github.com/repos/${SITE.repo}/actions/workflows/site.yml/dispatches`, {
-        method: "POST", headers: { Accept: "application/vnd.github+json", Authorization: "Bearer " + editor.token },
-        body: JSON.stringify({ ref: "main", inputs: { stats_only: true } })
-      });
-      if (res.status === 204) toast("Stats refresh started. New games show up in about 5 minutes; reload the page then.");
-      else if (res.status === 403 || res.status === 404) toast("GitHub didn't allow it. The token needs the repo scope (classic) or Actions: Read and write (fine-grained), then try again.");
-      else toast("Couldn't start the refresh (GitHub said " + res.status + ").");
-    } catch (err) { toast("Couldn't reach GitHub: " + err.message); }
-    b.disabled = false;
+    // the button says how it went (Alan, Dec 8, F7); the toast keeps the words (when to reload, what the token needs)
+    fbRun("refresh-stats", async () => {
+      let res;
+      try {
+        res = await fetch(`https://api.github.com/repos/${SITE.repo}/actions/workflows/site.yml/dispatches`, {
+          method: "POST", headers: { Accept: "application/vnd.github+json", Authorization: "Bearer " + editor.token },
+          body: JSON.stringify({ ref: "main", inputs: { stats_only: true } })
+        });
+      } catch (err) { toast("Couldn't reach GitHub: " + err.message); return { s: "fail" }; }
+      if (res.status === 204) { toast("Stats refresh started. New games show up in about 5 minutes; reload the page then."); return { s: "done" }; }
+      if (res.status === 403 || res.status === 404) { toast("GitHub didn't allow it. The token needs the repo scope (classic) or Actions: Read and write (fine-grained), then try again."); return { s: "fail", label: "Not allowed" }; }
+      toast("Couldn't start the refresh (GitHub said " + res.status + ")."); return { s: "fail" };
+    });
   });
 
   /* Game log */
