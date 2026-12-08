@@ -70,6 +70,7 @@
       "refresh_feedback_check",
       "nav_check",
       "find_leagues_button_check",
+      "tab_switch_check",
       "trade_history_check",
       "power_rank_check",
       "trade_target_check",
@@ -188,6 +189,7 @@
       "refresh_feedback_check": 30,
       "nav_check": 150,
       "find_leagues_button_check": 15,
+      "tab_switch_check": 30,
       "auto_step_check": 70
     },
     "exclusive": [
