@@ -2316,6 +2316,11 @@ input[type="checkbox"]:disabled:checked { background-color: var(--disabled-borde
 .rr-jump:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; border-radius: 2px; }
 @keyframes rowFlash { 0%, 30% { background: color-mix(in srgb, var(--am-red) 22%, var(--surface)); } 100% { background: transparent; } }
 #rank-body tr.flash td { animation: rowFlash 1.8s ease-out; }
+.rk-else-line { display: block; margin-top: 6px; color: var(--ink-2); }
+.rk-else { appearance: none; border: 0; background: none; padding: 6px 2px; margin: -6px 0; font: inherit; font-weight: 650; color: var(--text-strong); text-decoration: underline; text-decoration-color: var(--line-strong, currentColor); text-underline-offset: 3px; cursor: pointer; border-radius: 4px; }
+.rk-else:hover { text-decoration-color: currentColor; }
+.rk-else:focus-visible { outline: 2px solid var(--focus, var(--accent)); outline-offset: 2px; }
+.rk-else-pos { font-weight: 600; font-size: 0.85em; color: var(--muted); }
 /* editor arrows appear on hover on desktop (drag stays the main move); always visible on touch screens */
 @media (hover: hover) and (pointer: fine) {
   #rank-body .arrow { opacity: 0; transition: opacity 0.12s; }
@@ -7393,6 +7398,39 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     tr.classList.remove("flash"); void tr.offsetWidth; tr.classList.add("flash");
   });
 
+  /* Search across positions (Alan, Dec 8, UI/UX audit M1). The search looks inside the selected position. When it
+     finds nobody there but other positions have a match, the empty board says so and names them; a name is a button
+     that goes to All and scrolls to him. The filter never changes while you type, only on that click. */
+  function rkNoMatch(fallback) {
+    if (!query) return fallback;
+    const typed = esc($("rank-search").value.trim());
+    if (!EDIT_POS.includes(posFilter)) return `No players match “${typed}”.`;
+    const filtered = LG.active && LG.ownerFilter !== "all";
+    const hits = players.filter(p => EDIT_POS.includes(p.pos) && p.pos !== posFilter && (!filtered || ownerMatch(p)) && (p.name + " " + p.team).toLowerCase().includes(query))
+      .sort((a, b) => (a.rank ?? 1e9) - (b.rank ?? 1e9));
+    const none = `No ${posFilter} matches “${typed}”.`;
+    if (!hits.length) return none;
+    const onePos = hits.every(h => h.pos === hits[0].pos), shown = hits.slice(0, 4);
+    const names = shown.map(h => `<button class="rk-else" type="button" data-rk-else="${h.id}">${esc(h.name)}${onePos ? "" : ` <span class="rk-else-pos">${esc(h.pos)}</span>`}</button>`).join(", ");
+    const more = hits.length > shown.length ? `, <button class="rk-else" type="button" data-rk-else="">and ${hits.length - shown.length} more in All</button>` : "";
+    return `${none} <span class="rk-else-line">${hits.length} ${onePos ? "in " + esc(hits[0].pos) : "at other positions"}: ${names}${more}</span>`;
+  }
+  $("rank-body").addEventListener("click", e => {
+    const b = e.target.closest("[data-rk-else]"); if (!b) return;
+    const id = b.dataset.rkElse, name = id && byId.get(id) ? byId.get(id).name : "";
+    posFilter = "ALL";
+    $("pos-chips").querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x.dataset.pos === "ALL"));
+    if (RK.sort !== "spam" || RK.week != null) saveRk();
+    renderRankings();
+    if (!id) { $("rank-search").focus(); return; }
+    const tr = $("rank-body").querySelector(`tr[data-id="${id}"]`);
+    if (!tr) { toast(`${name} has no row in this view. Choose AM Rank under Sort to see him.`); return; }
+    const top = tr.getBoundingClientRect().top + window.scrollY - (document.querySelector(".masthead") || { offsetHeight: 0 }).offsetHeight - 80;
+    window.scrollTo({ top: Math.max(0, top), behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    tr.classList.remove("flash"); void tr.offsetWidth; tr.classList.add("flash");
+    const nb = tr.querySelector(".pl-link"); if (nb && nb.focus) nb.focus({ preventScroll: true });
+  });
+
   function valueCell(p) {
     if (!p.hasValue) return `<span class="num-empty">Value pending</span>`;
     const v = dv(p), pct = Math.max(2, (v / maxValue) * 100);
@@ -7763,7 +7801,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       out.push(tierEdit ? tierHead(OUT_TIER, label, true) : tierBand(label) + `<tr class="tier-none"><td colspan="${cols}">No players out for the season</td></tr>`);
     }
     patchRankRows($("rank-body"), out, out.length ? out.join("") :
-      `<tr><td class="empty" colspan="${cols}">${query ? `No players match “${esc(query)}”.` : "No ranked players here."}</td></tr>`, editing);
+      `<tr><td class="empty" colspan="${cols}">${rkNoMatch("No ranked players here.")}</td></tr>`, editing);
     $("rank-count").textContent = list.length + (posFilter === "PICK" ? " picks" : " players");
     // phones: the short forms in the rows are spelled out here, where a touch screen can read them (their tooltips need a pointer; Alan, Dec 8)
     if (X.line) $("rank-count").insertAdjacentHTML("beforeend", `<span class="rk-key"> · <b>ROS</b> AM's projected points per game for the rest of the season · <b>if</b> only if he starts<span class="st-s"> · <b>F</b> final</span></span>`);
@@ -7916,7 +7954,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       </tr>`;
     });
     $("rank-body").innerHTML = out.length ? out.join("") :
-      `<tr><td class="empty" colspan="5">${query ? `No players match “${esc(query)}”.` : "No projected players here."}</td></tr>`;
+      `<tr><td class="empty" colspan="5">${rkNoMatch("No projected players here.")}</td></tr>`;
     const notes = [`${list.length} player${list.length === 1 ? "" : "s"} · ROS PPG, AM's rest-of-season projection in ${D.scoring}`];
     if (backups) notes.push(`${backups} backup quarterback${backups === 1 ? "" : "s"} not ranked (${backups === 1 ? "his number assumes" : "their numbers assume"} a start)`);
     if (outs) notes.push(`${outs} out for the season`);
@@ -7986,7 +8024,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       </tr>`;
     });
     $("rank-body").innerHTML = out.length ? out.join("") :
-      `<tr><td class="empty" colspan="5">${query ? `No players match “${esc(query)}”.` : "No players meet this minimum yet."}</td></tr>`;
+      `<tr><td class="empty" colspan="5">${rkNoMatch("No players meet this minimum yet.")}</td></tr>`;
     const notes = [`${list.length} player${list.length === 1 ? "" : "s"} · ${M.label} in ${scoringLabel()}`];
     if (N) notes.push(`his last ${N === 1 ? "game" : N + " games"} played${thru != null ? ` through Week ${thru}` : ""}, byes and missed weeks not counted`);
     if (thru != null && thruWk < thru) notes.push(`stats run through Week ${thruWk}`);
@@ -8283,7 +8321,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     shown.proj.forEach(r => out.push(rowHtml(r)));
     if (shown.none.length) out.push(band(szn ? "No games this season" : "No stats this week", szn ? "No game played yet" : "Bye, did not play, out or stats pending"));
     shown.none.forEach(r => out.push(rowHtml(r)));
-    $("rank-body").innerHTML = out.length ? out.join("") : `<tr><td class="empty" colspan="${ncols}">${query ? `No players match “${esc(query)}”.` : "No AM-ranked players here."}</td></tr>`;
+    $("rank-body").innerHTML = out.length ? out.join("") : `<tr><td class="empty" colspan="${ncols}">${rkNoMatch("No AM-ranked players here.")}</td></tr>`;
     const n = k => rows.filter(r => r.kind === k).length, liveN = rows.filter(r => r.kind === "live").length;
     let notes;
     if (szn) {
@@ -8349,7 +8387,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
         <td class="val val-2" data-hc="am:${p.id}" data-hc-side="left"><span class="num-2">${p.hasValue === false ? "—" : fmt(adjOf(p))}</span></td>
       </tr>`;
     });
-    $("rank-body").innerHTML = out.length ? out.join("") : `<tr><td class="empty" colspan="5">${query ? `No players match “${esc(query)}”.` : "No players with market data here."}</td></tr>`;
+    $("rank-body").innerHTML = out.length ? out.join("") : `<tr><td class="empty" colspan="5">${rkNoMatch("No players with market data here.")}</td></tr>`;
     const notes = [`${list.length} player${list.length === 1 ? "" : "s"} · ${M.label}`];
     if (none) notes.push(`${none} without ${src ? (src === "fc" ? "FantasyCalc" : "Flock") : "market"} data`);
     notes.push("AM +N = AM ranks him N spots higher at his position than the market (buy) · Mkt +N = the market ranks him higher (sell)");
