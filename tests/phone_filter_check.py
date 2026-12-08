@@ -57,6 +57,11 @@ with sync_playwright() as p:
         if os.environ.get("SHOTS"): os.makedirs(os.environ["SHOTS"], exist_ok=True); pg.screenshot(path=os.path.join(os.environ["SHOTS"], name + ".png"))
 
     # ---- phone, no league ----
+    for w in (430, 414, 320):   # the Board picker keeps its own row, so the button is beside the chips at every phone width (Alan, Dec 8: it wrapped under them at 430px)
+        pg = page(w); s = pg.evaluate(STATE)
+        ok(s["btn"] and abs(s["btnTop"] - s["chipsTop"]) <= 4, f"{w}px without a league: the button sits on the chips row ({s['btnTop']} / {s['chipsTop']})")
+        if w == 430: shot(pg, "phone_closed_430_dark")
+        pg.context.close()
     pg = page(390)
     s = pg.evaluate(STATE)
     ok(s["btn"] and s["open"] == "false" and not s["week"] and not s["sort"] and s["chips"] and s["search"], f"390px: Week and Sort are folded, the chips, the button and the search show ({s})")
