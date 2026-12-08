@@ -9322,6 +9322,8 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     }
     return out;
   }
+  // "+1,234" / "−1,234", "–" when it rounds to 0 (the calculator's value breakdowns)
+  const signPts = v => (Math.round(v) === 0 ? "–" : `${v > 0 ? "+" : "−"}${fmt(Math.abs(v))}`);
   function rosterContext3() {
     const d = activeData(), T = Object.fromEntries(SIDES3.map(s => [s, sideTeam(s)]));
     if (!d || SIDES3.some(s => !T[s]) || new Set(SIDES3.map(s => T[s].rosterId)).size < 3) return null;
@@ -9433,7 +9435,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     // Value breakdown
     const raw = list => list.reduce((a, id) => a + tv(byId.get(id)), 0);
     const cell = (s, f) => `<td>${f(res[s])}</td>`;
-    const sign = v => (Math.round(v) === 0 ? "–" : `${v > 0 ? "+" : "−"}${fmt(Math.abs(v))}`);
+    const sign = signPts;
     $("tc-breakdown-body").innerHTML = `<table class="bd-table three"><thead><tr><th scope="col"></th>${SIDES3.map(s => `<th scope="col">${esc(names[s])}</th>`).join("")}</tr></thead><tbody>
       <tr><th scope="row">Received (raw)</th>${SIDES3.map(s => cell(s, r => fmt(raw(r.recv)))).join("")}</tr>
       <tr><th scope="row">Sent (raw)</th>${SIDES3.map(s => cell(s, r => fmt(raw(r.sent)))).join("")}</tr>
@@ -9483,7 +9485,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   }
   function renderBreakdown(res, names, pct, tier) {
     const a = res.adj || {}, row = (label, va, vb, info, cls = "") => `<tr class="${cls}"><th scope="row">${label}${info ? " " + infoIcon(info, "About " + label) : ""}</th><td>${va}</td><td>${vb}</td></tr>`;
-    const sign = v => (Math.round(v) === 0 ? "–" : `${v > 0 ? "+" : "−"}${fmt(Math.abs(v))}`);
+    const sign = signPts;
     const spotA = -(a.cutA || 0), spotB = -(a.cutB || 0);
     $("tc-breakdown-body").innerHTML = `<table class="bd-table">
         <thead><tr><th scope="col"></th><th scope="col">${esc(names.A)}</th><th scope="col">${esc(names.B)}</th></tr></thead>
@@ -12538,7 +12540,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
         const i = Math.min(p.posNum, base[p.pos].length) - 1, b0 = base[p.pos][i], l0 = lg[p.pos][i];
         return l0 >= b0 ? p.rawValue + (l0 - b0) : b0 > 0 ? p.rawValue * l0 / b0 : 0;
       };
-      const isTag = p => Number(p.tier) >= (Number(VALUE_MODEL.tagTierFrom) || Infinity);
+      const isTag = p => isTagTier(p.tier);
       const tierKey = p => (p.tier !== "" && p.tier != null && !isTag(p) ? p.pos + "|" + p.tier : null);
       const tierMove = new Map();   // tier -> { b: base raw average, f: this format's raw average }
       mv.forEach(p => { const k = tierKey(p); if (!k) return; const t = tierMove.get(k) || { b: 0, f: 0, n: 0 }; t.b += p.rawValue; t.f += rawF(p); t.n++; tierMove.set(k, t); });
@@ -12812,7 +12814,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     {
       const fmts = [["12-team 1QB", { qb: "1", tep: 0 }], ["14-team 1QB", { teams: 14, qb: "1", tep: 0 }], ["10-team 1QB Half PPR", { teams: 10, qb: "1", rec: 0.5, tep: 0 }],
         ["12-team SF", { qb: "sf", tep: 0 }], ["14-team SF TE+1.0", { teams: 14, qb: "sf", tep: 1 }], ["12-team SF Standard", { qb: "sf", rec: 0, tep: 0 }]];
-      const isTag = p => Number(p.tier) >= (Number(VALUE_MODEL.tagTierFrom) || Infinity);
+      const isTag = p => isTagTier(p.tier);
       for (const [label, f] of fmts) {
         const m = adjMapFor(fmtLeague({ ...FMT_DEFAULT, ...f })), bad = [];
         for (const pos of EDIT_POS) {
@@ -13018,7 +13020,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   // Each tier moves as a block (tiermates stay close); a league in the base format is unchanged, since
   // the guard only lifts a tier whose drop is steeper here than on your base board.
   function smoothTiers(raw) {
-    const FA = FORMAT_ADJUST, keep = Number(FA.tierKeep) || 0, isTag = p => Number(p.tier) >= (Number(VALUE_MODEL.tagTierFrom) || Infinity);
+    const FA = FORMAT_ADJUST, keep = Number(FA.tierKeep) || 0, isTag = p => isTagTier(p.tier);
     for (const pos of EDIT_POS) {
       const g = players.filter(p => p.pos === pos && p.posNum != null && !isTag(p)).sort((a, b) => a.posNum - b.posNum);
       const blocks = [];
@@ -14381,6 +14383,8 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   // League hub sub-tabs. Old names still open the right one (#fa links, "trades" from earlier versions).
   const LEAGUE_SUBS = [["power", "Power Rankings"], ["standings", "Standings"], ["matchups", "Matchups"], ["rosters", "Rosters"], ["tx", "Transactions"], ["waivers", "Waiver Wire"]];
   const LSUB_ALIAS = { fa: "waivers", trades: "tx" };
+  // Sleeper's NFL state (current week, season) for the League hub, fetched once per page into LT.nfl; then() runs after
+  const loadNflState = then => { LT.nfl = "loading"; slGetTimed("/state/nfl").then(st => { LT.nfl = st || {}; }).catch(() => { LT.nfl = {}; }).then(then); };
   function openTeam(rosterId) {   // My Team's "Position breakdown" and others: open that team in place
     LT.sub = "power"; LT.open = new Set([String(rosterId)]);
     showTab("league"); history.replaceState(null, "", "#league");
@@ -14585,7 +14589,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     const d = activeData(); if (!d || slSource() !== "sleeper") return;
     const rerender = () => { if (currentTab === "league" && LT.sub === "standings") renderLeague(); };
     if (!statsCache[STATS_SEASONS[0]]) loadSeason(STATS_SEASONS[0]).then(rerender);
-    if (!LT.nfl) { LT.nfl = "loading"; slGetTimed("/state/nfl").then(st => { LT.nfl = st || {}; }).catch(() => { LT.nfl = {}; }).then(rerender); return; }
+    if (!LT.nfl) { loadNflState(rerender); return; }
     if (LT.nfl === "loading") return;
     loadSchedule(d, rerender);
   }
@@ -15538,9 +15542,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     const d = activeData(); if (!d || slSource() !== "sleeper") return;
     if (!statsCache[STATS_SEASONS[0]]) { loadSeason(STATS_SEASONS[0]).then(() => { if (currentTab === "league" && LT.sub === "matchups") renderLeague(); }); }
     if (!LT.nfl) {
-      LT.nfl = "loading";
-      slGetTimed("/state/nfl").then(st => { LT.nfl = st || {}; }).catch(() => { LT.nfl = {}; })
-        .then(() => { if (currentTab === "league" && LT.sub === "matchups") renderLeague(); });
+      loadNflState(() => { if (currentTab === "league" && LT.sub === "matchups") renderLeague(); });
       return;
     }
     if (LT.nfl === "loading") return;
@@ -15673,8 +15675,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     if (need.length) { Promise.all(need.map(loadSeason)).then(roRerender); }
     if (slSource() !== "sleeper") return;
     if (!LT.nfl) {
-      LT.nfl = "loading";
-      slGetTimed("/state/nfl").then(st => { LT.nfl = st || {}; }).catch(() => { LT.nfl = {}; }).then(roRerender);
+      loadNflState(roRerender);
       return;
     }
     if (LT.nfl === "loading") return;
@@ -16365,9 +16366,10 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     return { kind: g.kind, game: g, proj: P.pts, cond: P.cond, role: P.role, est: P.pts, fallback: P.fallback, source: P.source, inputs: P.inputs, text: g.text };
   }
   // Self-test: projections follow the league's scoring (SPM.projectionCheck() in the console, tests/format_check.py)
+  // scoring settings of a format, for the self-checks below
+  const scOf = f => fmtLeague({ ...FMT_DEFAULT, ...f }).scoring_settings;
   // Scoring engine self-test (Alan, Oct 5): fixed stat lines scored under different league settings
   function scoringCheck() {
-    const scOf = f => fmtLeague({ ...FMT_DEFAULT, ...f }).scoring_settings;
     const out = [], check = (name, values, pass) => out.push({ check: name, values, pass: !!pass });
     const r1 = v => Math.round(v * 10) / 10;
     const te = { rec: 8, rec_yd: 80, rec_td: 1 };
@@ -16392,7 +16394,6 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     if (!comps) await loadStatic();
     await Promise.all(STATS_SEASONS.slice(0, 2).map(loadSeason));
     projRatioCache.key = "";
-    const scOf = f => fmtLeague({ ...FMT_DEFAULT, ...f }).scoring_settings;
     const entry = p => ({ sid: p.sleeperId, pos: p.pos, team: p.team, p, name: p.name });
     const withLog = pos => players.filter(p => p.pos === pos && p.projPPG != null && p.sleeperId && (statsCache[STATS_SEASONS[0]].players[p.sleeperId] || {}).g).sort((a, b) => a.posNum - b.posNum)[0];
     const val = (p, f) => Math.round(10 * weeklyProjection(entry(p), scOf(f)).pts) / 10;
