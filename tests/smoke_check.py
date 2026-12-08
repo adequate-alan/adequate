@@ -47,11 +47,13 @@ with sync_playwright() as p:
           return { errs: SPM.validateRankings(csv), same: JSON.stringify(SPM.snapshotOf(csv)) === JSON.stringify(SPM.rankingSnapshot()) }; }""")
         ok(not r["errs"], f"[{scheme}] The served rankings pass the pre-publish checks {r['errs'][:3]}")
         ok(r["same"], f"[{scheme}] The history snapshot of the served rankings equals the board's")
-        tabs = [t for t in ["myteam", "league", "finder", "trade", "rankings"] if pg.is_visible(f"#tab-{t}")]   # league tabs need a league
-        ok(tabs[-1:] == ["rankings"] and "trade" in tabs, f"[{scheme}] Main tabs without a league: {tabs}")
+        tabs = [t for t in ["myteam", "league", "finder", "trade", "rankings"] if pg.is_visible(f"#tab-{t}")]
+        ok(tabs == ["myteam", "league", "finder", "trade", "rankings"], f"[{scheme}] Every main tab shows without a league (UI/UX audit C1): {tabs}")
         for tab in tabs:
             pg.click(f"#tab-{tab}"); pg.wait_for_timeout(500)
-            shown = pg.evaluate(f"() => {{ const el = document.getElementById('panel-{tab}') || document.querySelector('[id^=panel-{tab}]'); return !!el && !el.hidden && el.innerText.trim().length > 0; }}")
+            # without a league, My Team, League and Trade Finder open the "what it does + Connect league" panel
+            panel = "noleague" if tab in ("myteam", "league", "finder") else tab
+            shown = pg.evaluate(f"() => {{ const el = document.getElementById('panel-{panel}') || document.querySelector('[id^=panel-{panel}]'); return !!el && !el.hidden && el.innerText.trim().length > 0; }}")
             ok(shown, f"[{scheme}] The {tab} tab renders")
         pg.locator("#rank-body tr.player .pl-name").first.click(); pg.wait_for_timeout(1000)
         ok(pg.evaluate("() => document.getElementById('player-modal').open"), f"[{scheme}] A player page opens")
