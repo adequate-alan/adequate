@@ -16892,15 +16892,15 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     const rt = e.target.closest("[data-ro-team]");
     if (rt) { LT.rTeam = rt.dataset.roTeam; LT.rOpen = new Set(); renderLeague(); return; }
     const rw = e.target.closest("[data-ro-week]");
-    if (rw) { const from = LT.rWeek; LT.rWeek = Math.max(1, Math.min(18, Number(rw.dataset.roWeek))); LT.rOpen = new Set(); renderLeague(); slideIn(document.querySelector(".ro-main .ro-table"), Math.sign(LT.rWeek - from)); return; }
+    if (rw) { const from = LT.rWeek; LT.rPick = true; LT.rWeek = Math.max(1, Math.min(18, Number(rw.dataset.roWeek))); LT.rOpen = new Set(); renderLeague(); slideIn(document.querySelector(".ro-main .ro-table"), Math.sign(LT.rWeek - from)); return; }
     const rm = e.target.closest("[data-ro-mx]");
-    if (rm) { const d = activeData(), [w, mid] = rm.dataset.roMx.split("|"); LT.sub = "matchups"; LT.mWeek = Number(w); LT.mOpen = new Set([mxKey(d.league.league_id, Number(w)) + "|" + mid]);
+    if (rm) { const d = activeData(), [w, mid] = rm.dataset.roMx.split("|"); LT.sub = "matchups"; LT.mPick = true; LT.mWeek = Number(w); LT.mOpen = new Set([mxKey(d.league.league_id, Number(w)) + "|" + mid]);
       renderLeague(); window.scrollTo({ top: 0 }); return; }
     if (e.target.closest("[data-ro-refresh]")) { const d = activeData(); if (d) { LT.mxError[d.league.league_id] = ""; loadMatchups(LT.rWeek, true); } return; }
     const ro = e.target.closest("[data-ro-open]");
     if (ro && !e.target.closest("button, a, [data-player]")) { const k = ro.dataset.roOpen; if (LT.rOpen.has(k)) LT.rOpen.delete(k); else LT.rOpen.add(k); renderLeague(); return; }
     const mw = e.target.closest("[data-mx-week]");
-    if (mw) { LT.mWeek = Number(mw.dataset.mxWeek); LT.mOpen = new Set(); renderLeague(); return; }
+    if (mw) { LT.mPick = true; LT.mWeek = Number(mw.dataset.mxWeek); LT.mOpen = new Set(); renderLeague(); return; }
     if (e.target.closest("[data-mx-refresh]")) { const d = activeData(); if (d) { const w = LT.mWeek; LT.mxError[d.league.league_id] = "";
       // the button reports what Sleeper sent (Alan, Dec 8); a failure keeps the matchups already on screen
       fbRun("mx-refresh|" + mxKey(d.league.league_id, w), async () => mxOutcome(await loadMatchups(w, true), "The scores on screen are unchanged.")); } return; }
@@ -16964,8 +16964,8 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     if (e.target.id === "lg-keep") LT.keep = e.target.checked;
     if (e.target.id === "tx-week") { LT.txWeek = e.target.value; renderLeague(); }
     if (e.target.id === "tx-team") { LT.txTeam = e.target.value; LT.txShow = 1; renderLeague(); }
-    if (e.target.id === "ro-week") { LT.rWeek = Number(e.target.value); LT.rOpen = new Set(); renderLeague(); return; }
-    if (e.target.id === "mx-week") { LT.mWeek = Number(e.target.value); LT.mOpen = new Set(); renderLeague(); }
+    if (e.target.id === "ro-week") { LT.rPick = true; LT.rWeek = Number(e.target.value); LT.rOpen = new Set(); renderLeague(); return; }
+    if (e.target.id === "mx-week") { LT.mPick = true; LT.mWeek = Number(e.target.value); LT.mOpen = new Set(); renderLeague(); }
   });
   // open/close a team in place, keeping the clicked row where it was on screen
   function toggleTeam(rid, keepOthers) {
@@ -18175,23 +18175,46 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
      then already move on. It is NOT the scoring week: points, records, playoff odds and "the week being played" keep
      currentWeek() / Sleeper's week, and the finished week stays one choice back in every week menu. */
   const UPW = { key: "", ends: [] };
+  let UPW_SEEN = null;
   function upcomingWeek(nowMs) {
     const cur = currentWeek(), d = statsCache[STATS_SEASONS[0]]; if (cur == null || !d || !d.schedule) return cur;
     if (UPW.key !== d.updated) {
-      const last = new Map();   // week → its last game date
-      Object.values(d.schedule).forEach(rows => rows.forEach(r => { if (r[3] && (!last.has(r[0]) || r[3] > last.get(r[0]))) last.set(r[0], r[3]); }));
+      const last = new Map(), kick = new Map();   // week → its last game date, and its latest kickoff
+      Object.values(d.schedule).forEach(rows => rows.forEach(r => { if (!r[3]) return;
+        if (!last.has(r[0]) || r[3] > last.get(r[0])) last.set(r[0], r[3]);
+        const k = etMs(r[3], r[6] || "13:00"); if (!(kick.get(r[0]) >= k)) kick.set(r[0], k); }));
       UPW.ends = [...last].sort((a, b) => a[0] - b[0]).map(([w, date]) => {
         const [y, m, dd] = date.split("-").map(Number), dow = new Date(Date.UTC(y, m - 1, dd)).getUTCDay();   // 0 Sun … 2 Tue
         const add = dow === 2 || dow === 3 ? 1 : ((2 - dow + 7) % 7 || 7);
-        return [w, etMs(new Date(Date.UTC(y, m - 1, dd + add)).toISOString().slice(0, 10), "01:00")];
+        // an unusually late kickoff: never roll over while the week's last game can still be on (kickoff + 4h30)
+        return [w, Math.max(etMs(new Date(Date.UTC(y, m - 1, dd + add)).toISOString().slice(0, 10), "01:00"), (kick.get(w) || 0) + 4.5 * 3600e3)];
       });
       UPW.key = d.updated;
     }
-    const now = nowMs ?? Date.now(), open = UPW.ends.find(e => now < e[1]);
-    return Math.max(cur, open ? open[0] : cur);
+    const now = nowMs ?? Date.now(), open = UPW.ends.find(e => now < e[1]), up = Math.max(cur, open ? open[0] : cur);
+    if (nowMs == null && UPW_SEEN == null) UPW_SEEN = up;   // what this page first drew with (upwWatch)
+    return up;
   }
   // a league's upcoming week: Sleeper's week, or ours once the 1 AM Tuesday rule has moved on (Sleeper's display week lags until midweek)
   const mxUpcomingWeek = d => Math.max(mxCurrentWeek(d), upcomingWeek() || 0);
+  /* A tab left open across the rollover moves on by itself: once a minute (and when the tab is shown again) the
+     upcoming week is read again, and when it has changed the open view is redrawn. Matchups and Rosters follow only
+     while they are on the week they opened on: a week picked by hand (LT.mPick / LT.rPick) stays selected. */
+  function upwWatch() {
+    if (document.hidden) return;
+    const w = upcomingWeek(); if (w == null) return;
+    const was = UPW_SEEN; UPW_SEEN = w;
+    if (was == null || was === w) return;
+    try {
+      wkWeekOptions();   // the Week menu's "now"
+      if (!LT.mPick) LT.mWeek = 0;
+      if (!LT.rPick) LT.rWeek = 0;
+      ({ myteam: renderMyTeam, league: renderLeague, trade: renderTrade, rankings: renderRankings }[currentTab] || (() => {}))();
+      if ($("player-modal").open) renderPlayer();
+    } catch (e) { console.warn("week rollover redraw", e); }
+  }
+  setInterval(upwWatch, 60e3);
+  document.addEventListener("visibilitychange", upwWatch);
   /* Defense vs position: what each NFL defense has allowed to a position this season, in the current
      scoring, all ranked 1 = softest: fantasy points allowed per game, points per opportunity (QB dropbacks
      + runs, RB carries + targets, WR/TE targets), and from play-by-play (runs for RBs, dropbacks for the
@@ -18827,8 +18850,9 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     return { week: I.week, daily, undated, day, rows: I.teams[team].map(r => ({ name: at(r, "name"), pos: at(r, "pos"), sid: at(r, "sid"), status: at(r, "status"),
       practice: at(r, "practice"), injury: injuryText(at(r, "injury")), wed: at(r, "wed"), thu: at(r, "thu"), fri: at(r, "fri"), daily, undated })) };
   }
-  // The game the team's report would be for: its next unplayed game (a live game counts until its score is in)
-  const reportWeek = team => { const g = team && nextGame(team); return g ? g.week : null; };
+  // The game the team's report would be for: its next unplayed game (a live game counts until its score is in), and
+  // never a week the 1 AM Tuesday rollover has already left: last week's report isn't current while a late score is missing (M12)
+  const reportWeek = team => { if (!team) return null; const up = upcomingWeek() || 0, g = teamGames(STATS_SEASONS[0], team).find(r => r[4] == null && r[0] >= up); return g ? g[0] : null; };
   // His team's report for that game, or null (no report yet this week, or only last week's)
   function currentReport(team) {
     const rep = team && injuryReport(team), wk = reportWeek(team);
@@ -22394,6 +22418,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   // One player's weekly outlook, read only (tests and the console): kind, expected and conditional points, role multiplier
   // read-only: the scoring week and the upcoming week (M12), optionally at another moment (tests/upcoming_week_check.py)
   SPM.weekNow = ms => ({ current: currentWeek(), upcoming: upcomingWeek(ms) });
+  SPM.reportNow = team => { const c = currentReport(team), o = priorReport(team); return { week: reportWeek(team), current: c ? c.week : null, prior: o ? o.week : null }; };   // which practice report a team's views treat as current (tests)
   SPM.weekOutlookOf = async (sid, week) => {
     await loadStatic(); await Promise.all(STATS_SEASONS.slice(0, 2).map(loadSeason));
     const p = players.find(x => x.sleeperId === String(sid)), sp = slPlayers && slPlayers[sid];

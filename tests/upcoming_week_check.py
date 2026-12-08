@@ -11,7 +11,9 @@ Week 14 on unplayed), frozen clocks. Checks: the rule around the 1:00 AM ET boun
 never behind the scoring week; later weeks and the season's last week; the board's Week column, the Week menu's "now",
 the Waiver Wire, My Team, Matchups and Rosters open on Week 14 while Sleeper still shows 13; the finished week stays a
 choice and reads Final; the scoring week (SPM.weekNow().current) and the playoff-odds weeks don't move; before 1 AM
-everything is still Week 13; no page errors.
+everything is still Week 13; a tab left open across 1 AM moves on without a reload, weeks picked by hand stay; daylight
+saving on both sides of the change, a game moved to Tuesday, a late Monday kickoff; last week's practice report is never
+the current one after the rollover; no page errors.
 """
 import os, re, sys, json, datetime
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -25,17 +27,24 @@ def ok(cond, msg):
 
 ROOT = os.path.dirname(HERE)
 RAW = json.load(open(os.path.join(ROOT, "data", "stats", "2026.json"), encoding="utf-8"))
-MNF = max(r[3] for rows in RAW["schedule"].values() for r in rows if r[0] == 13)   # Week 13's last game date
+LAST = {}
+for rows in RAW["schedule"].values():
+    for r in rows: LAST[r[0]] = max(LAST.get(r[0], ""), r[3])   # each week's last game date
+MNF = LAST[13]
 assert MNF == "2026-12-07", MNF
-def stats(monday_in):
-    """The season's stats as they stood after Week 13: Week 14 on unplayed; Monday night's score in or still missing."""
+def stats(monday_in, wk=13, change=None):
+    """The season's stats as they stood after Week wk: later weeks unplayed; its last day's score in or still missing.
+    change(row) may move a game of that last day (a rescheduled or late game)."""
     d = json.loads(json.dumps(RAW)); wi = d["cols"].index("w")
     for rows in d["schedule"].values():
         for r in rows:
-            if r[0] >= 14 or (r[0] == 13 and r[3] == MNF and not monday_in): r[4] = r[5] = None
+            late = r[0] == wk and r[3] == LAST[wk]
+            if r[0] > wk or (late and not monday_in): r[4] = r[5] = None
             elif r[4] is None: r[4], r[5] = 20, 17
-    for pl in d["players"].values(): pl["g"] = [g for g in pl["g"] if g[wi] <= 13]
-    d["through_week"] = 13; d["updated"] = "2026-12-08T09:30Z" if monday_in else "2026-12-08T03:55Z"
+            if late and change: change(r)
+    for pl in d["players"].values(): pl["g"] = [g for g in pl["g"] if g[wi] <= wk]
+    d["through_week"] = wk; d["updated"] = "2026-12-08T09:30Z" if monday_in else "2026-12-08T03:55Z"
+    d["injuries"]["week"] = wk   # the newest practice report is still the finished week's
     return json.dumps(d)
 ET = lambda s: datetime.datetime.fromisoformat(s + "-05:00")   # December: EST
 
@@ -49,11 +58,11 @@ port = serve()
 with sync_playwright() as p:
     br = p.chromium.launch(**({"executable_path": os.environ["CHROMIUM"]} if os.environ.get("CHROMIUM") else {}))
     errs = []
-    def page(now, monday_in=False, league=True, w=1440):
+    def page(now, monday_in=False, league=True, w=1440, wk=13, change=None):
         ctx = br.new_context(viewport={"width": w, "height": 1000}, device_scale_factor=1)
         pg = ctx.new_page(); pg.on("pageerror", lambda e: errs.append(str(e)))
         pg.clock.install(time=ET(now))
-        body = stats(monday_in)
+        body = stats(monday_in, wk, change)
         pg.route("**/data/stats/2026.json*", lambda r: r.fulfill(status=200, content_type="application/json", body=body))
         pg.route("https://api.sleeper.app/**", sl)
         pg.route(re.compile(r"https://(sleepercdn\.com|a\.espncdn\.com|fonts\.(googleapis|gstatic)\.com)/.*"), lambda r: r.abort())
@@ -67,6 +76,7 @@ with sync_playwright() as p:
         return pg
     WK = "() => SPM.weekNow()"
     at = lambda pg, s: pg.evaluate("ms => SPM.weekNow(ms)", int(ET(s).timestamp() * 1000))
+    utc = lambda pg, s: pg.evaluate("ms => SPM.weekNow(ms).upcoming", int(datetime.datetime.fromisoformat(s + "+00:00").timestamp() * 1000))
     head = lambda pg: pg.evaluate("() => document.getElementById('rk-gm-head').textContent")
     def go(pg, tab, sub=None):
         pg.evaluate("t => document.getElementById('tab-' + t).click()", tab); pg.clock.run_for(900); pg.wait_for_timeout(300)
@@ -117,6 +127,67 @@ with sync_playwright() as p:
     pg = page("2026-12-08T00:30:00", monday_in=True, league=False)
     ok(pg.evaluate(WK) == {"current": 14, "upcoming": 14} and head(pg) == "Week 14", f"scores all in before 1 AM: both are 14 already ({pg.evaluate(WK)})")
     ok(at(pg, "2026-12-01T12:00:00")["upcoming"] == 14, "never behind the scoring week")
+    pg.context.close()
+
+    # ---- practice reports: last week's report is never the current one once the week has moved on ----
+    pg = page("2026-12-08T09:00:00", league=False)
+    rep = pg.evaluate("() => ({ DAL: SPM.reportNow('DAL'), SEA: SPM.reportNow('SEA'), other: SPM.reportNow('KC') })")
+    ok(all(rep[t]["week"] >= 14 and rep[t]["current"] is None and rep[t]["prior"] == 13 for t in ("DAL", "SEA", "other")), f"Tuesday, Monday's score missing: every team's report is for Week 14 or later (a bye) and the Week 13 report is only a dated reference, Monday's two teams included ({rep})")
+    pg.evaluate("() => document.querySelector('#rank-body tr.player').click()"); pg.clock.run_for(1500); pg.wait_for_timeout(400)
+    txt = pg.evaluate("() => document.getElementById('player-modal').innerText")
+    ok(not re.search(r"week 13 practice report(?! )", txt, re.I) or re.search(r"last week|no week 14", txt, re.I), "the player card doesn't head a Week 13 report as this week's")
+    pg.context.close()
+    pg = page("2026-12-08T00:30:00", league=False)
+    rep = pg.evaluate("() => SPM.reportNow('DAL')")
+    ok(rep["week"] == 13 and rep["current"] == 13, f"before 1 AM, with Monday's game not scored, its teams' Week 13 report is still the current one ({rep})")
+    pg.context.close()
+
+    # ---- a tab left open overnight moves on by itself; a week picked by hand stays ----
+    pg = page("2026-12-08T00:30:00")
+    go(pg, "league", "Matchups")
+    ok(pg.evaluate("() => document.getElementById('mx-week').value") == "13", "12:30 AM: Matchups is on Week 13")
+    go(pg, "rankings")
+    ok(head(pg) == "Week 13", "12:30 AM: the board's game column is Week 13")
+    pg.clock.run_for(31 * 60 * 1000); pg.wait_for_timeout(500)
+    ok(head(pg) == "Week 14" and pg.evaluate(WK) == {"current": 13, "upcoming": 14}, f"the same tab at 1:01 AM, no reload: the board has moved to Week 14 ({head(pg)!r})")
+    menu = pg.evaluate("() => [...document.querySelectorAll('#rk-week option')].map(o => o.textContent)")
+    ok("Week 14 · now" in menu, "and its Week menu calls Week 14 now")
+    go(pg, "league", "Matchups")
+    ok(pg.evaluate("() => document.getElementById('mx-week').value") == "14", "Matchups, left on the week it opened on, follows to Week 14")
+    pg.context.close()
+    pg = page("2026-12-08T00:30:00")
+    go(pg, "league", "Matchups")
+    pick = lambda sel, v: (pg.evaluate("([s, v]) => { const e = document.getElementById(s); e.value = v; e.dispatchEvent(new Event('change', { bubbles: true })); }", [sel, v]), pg.clock.run_for(2500), pg.wait_for_timeout(400))
+    pick("mx-week", "12")
+    go(pg, "league", "Rosters"); pick("ro-week", "11")
+    go(pg, "rankings"); pick("rk-week", "12")
+    pg.clock.run_for(31 * 60 * 1000); pg.wait_for_timeout(500)
+    ok(pg.evaluate("() => document.getElementById('rk-week').value") == "12", "a past week picked on the board stays selected across the rollover")
+    go(pg, "league", "Matchups")
+    ok(pg.evaluate("() => document.getElementById('mx-week').value") == "12", "a past week picked in Matchups stays selected")
+    go(pg, "league", "Rosters")
+    ok(pg.evaluate("() => document.getElementById('ro-week').value") == "11", "a past week picked in Rosters stays selected")
+    pg.context.close()
+
+    # ---- daylight saving: 1 AM Eastern on both sides of the Nov 1 change ----
+    assert LAST[7] == "2026-10-26" and LAST[8] == "2026-11-02", LAST
+    pg = page("2026-10-26T12:00:00", league=False, wk=7)
+    ok(utc(pg, "2026-10-27T04:59:59") == 7 and utc(pg, "2026-10-27T05:00:00") == 8, "in October (EDT) the week ends at 05:00 UTC Tuesday = 1:00 AM Eastern")
+    ok(utc(pg, "2026-11-03T05:59:59") == 8 and utc(pg, "2026-11-03T06:00:00") == 9, "after the clocks go back (EST) it ends at 06:00 UTC Tuesday = 1:00 AM Eastern")
+    pg.context.close()
+
+    # ---- a rescheduled game and an unusually late Monday game ----
+    def to_tuesday(r): r[3] = "2026-12-08"; r[6] = "19:00"
+    pg = page("2026-12-08T09:00:00", league=False, change=to_tuesday)
+    ok(pg.evaluate(WK)["upcoming"] == 13 and at(pg, "2026-12-09T00:59:59")["upcoming"] == 13 and at(pg, "2026-12-09T01:00:00")["upcoming"] == 14, "Monday's game moved to Tuesday night: the week stays open until 1 AM ET Wednesday")
+    ok(at(pg, "2026-12-15T01:00:00")["upcoming"] == 15, "and the following week still ends on its own Tuesday")
+    pg.context.close()
+    def late(r): r[6] = "22:15"
+    pg = page("2026-12-08T09:00:00", league=False, change=late)
+    ok(at(pg, "2026-12-08T01:00:00")["upcoming"] == 13 and at(pg, "2026-12-08T02:44:00")["upcoming"] == 13 and at(pg, "2026-12-08T02:45:00")["upcoming"] == 14, "a 10:15 PM ET Monday kickoff: no rollover while the game can still be on (kickoff + 4h30 = 2:45 AM)")
+    pg.context.close()
+    pg = page("2026-12-08T09:00:00", league=False)
+    ok(at(pg, "2026-12-08T00:45:00")["upcoming"] == 13 and at(pg, "2026-12-08T01:00:00")["upcoming"] == 14, "the usual 8:15 PM kickoff (over by 12:45 AM) keeps the 1:00 AM rule exactly")
     pg.context.close()
 
     ok(not errs, f"no page errors {errs[:3]}")
