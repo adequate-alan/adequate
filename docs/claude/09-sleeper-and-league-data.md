@@ -1,6 +1,7 @@
 ## 9. Sleeper and league data are separate from AM data
 
 - Connected leagues (Sleeper username → leagues; ESPN direct or paste; Yahoo/other paste) are stored in the **visitor's browser** (`spm_sleeper`). Nothing about a visitor's league is committed to the repo.
+- **Find my leagues shows it is looking (Alan, Dec 8, F8 of the outcome-feedback pass; `tests/find_leagues_button_check.py`).** While the account and its leagues are fetched the import dialog's button reads **Finding…** with the small spinner (shared `fbRun`, `aria-disabled`, one grid cell so the width holds); a second submit sends nothing. No result state: the league list or the error line under the field is the outcome.
 - Every import becomes a Sleeper-shaped object `{league, users, rosters}`, so all features work the same way.
 - Ownership: `LG.ownerOf` maps players to fantasy teams for owner tags, the "Show" filter, Free Agents, rosters.
 - Trade History reads Sleeper `transactions` for each week (Sleeper only).
