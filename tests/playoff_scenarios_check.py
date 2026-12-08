@@ -334,6 +334,18 @@ with sync_playwright() as p:
             pg.click('[data-ps-mode="sim"]'); pg.wait_for_selector(".ps-pick")
             ok(pg.locator(".ps-sim-g").count() == 12, f"{tag}: every game left is pickable")
             seeds0 = pg.eval_on_selector_all(".ps-table tbody tr", "rs => rs.map(r => r.dataset.standingTeam)")
+            # a pick never moves the page (Alan, Dec 8: every pick jumped to the top while the answer was worked out):
+            # scrolled down to a late game, the scroll position is the same right after the tap and once the answer lands
+            last_g = pg.locator(".ps-sim-g").nth(11).locator(".ps-pick").nth(0)
+            last_g.scroll_into_view_if_needed(); pg.evaluate("window.scrollBy(0, 120)"); pg.wait_for_timeout(100)
+            y0 = pg.evaluate("window.scrollY")
+            ys = pg.evaluate("""() => new Promise(done => { const seen = []; document.querySelectorAll('.ps-sim-g')[11].querySelector('.ps-pick').click();
+                seen.push(window.scrollY); const t0 = performance.now();
+                const tick = () => { seen.push(window.scrollY); if (performance.now() - t0 > 2500 && !document.querySelector('.ps-busy')) done(seen); else requestAnimationFrame(tick); }; tick(); })""")
+            ok(y0 > 200 and all(abs(y - y0) <= 2 for y in ys), f"{tag}: picking a winner keeps the scroll position (was {y0}, saw {min(ys)}–{max(ys)} over {len(ys)} frames)")
+            ok(pg.locator(".ps-pick.on").count() == 1 and not pg.locator(".lg-loading").count(), f"{tag}: the pick is shown and the view never collapses to a loading note")
+            pg.locator(".ps-sim-g").nth(11).locator(".ps-pick").nth(0).click(); pg.wait_for_function("!document.querySelector('.ps-busy') && !document.querySelector('.ps-pick.on')", timeout=20000)
+            pg.evaluate("window.scrollTo(0, 0)")
             # the 1-8 team wins everything it plays; its rival in its division loses
             for k in range(12):
                 pg.wait_for_selector(".ps-sim-g >> nth=11", timeout=20000)

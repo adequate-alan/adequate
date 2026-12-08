@@ -3397,6 +3397,7 @@ td.ro-num:last-child, th.ro-num:last-child { padding-right: 14px; }
 .ps-combo li.ps-pf-li .ps-gap, .ps-gap { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ps-gap-row { display: block; font-size: 0.68rem; font-weight: 500; color: var(--muted); margin-top: 2px; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ps-combo b { color: var(--heading); }
+.ps-busy-n { margin: 0 0 6px; font-size: 0.76rem; color: var(--muted); }
 .ps-or { margin: 3px 0 3px 10px; font: 700 0.6rem/1.4 var(--font-body); letter-spacing: var(--tag-ls-caps, .07em); text-transform: uppercase; color: var(--muted); }
 .ps-none { margin: 0; font-size: 0.8rem; color: var(--muted); }
 .ps-show { margin-top: 10px; }
@@ -15613,13 +15614,13 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     const key = JSON.stringify(inp);
     if (PS.cache.has(key)) return PS.cache.get(key);
     const done = res => { PS.cache.set(key, res); PS.pending.delete(key); if (PS.cache.size > 40) PS.cache.delete(PS.cache.keys().next().value);
-      if (currentTab === "league" && LT.sub === "standings") renderLeague(); };
+      if (currentTab === "league" && LT.sub === "standings") keepScroll(renderLeague); };
     if (PS.pending.has(key)) return null;
     if (!PS.worker && !PS.noWorker) {
       try {
         const src = `${psSolve.toString()}\n${psMinimize.toString()}\nonmessage = e => postMessage({ key: e.data.key, res: psSolve(e.data.inp) });`;
         PS.worker = new Worker(URL.createObjectURL(new Blob([src], { type: "text/javascript" })));
-        PS.worker.onmessage = e => { const k = e.data.key; if (PS.pending.has(k)) { const r = e.data.res; PS.cache.set(k, r); PS.pending.delete(k); if (PS.cache.size > 40) PS.cache.delete(PS.cache.keys().next().value); if (currentTab === "league" && LT.sub === "standings") renderLeague(); } };
+        PS.worker.onmessage = e => { const k = e.data.key; if (PS.pending.has(k)) { const r = e.data.res; PS.cache.set(k, r); PS.pending.delete(k); if (PS.cache.size > 40) PS.cache.delete(PS.cache.keys().next().value); if (currentTab === "league" && LT.sub === "standings") keepScroll(renderLeague); } };
         PS.worker.onerror = () => { PS.noWorker = true; PS.worker = null; const ks = [...PS.pending]; PS.pending.clear(); ks.forEach(k => { try { done(psSolve(JSON.parse(k))); } catch (err) { console.error(err); } }); };
       } catch (e) { PS.noWorker = true; }
     }
@@ -15718,8 +15719,15 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       ${PS.rulesOpen ? `<div class="ps-rules-box"><p><b>Tiebreaker when records are level.</b> Sleeper doesn't publish a league's custom tiebreaker, so this is set here, in this browser, for this league only.</p>
         <div class="view-toggle" role="group" aria-label="Tiebreaker"><button class="vt-btn" type="button" data-ps-tb="pf" aria-pressed="${R.tb === "pf"}">Points for (Sleeper default)</button><button class="vt-btn" type="button" data-ps-tb="custom" aria-pressed="${R.tb === "custom"}">Something else</button></div>
         <p class="muted">“Something else” leaves every tie on record undecided (head-to-head, division record and other custom rules aren't resolved), so a team only counts as clinched when it doesn't need a tiebreaker. Byes: ${R.byes} (${R.byesFrom === "sleeper" ? "from Sleeper's bracket" : "from the number of playoff teams"}).</p></div>` : ""}`;
-    if (!res) return head + `<p class="empty-note lg-loading">Working out every remaining result…</p>`;
-    return head + (PS.mode === "sim" ? simHtml(ev, d, inp, res, R) : scenListHtml(ev, d, inp, res, R, left));
+    // while a new answer is worked out (a pick was just made), the last one for this league stays on screen with the
+    // new picks shown, so the page keeps its length and its scroll position (Alan, Dec 8: every pick jumped to the top,
+    // because the short "Working out…" note replaced the whole view and the browser clamped the scroll)
+    PS.last = PS.last || {};
+    if (res) PS.last[id] = res;
+    const shown = res || PS.last[id];
+    if (!shown) return head + `<p class="empty-note lg-loading">Working out every remaining result…</p>`;
+    const body = PS.mode === "sim" ? simHtml(ev, d, inp, shown, R) : scenListHtml(ev, d, inp, shown, R, left);
+    return head + (res ? body : `<div class="ps-busy" aria-busy="true"><p class="ps-busy-n" role="status">Updating with your picks…</p>${body}</div>`);
   }
   function scenListHtml(ev, d, inp, res, R, left) {
     const id = d.league.league_id, P = poSeeds(d), seedOf = new Map(P.seeds.map(r => [r.rid, r]));
