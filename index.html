@@ -3325,6 +3325,107 @@ td.ro-num:last-child, th.ro-num:last-child { padding-right: 14px; }
   .bh-table .pl-cell .face { display: none; }
   .br-team { padding: 8px 10px; gap: 8px; }
 }
+/* Playoff Scenarios (Alan, Dec 8): the entry strip, proven-status tags, scenario cards and the what-if simulator.
+   Clinched tags carry a check and the word, eliminated is muted text: never color alone */
+.ps-strip { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 16px; padding: 8px 10px 8px 14px; margin: 0 0 14px; background: var(--surface); border: 1px solid var(--line-soft); border-radius: var(--radius-sm, 8px); }
+.ps-strip-k { font: 600 var(--micro-fs, 0.62rem)/1.4 var(--font-body); letter-spacing: var(--tag-ls-caps, .07em); text-transform: uppercase; color: var(--text-secondary); }
+.ps-strip-n { font-size: 0.84rem; color: var(--text-secondary); white-space: nowrap; }
+.ps-strip-n b { color: var(--heading); font-variant-numeric: tabular-nums; }
+.ps-go { margin-left: auto; height: 30px; }
+.ps-tag { display: inline-flex; align-items: center; margin-left: 8px; vertical-align: 1px; border-radius: 999px; padding: 1px 7px; font-size: 0.58rem; font-weight: 700; letter-spacing: var(--tag-ls-caps, .07em); text-transform: uppercase; white-space: nowrap; border: 1px solid var(--line); }
+.ps-tag.ps-in { color: var(--odds-1-text); border-color: color-mix(in srgb, var(--odds-1) 45%, var(--line)); }
+.ps-tag.ps-out { color: var(--muted); }
+.ps-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 0; margin: 10px 0 0; font-size: 0.74rem; color: var(--muted); }
+.ps-legend > span { margin: 0 2px 0 8px; } .ps-legend > span:first-child { margin-left: 0; }
+.ps-legend .ps-tag { margin-left: 6px; }
+.ps-wrap { max-width: 1240px; }
+.ps-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px 20px; flex-wrap: wrap; margin-bottom: 12px; }
+.ps-head > div:first-child { flex: 1 1 420px; }
+.ps-head .br-lede { max-width: 72ch; }
+.ps-head-r { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+.ps-head-btns { display: flex; gap: 8px; }
+.ps-head-btns .btn { height: 30px; }
+.ps-rules-box { background: var(--surface); border: 1px solid var(--line-soft); border-radius: var(--radius-sm, 8px); padding: 12px 14px; margin-bottom: 14px; font-size: 0.82rem; color: var(--text-secondary); }
+.ps-rules-box p { margin: 0 0 8px; } .ps-rules-box p:last-child { margin: 8px 0 0; font-size: 0.76rem; }
+.ps-rules-box b { color: var(--heading); }
+.ps-bar { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+.ps-filters { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.ps-filters .chip-btn { height: 30px; }
+.ps-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 12px; align-items: start; }
+.ps-card { background: var(--surface); border: 1px solid var(--line-soft); border-radius: var(--radius-sm, 8px); padding: 12px 14px; min-width: 0; }
+.ps-card.mine { box-shadow: inset 3px 0 0 var(--mine-accent); }
+.ps-card.elim .pl-name { color: var(--muted); }
+.ps-team { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+.ps-team .pl-text { flex: 1; min-width: 0; }
+.ps-team .pl-name { white-space: normal; }
+.ps-team .st-sub { display: block; }
+.ps-line { margin: 10px 0 0; font-size: 0.84rem; font-weight: 600; }
+.ps-line.in { color: var(--odds-1-text); } .ps-line.out { color: var(--muted); font-weight: 500; }
+.ps-goal { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line-soft); }
+.ps-goal h3 { margin: 0 0 6px; font-size: 0.84rem; font-weight: 700; color: var(--heading); letter-spacing: 0; }
+.ps-goal h3 small { display: block; margin-top: 2px; font-size: 0.76rem; font-weight: 500; color: var(--text-secondary); }
+.ps-block { margin-top: 8px; }
+.ps-block h4 { margin: 0 0 4px; font: 600 var(--micro-fs, 0.62rem)/1.4 var(--font-body); letter-spacing: var(--tag-ls-caps, .07em); text-transform: uppercase; color: var(--muted); }
+.ps-block.el h4 { color: var(--odds-4-text); }
+.ps-pf { text-decoration: underline dotted; cursor: help; }
+.ps-combo { margin: 0; padding: 6px 10px; list-style: none; background: var(--surface-2); border-radius: 6px; font-size: 0.82rem; line-height: 1.45; color: var(--text-secondary); }
+.ps-combo li + li::before { content: "and "; color: var(--muted); }
+.ps-combo li.ps-pf-li { color: var(--muted); }
+.ps-combo b { color: var(--heading); }
+.ps-or { margin: 3px 0 3px 10px; font: 700 0.6rem/1.4 var(--font-body); letter-spacing: var(--tag-ls-caps, .07em); text-transform: uppercase; color: var(--muted); }
+.ps-none { margin: 0; font-size: 0.8rem; color: var(--muted); }
+.ps-show { margin-top: 10px; }
+.ps-mx { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.ps-mx-g { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; align-items: stretch; padding: 6px 8px; border: 1px solid var(--line-soft); border-radius: 6px; }
+.ps-mx-g .mx-state { justify-self: start; grid-column: 1 / -1; }
+.ps-mx-t { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "f n" "f s"; column-gap: 8px; align-items: center; min-width: 0; padding: 4px 6px; border-radius: 5px; font-size: 0.8rem; }
+.ps-mx-t > .face { grid-area: f; }
+.ps-mx-t.helps { background: color-mix(in srgb, var(--odds-1) 10%, transparent); }
+.ps-mx-t.self .ps-mx-n { font-weight: 700; color: var(--heading); }
+.ps-mx-n { grid-area: n; min-width: 0; display: flex; flex-direction: column; color: var(--text-secondary); overflow-wrap: break-word; line-height: 1.25; }
+.ps-root { font-size: 0.6rem; font-weight: 700; letter-spacing: var(--tag-ls-caps, .07em); text-transform: uppercase; color: var(--odds-1-text); }
+.ps-mx-s { grid-area: s; display: flex; align-items: baseline; gap: 6px; font-variant-numeric: tabular-nums; }
+.ps-mx-s b { color: var(--heading); } .ps-mx-s small { font-size: 0.68rem; color: var(--muted); }
+.ps-hypo { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin: 0 0 14px; padding: 8px 12px; border: 1px dashed var(--line); border-radius: var(--radius-sm, 8px); font-size: 0.82rem; color: var(--text-secondary); }
+.ps-hypo .btn { height: 28px; }
+.ps-hypo-k { font: 700 var(--micro-fs, 0.62rem)/1.4 var(--font-body); letter-spacing: var(--tag-ls-caps, .07em); text-transform: uppercase; color: var(--warn-text); border: 1px solid color-mix(in srgb, var(--warn) 50%, var(--line)); border-radius: 999px; padding: 1px 8px; }
+.linkish { all: unset; cursor: pointer; color: var(--heading); text-decoration: underline; }
+.linkish:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.ps-sim { display: grid; grid-template-columns: minmax(300px, 400px) minmax(0, 1fr); gap: 24px; align-items: start; }
+.ps-sim-wk + .ps-sim-wk { margin-top: 16px; }
+.ps-sim-g { display: grid; grid-template-columns: 1fr auto 1fr; align-items: stretch; gap: 6px; margin-bottom: 6px; }
+.ps-vs { align-self: center; font-size: 0.7rem; color: var(--muted); }
+.ps-pick { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 5px 8px; border: 1px solid var(--line-soft); border-radius: 6px; background: var(--surface); cursor: pointer; min-width: 0; }
+.ps-pick:hover { background: var(--surface-hover); }
+.ps-pick:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
+.ps-pick.mine { box-shadow: inset 3px 0 0 var(--mine-accent); }
+.ps-pick.on { border-color: var(--text-secondary); background: var(--surface-2); }
+.ps-sim-g.picked .ps-pick:not(.on) { background: none; }
+.ps-sim-g.picked .ps-pick:not(.on) .ps-pick-n { color: var(--muted); font-weight: 500; }
+.ps-pick-n { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 0.78rem; font-weight: 600; color: var(--heading); line-height: 1.2; overflow-wrap: anywhere; }
+.ps-pick-n small { font-size: 0.66rem; font-weight: 500; color: var(--muted); }
+.ps-pick-s { font-size: 0.68rem; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ps-pick-w { font-weight: 700; letter-spacing: var(--tag-ls-caps, .07em); text-transform: uppercase; color: var(--heading); }
+.ps-sim-r .br-hunt-sub { max-width: 70ch; }
+.ps-sim-br { margin-top: 24px; }
+.ps-sim-br .br-title { font-size: 1.05rem; }
+.ps-table td.ps-seed { width: 40px; }
+.ps-table .ps-dw { display: inline-block; width: 22px; text-align: center; border: 1px solid color-mix(in srgb, var(--div-win) 55%, var(--border)); background: color-mix(in srgb, var(--div-win) 7%, transparent); border-radius: 4px; color: var(--div-win-text); }
+.ps-table tr.ps-outrow td { color: var(--muted); }
+.ps-table td.bh-div .br-crown { vertical-align: -1px; margin-left: 4px; }
+.ps-table .ps-tag { margin-left: 0; }
+.ps-table tbody tr { cursor: pointer; }
+.ps-table tbody tr:hover td { background: var(--surface-hover); }
+@media (max-width: 1100px) { .ps-sim { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 760px) {
+  .ps-grid { grid-template-columns: minmax(0, 1fr); }
+  .ps-head-r { align-items: stretch; width: 100%; }
+  .ps-mode { width: 100%; } .ps-mode .vt-btn { flex: 1; justify-content: center; }
+  .ps-go { margin-left: 0; width: 100%; justify-content: center; }
+  .ps-table .bh-div, .ps-table .bh-pf { display: none; }
+  .ps-table .bh-sub { display: block; }
+  .ps-tag.ps-row { display: table; margin: 3px 0 1px; }
+}
 /* trade history */
 .th-card { background: var(--surface); border: 1px solid var(--line-soft); border-radius: var(--radius); padding: 14px 18px 12px; }
 .th-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px; margin-bottom: 12px; }
@@ -14370,6 +14471,28 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       .then(list => { LT.mx[mxKey(id, w)] = { at: Date.now(), list: Array.isArray(list) ? list : [] }; }).catch(() => {})))
       .then(() => { if (LT.schedLoading === id) LT.schedLoading = null; done(); });
   }
+  /* The regular-season games still to decide, in week order (shared by the playoff odds and Playoff Scenarios, so the
+     two never disagree on what is left): [{ w, mid, ms: [Sleeper matchup entry, entry] }]. Never Sleeper's current
+     week (Alan, Nov 10): each team's record counts its first g scheduled games in week order (a bye week has no game),
+     so a game is already counted once both teams' records reach it; a game in progress, or final but not yet in the
+     records (Monday night before Sleeper processes the week), is still to decide. Needs every week loaded. */
+  function poRemaining(d) {
+    const id = d.league.league_id, last = regularWeeks(d), out = [];
+    const g = new Map(LG.teams.map(t => { const st = t.roster.settings || {}; return [t.rosterId, (st.wins || 0) + (st.losses || 0) + (st.ties || 0)]; }));
+    const nth = new Map(LG.teams.map(t => [t.rosterId, 0]));
+    for (let w = 1; w <= last; w++) {
+      const c = LT.mx[mxKey(id, w)]; if (!c) continue;
+      const groups = new Map();
+      c.list.forEach(m => { if (m.matchup_id == null || !g.has(m.roster_id)) return; if (!groups.has(m.matchup_id)) groups.set(m.matchup_id, []); groups.get(m.matchup_id).push(m); });
+      groups.forEach((ms, mid) => {
+        if (ms.length !== 2) return;
+        const [ka, kb] = ms.map(m => { const k = nth.get(m.roster_id) + 1; nth.set(m.roster_id, k); return k; });
+        if (ka <= g.get(ms[0].roster_id) && kb <= g.get(ms[1].roster_id)) return;   // already in both records
+        out.push({ w, mid, ms });
+      });
+    }
+    return out;
+  }
   const PO_SIMS = 10000;
   let poCache = { key: "", res: null };
   // small seeded RNG so the odds don't jitter between redraws
@@ -14403,14 +14526,8 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     });
     const byRid = new Map(teams.map(x => [x.rid, x]));
     // the remaining games (pairs of roster ids); the current week starts from the points already scored
-    const games = [], nth = new Map(teams.map(x => [x.rid, 0]));
-    weeks.forEach(w => {
-      const list = LT.mx[mxKey(id, w)].list, groups = new Map();
-      list.forEach(m => { if (m.matchup_id == null || !byRid.has(m.roster_id)) return; if (!groups.has(m.matchup_id)) groups.set(m.matchup_id, []); groups.get(m.matchup_id).push(m); });
-      groups.forEach(ms => {
-        if (ms.length !== 2) return;
-        const [ka, kb] = ms.map(m => { const k = nth.get(m.roster_id) + 1; nth.set(m.roster_id, k); return k; });
-        if (ka <= byRid.get(ms[0].roster_id).g && kb <= byRid.get(ms[1].roster_id).g) return;   // already in both records
+    const games = [];
+    poRemaining(d).forEach(({ w, ms }) => {
         const side = m => {
           const sp = Number(m.custom_points ?? m.points ?? 0);
           // points already scored count as they stand; the share of starters still to play is simulated
@@ -14421,7 +14538,6 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
           return { rid: m.roster_id, base: sp, left };
         };
         games.push([side(ms[0]), side(ms[1])]);
-      });
     });
     // remaining strength of schedule: average expected score of the opponents still to play
     const opp = new Map(teams.map(x => [x.rid, []]));
@@ -14516,9 +14632,10 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   const BR_CROWN = `<svg class="br-crown" viewBox="0 0 16 12" width="13" height="10" aria-hidden="true"><path d="M2 10.2h12M2.4 8.2 1.4 2.6l3.7 2.8L8 1.2l2.9 4.2 3.7-2.8-1 5.6z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
   const brTied = (a, b) => a && b && winPct(a) === winPct(b) && (a.wins || 0) === (b.wins || 0);
   // seeds from today's standings: division winners first (in record order), then the best records; ties on PF
-  function poSeeds(d) {
+  // `recs` (Playoff Scenarios' what-if): records to seed instead of today's, by roster id
+  function poSeeds(d, recs) {
     const S = d.league.settings || {}, divs = stDivs(d);
-    const rows = LG.teams.map(t => ({ t, rid: String(t.rosterId), st: t.roster.settings || {} })).sort((a, b) => stOrder(a.st, b.st));
+    const rows = LG.teams.map(t => ({ t, rid: String(t.rosterId), st: (recs && recs.get(String(t.rosterId))) || t.roster.settings || {} })).sort((a, b) => stOrder(a.st, b.st));
     const spots = Math.max(1, Math.min(rows.length, Number(S.playoff_teams) || 6));
     let winners = [];
     if (divs && divs.length <= spots) winners = divs.map(dv => { const r = rows.find(x => (x.st.division || 0) === dv.id); if (r) { r.divWin = dv; r.divRunner = rows.find(x => x !== r && (x.st.division || 0) === dv.id); } return r; }).filter(Boolean).sort((a, b) => stOrder(a.st, b.st));
@@ -14565,18 +14682,26 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     // no placement games here: only Sleeper's own bracket says whether a league plays a 3rd or 5th place game
     return ms;
   }
-  function bracketHtml(ev, d) {
+  // opts.hypo (Playoff Scenarios' what-if): the bracket for the given seeds `opts.P`, Sleeper's pairings carried over by
+  // seed (its bracket lists today's teams), no results, no In the hunt or cards
+  function bracketHtml(ev, d, opts = {}) {
     loadBracket(d);
-    const P = poSeeds(d), S = d.league.settings || {};
+    const hypo = !!opts.hypo, P = opts.P || poSeeds(d), S = d.league.settings || {};
     if (P.seeds.length < 2) return `<p class="method-note">This league doesn't have enough teams for a playoff bracket.</p>`;
     const id = d.league.league_id, brc = LT.br && LT.br[id];
-    const ms = bracketModel(P, brc && brc.list), byId = new Map(ms.map(m => [m.id, m]));
+    let slList = brc && brc.list;
+    if (hypo && slList) {
+      const now = new Map(poSeeds(d).seeds.map(r => [r.rid, r.seed])), ok = slList.every(m => [m.t1, m.t2].every(t => t == null || now.has(String(t))));
+      const at = t => (t == null ? null : Number(P.seeds[now.get(String(t)) - 1].rid));
+      slList = ok && P.seeds.length === now.size ? slList.map(m => ({ ...m, t1: at(m.t1), t2: at(m.t2), w: null, l: null })) : null;
+    }
+    const ms = bracketModel(P, slList), byId = new Map(ms.map(m => [m.id, m]));
     const seedOf = new Map(P.seeds.map(r => [r.rid, r])), rowOf = new Map(P.rows.map(r => [r.rid, r]));
     const ps = Number(S.playoff_week_start) || regularWeeks(d) + 1, rt = Number(S.playoff_round_type) || 0;
     const R = Math.max(...ms.filter(m => m.p == null || m.p === 1).map(m => m.r));
     const weeksOf = r => { const two = rt === 2 || (rt === 1 && r === R); const w = ps + (rt === 2 ? 2 * (r - 1) : r - 1); return two ? `Weeks ${w}–${w + 1}` : `Week ${w}`; };
     const played = Math.max(0, ...P.rows.map(r => (r.st.wins || 0) + (r.st.losses || 0) + (r.st.ties || 0)));
-    const live = ms.some(m => m.w), seasonOver = played >= regularWeeks(d) || live;
+    const live = ms.some(m => m.w), seasonOver = !hypo && (played >= regularWeeks(d) || live);
     // who a "from" side stands for, in words: "Winner of 4 vs 5"
     const seedTxt = s => (s && s.rid && seedOf.has(s.rid) ? seedOf.get(s.rid).seed : null);
     const fromTxt = s => {
@@ -14631,7 +14756,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     const pfRank = new Map(P.rows.slice().sort((a, b) => (b.st.pf || 0) - (a.st.pf || 0)).map((r, i) => [r.rid, i + 1]));
     const info = [];
     const first = P.out[0];
-    const hunt = !seasonOver && P.out.length ? huntHtml(ev, d, P, pfRank) : "";
+    const hunt = !hypo && !seasonOver && P.out.length ? huntHtml(ev, d, P, pfRank) : "";
     let note = "";
     const lowWin = P.seeds.filter(r => r.divWin).find(r => P.seeds.some(x => !x.divWin && winPct(x.st) > winPct(r.st)));
     if (lowWin) { const k = P.seeds.filter(x => !x.divWin && winPct(x.st) > winPct(lowWin.st)).length;
@@ -14641,7 +14766,8 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       if (lowPf && pfRank.get(lowPf.rid) > P.spots) note = `${esc(lowPf.t.name)} makes it as the ${lowPf.seed} seed with only the league's ${ordinal(pfRank.get(lowPf.rid))}-most points for.`; }
     if (note && !seasonOver) info.push(["Notable", note]);
     const me = P.rows.find(r => r.t.mine);
-    if (me) {
+    if (hypo) info.length = 0;
+    else if (me) {
       const sd = seedOf.get(me.rid); let txt;
       if (sd) txt = `<b>${sd.seed} seed</b>${byes.some(b => b.rid === me.rid) ? " with a first-round bye" : ""} · ${esc(recordText(me.st) || "0-0")} · PF ${pts(me.st.pf) || "–"}`;
       else { const last = P.seeds[P.seeds.length - 1], gb = ((last.st.wins || 0) - (me.st.wins || 0) + (me.st.losses || 0) - (last.st.losses || 0)) / 2;
@@ -14652,13 +14778,13 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     }
     const src = brc && brc.list ? "Pairings from Sleeper's bracket for this league" : slSource() === "sleeper" && brc && brc.loading ? "Loading Sleeper's bracket…" : "Standard bracket built from the seeds";
     return `<div class="br-wrap">
-      <div class="br-head"><div><h2 class="br-title">${seasonOver ? "Playoff bracket" : "If the playoffs started today"}</h2>
-        <p class="br-lede">${!seasonOver ? "Hypothetical: projected from the current standings and this league's playoff settings. Pairings change as the standings do." : brc && brc.list ? "The league's playoff bracket from Sleeper, with each round's results." : slSource() === "sleeper" ? "Seeded from the final regular-season standings. Results appear once Sleeper's bracket loads." : "Seeded from the final regular-season standings. Results aren't available for this league."}</p>
+      <div class="br-head"><div><h2 class="br-title">${hypo ? "Bracket with your picks" : seasonOver ? "Playoff bracket" : "If the playoffs started today"}</h2>
+        <p class="br-lede">${hypo ? "Hypothetical: seeded from the standings above. Not a prediction, and nothing is saved." : !seasonOver ? "Hypothetical: projected from the current standings and this league's playoff settings. Pairings change as the standings do." : brc && brc.list ? "The league's playoff bracket from Sleeper, with each round's results." : slSource() === "sleeper" ? "Seeded from the final regular-season standings. Results appear once Sleeper's bracket loads." : "Seeded from the final regular-season standings. Results aren't available for this league."}</p>
         <p class="br-rule">${P.spots} teams · ${byes.length ? `${byes.length === 1 ? "top seed" : `top ${byes.length} seeds`} on a bye · ` : ""}${rule}</p></div>
-        <span class="br-stamp">${played ? `Updated after Week ${played} games` : "No games played yet"}</span></div>
+        ${hypo ? `<span class="br-stamp ps-hypo-k">Hypothetical</span>` : `<span class="br-stamp">${played ? `Updated after Week ${played} games` : "No games played yet"}</span>`}</div>
       <div class="br-grid" style="--br-cols:${R}">${cols.join("")}</div>${place}${hunt}
       ${info.length ? `<div class="br-info">${info.map(([k, v]) => `<div class="br-card"><span class="br-k">${k}</span><p>${v}</p></div>`).join("")}</div>` : ""}
-      <p class="br-src">${src} · Tap a team to open it in Power Rankings.</p></div>`;
+      ${hypo ? "" : `<p class="br-src">${src} · Tap a team to open it in Power Rankings.</p>`}</div>`;
   }
   /* In the Hunt (Alan, Nov 10): every team outside today's playoff field, under the bracket, sorted by the same playoff
      odds as the Standings table (`playoffOdds`, never a second calculation); the first team out by today's seeding is
@@ -14708,10 +14834,437 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       <div class="table-scroll"><table class="bh-table"><thead><tr><th>Team</th>${hasDiv ? `<th class="bh-div">Division</th>` : ""}<th class="num">Record</th><th class="num bh-pf">PF</th><th class="bh-path">Path to a spot</th><th class="num st-odds-h">Playoff odds</th></tr></thead>
       <tbody>${list.map(row).join("")}</tbody></table></div><p class="br-hunt-note">${esc(note)}</p></section>`;
   }
+  /* Playoff Scenarios (Alan, Dec 8; League → Standings → Scenarios, `psSolve`, `psInput`, `psResult`, `scenariosHtml`,
+     `psStripHtml`, `psTag`; tests/playoff_scenarios_check.py). Playoff odds estimate what is likely; this proves what
+     must happen. The same rules as the bracket and the odds (`poRules`: playoff_teams, division winners seeded first,
+     byes from Sleeper's bracket, record then points for) and the same games left (`poRemaining`). Per team: clinched,
+     alive or eliminated for a playoff spot, the division, a first-round bye and the #1 seed; this week's results that
+     clinch or eliminate, as the shortest combinations; whether winning out is enough. The what-if simulator fixes
+     results the visitor picks (memory only, labelled Hypothetical, never saved or sent) and shows the standings, seeds
+     and bracket they lead to. Read-only: never touches rankings, values, the odds model or league data. */
+  const PS = { mode: "scen", filter: "all", picks: {}, show: new Set(), cache: new Map(), pending: new Set(), worker: null, noWorker: false };
+  const PS_RULES_KEY = "spm_po_rules";   // per league: { [leagueId]: { tb: "custom" } } when the league breaks record ties another way
+  function psRulesSaved() { try { return JSON.parse(localStorage.getItem(PS_RULES_KEY) || "{}") || {}; } catch (e) { return {}; } }
+  // the league's effective playoff rules: the one definition Standings, Bracket, the odds and Playoff Scenarios read
+  function poRules(d) {
+    const S = d.league.settings || {}, divs = stDivs(d), n = LG.teams.length;
+    const spots = Math.max(1, Math.min(n, Number(S.playoff_teams) || 6));
+    const brc = LT.br && LT.br[d.league.league_id];
+    let byes, byesFrom = "seeds";
+    if (brc && brc.list) {   // Sleeper's bracket: teams placed straight into a later round of the title bracket
+      const r1 = new Set(); brc.list.filter(m => m.r === 1).forEach(m => [m.t1, m.t2].forEach(t => { if (t != null) r1.add(String(t)); }));
+      const later = new Set(); brc.list.filter(m => m.r > 1 && m.p == null).forEach(m => [m.t1, m.t2].forEach(t => { if (t != null && !r1.has(String(t))) later.add(String(t)); }));
+      if (r1.size) { byes = later.size; byesFrom = "sleeper"; }
+    }
+    if (byes == null) { let size = 1; while (size < spots) size *= 2; byes = size - spots; }
+    const tb = (psRulesSaved()[d.league.league_id] || {}).tb === "custom" ? "custom" : "pf";
+    return { spots, divs: divs && divs.length <= spots ? divs : null, byes, byesFrom, tb };
+  }
+  /* Playoff Scenarios engine (Alan, Dec 8; `psSolve`). Pure and self-contained (it runs in a Web Worker built from its
+     own source), so it reads nothing from the page. What must happen mathematically, never what is likely: every
+     remaining regular-season game is enumerated (win, loss and tie) and a status is "clinched" only when it holds in
+     every outcome and every tiebreak the points still to be scored could produce; "eliminated" only when it fails in all.
+     Points for: a team that still has a game to finish can still score any amount, so a tie on record against it is
+     undecided (the team being judged loses every undecided tiebreak when we test a clinch and wins every one when we
+     test an elimination; both are relaxations, so a claim is never stronger than the truth). Projections never enter.
+     in:  { teams: [{ id, div, w (wins, ties count ½), pf (points so far incl. unrecorded games), done (no points left
+            to score) }], games: [{ a, b, wk, res: null | "a" | "b" | "t" }] (res set = a final or a what-if result),
+            rules: { spots, divs: [ids] | null, byes }, budget }
+     out: { mode: "exact" | "bounds" | "none", n, week, wkGames: [game index], st: [{ po, dv, bye, one: "c" | "e" | "o" }],
+            cells: per team per target over this week's win/loss results, destiny } */
+  function psSolve(inp) {
+    const T = inp.teams, n = T.length, R = inp.rules, G = inp.games;
+    const spots = Math.max(1, Math.min(n, R.spots || 6));
+    const divIds = R.divs && R.divs.length && R.divs.length <= spots ? R.divs.slice() : null;
+    const byes = Math.max(0, Math.min(spots, R.byes || 0));
+    const TG = ["po", "dv", "bye", "one"];
+    const open = []; G.forEach((g, i) => { if (!g.res) open.push(i); });
+    const w0 = new Float64Array(n); T.forEach((t, i) => { w0[i] = t.w; });
+    G.forEach(g => { if (g.res === "a") w0[g.a] += 1; else if (g.res === "b") w0[g.b] += 1; else if (g.res === "t") { w0[g.a] += 0.5; w0[g.b] += 0.5; } });
+    const done = T.map((t, i) => t.done || !open.some(k => G[k].a === i || G[k].b === i));
+    const pf = T.map(t => t.pf || 0), div = T.map(t => t.div || 0);
+    const week = open.length ? Math.min(...open.map(k => G[k].wk)) : null;
+    const wkGames = open.filter(k => G[k].wk === week), later = open.filter(k => G[k].wk !== week);
+    // x's seed in one finished table depends only on WHO finishes ahead of x (a better record, or a level record and
+    // the tiebreak), never on the order among the others: a division winner is ahead of x exactly when some team of its
+    // division is; x wins its division when nobody of its own is ahead; a wild card's seed = division winners +
+    // the non-winners ahead of it. Returns bits: 1 playoffs, 2 division, 4 bye, 8 #1 seed.
+    const dvIx = new Map((divIds || []).map((d, i) => [d, i])), dvAhead = new Uint8Array((divIds || []).length);
+    const custom = R.tb === "custom";
+    const BW = new Uint8Array(n * n), BB = new Uint8Array(n * n);
+    for (let x = 0; x < n; x++) for (let j = 0; j < n; j++) if (j !== x) { BW[x * n + j] = beats(j, x, true) ? 1 : 0; BB[x * n + j] = beats(j, x, false) ? 1 : 0; }
+    function place(W, x, worst) {
+      let ahead = 0; dvAhead.fill(0);
+      const wx = W[x];
+      const bt = worst ? BW : BB, row = x * n;
+      for (let j = 0; j < n; j++) {
+        if (j === x) continue;
+        if (W[j] > wx || (W[j] === wx && bt[row + j])) { ahead++; if (divIds) { const q = dvIx.get(div[j]); if (q != null) dvAhead[q] = 1; } }
+      }
+      let seed, win = 0;
+      if (divIds) {
+        let dA = 0; for (let q = 0; q < dvAhead.length; q++) dA += dvAhead[q];
+        const own = dvIx.get(div[x]);
+        win = own != null && !dvAhead[own] ? 1 : 0;
+        seed = win ? dA : divIds.length + ahead - dA;
+      } else seed = ahead;
+      return (seed < spots ? 1 : 0) | win << 1 | (seed < byes ? 4 : 0) | (seed === 0 ? 8 : 0);
+    }
+    // does j finish ahead of x on points for (records level)? settled points decide; otherwise the case we test
+    function beats(j, x, worst) {
+      if (custom) return worst;   // the league breaks record ties its own way: every one stays open
+      if (done[j] && done[x]) return pf[j] !== pf[x] ? pf[j] > pf[x] : worst;
+      if (done[j]) return pf[j] >= pf[x] ? worst : false;    // x can still reach or pass j; x already ahead: j can't catch up
+      if (done[x]) return pf[j] > pf[x] ? true : worst;      // j already ahead and still scoring; else j can catch x
+      return worst;
+    }
+    const out = { mode: "exact", n, week, wkGames, open: open.length, spots, byes, divs: !!divIds };
+    const cnt = Math.pow(3, open.length);
+    if (cnt > (inp.budget || 1594323)) return Object.assign(out, { mode: "bounds", st: bounds() });
+    // enumerate: this week's games are the low digits, so the cell (this week's results) is the counter mod 3^k
+    const k = wkGames.length, ord = wkGames.concat(later), cells = Math.pow(3, k);
+    const ALL = 15;
+    const cW = new Uint8Array(n * cells).fill(ALL), cB = new Uint8Array(n * cells).fill(ALL), cO = new Uint8Array(n * cells);
+    const gW = new Uint8Array(n).fill(ALL), gO = new Uint8Array(n), dW = new Uint8Array(n).fill(ALL), dB = new Uint8Array(n).fill(ALL);
+    const hasG = T.map((_, i) => open.some(q => G[q].a === i || G[q].b === i));
+    const digit = new Uint8Array(ord.length), W = new Float64Array(n);
+    for (let c = 0; c < cnt; c++) {
+      if (c) { let p = 0; while (digit[p] === 2) { digit[p] = 0; p++; } digit[p]++; }
+      for (let i = 0; i < n; i++) W[i] = w0[i];
+      let cell = 0, m = 1;
+      for (let p = 0; p < ord.length; p++) { const g = G[ord[p]], v = digit[p]; if (v === 0) W[g.a] += 1; else if (v === 1) W[g.b] += 1; else { W[g.a] += 0.5; W[g.b] += 0.5; } if (p < k) { cell += v * m; m *= 3; } }
+      for (let x = 0; x < n; x++) {
+        const wb = place(W, x, true), bb = place(W, x, false), o = x * cells + cell;
+        cW[o] &= wb; cB[o] &= bb; cO[o] |= bb; gW[x] &= wb; gO[x] |= bb;
+        // winning out: every one of x's games left a win
+        let all = hasG[x];
+        if (all) for (let p = 0; p < ord.length; p++) { const g = G[ord[p]], v = digit[p]; if ((g.a === x && v !== 0) || (g.b === x && v !== 1)) { all = false; break; } }
+        if (all) { dW[x] &= wb; dB[x] &= bb; }
+      }
+    }
+    // this week's results as scenarios: the shortest combinations of win / loss results that settle it whatever else
+    // happens (a tied game anywhere, in or out of the combination, included); a tie is never shown as a path
+    const st = [], sc = [];
+    for (let x = 0; x < n; x++) {
+      const s = {}, cs = {};
+      TG.forEach((tg, b) => {
+        const B = 1 << b, o = x * cells;
+        s[tg] = (gW[x] & B) ? "c" : !(gO[x] & B) ? "e" : "o";
+        if (tg === "dv" && !divIds) s[tg] = "e";
+        if (s[tg] !== "o") { cs[tg] = null; return; }
+        const sure = c => !!(cW[o + c] & B), best = c => !!(cB[o + c] & B), out_ = c => !(cO[o + c] & B);
+        const S = psMinimize(sure, k), P = psMinimize(c => best(c) && !sure(c), k, best), E = psMinimize(out_, k);
+        cs[tg] = { sure: S, pf: P, elim: E };
+      });
+      s.destiny = hasG[x] ? ((dW[x] & 1) ? "c" : (dB[x] & 1) ? "pf" : "o") : null;
+      s.destinyDv = hasG[x] && divIds ? ((dW[x] & 2) ? "c" : (dB[x] & 2) ? "pf" : "o") : null;
+      st.push(s); sc.push(cs);
+    }
+    return Object.assign(out, { st, cells: sc });
+    // more games than we can enumerate: only what simple bounds prove (each other team's best and worst record on its own)
+    function bounds() {
+      const mx = w0.slice(), mn = w0.slice();
+      open.forEach(q => { mx[G[q].a] += 1; mx[G[q].b] += 1; });
+      return T.map((_, x) => {
+        const s = { po: "o", dv: divIds ? "o" : "e", bye: "o", one: "o", destiny: null, destinyDv: null };
+        const R_ = [], S_ = [];
+        for (let j = 0; j < n; j++) if (j !== x) { if (mx[j] >= mn[x]) R_.push(j); if (mn[j] > mx[x]) S_.push(j); }
+        const rivals = divIds ? T.map((_, j) => j).filter(j => j !== x && div[j] === div[x]) : [];
+        const dvC = divIds && rivals.every(j => mx[j] < mn[x]), dvE = divIds && rivals.some(j => mn[j] > mx[x]);
+        if (divIds) s.dv = dvC ? "c" : dvE ? "e" : "o";
+        const otherDivs = divIds ? divIds.filter(d => d !== div[x]) : [];
+        const up = R_.length + otherDivs.filter(d => !R_.some(j => div[j] === d)).length;
+        const low = S_.length + otherDivs.filter(d => !S_.some(j => div[j] === d)).length + (divIds && !S_.some(j => div[j] === div[x]) ? 1 : 0);
+        if (dvC || up < spots) s.po = "c";
+        else if ((divIds ? dvE : true) && low >= spots) s.po = "e";
+        if (s.po === "e") { s.bye = s.one = "e"; }
+        if (!divIds && R_.length === 0) { s.one = "c"; if (byes) s.bye = "c"; }
+        return s;
+      });
+    }
+  }
+  // the fewest, shortest combinations of this week's results that make `want` true (Quine–McCluskey style prime cubes
+  // over k games, then a greedy cover). A cell is a base-3 number (digit p: 0 = the first team in game p wins, 1 = the
+  // second, 2 = tie); a cube { care, val } fixes the games in `care` to win / loss (bit set in val = the second team
+  // wins) and holds only if `valid` is true in every cell it matches, ties in the other games included.
+  function psMinimize(want, k, valid) {
+    valid = valid || want;
+    const cells = Math.pow(3, k), full = (1 << k) - 1, P3 = []; for (let p = 0, m = 1; p < k; p++, m *= 3) P3.push(m);
+    const on = [];
+    for (let m = 0; m <= full; m++) { let c = 0; for (let p = 0; p < k; p++) if (m >> p & 1) c += P3[p]; if (want(c)) on.push(m); }
+    if (!on.length) return [];
+    const memo = new Map();
+    const holds = (care, val) => {
+      const key = care * 4096 + val; if (memo.has(key)) return memo.get(key);
+      let okAll = true;
+      for (let c = 0; c < cells && okAll; c++) {
+        let v = c, match = true;
+        for (let p = 0; p < k; p++) { const d = v % 3; v = (v - d) / 3; if (care >> p & 1) { if (d === 2 || d !== (val >> p & 1)) { match = false; break; } } }
+        if (match && !valid(c)) okAll = false;
+      }
+      memo.set(key, okAll); return okAll;
+    };
+    const primes = new Map();
+    on.forEach(m0 => {
+      if (!holds(full, m0)) return;   // the cell alone fails only when a tie elsewhere could break it: no path
+      let frontier = [[full, m0]]; const seen = new Set([full + ":" + m0]);
+      while (frontier.length) {
+        const next = [];
+        frontier.forEach(([care, val]) => {
+          let grew = false;
+          for (let b = 0; b < k; b++) if (care >> b & 1) {
+            const c2 = care & ~(1 << b), v2 = val & c2, key = c2 + ":" + v2;
+            if (!holds(c2, v2)) continue;
+            grew = true; if (!seen.has(key)) { seen.add(key); next.push([c2, v2]); }
+          }
+          if (!grew) primes.set(care + ":" + val, { care, val });
+        });
+        frontier = next;
+      }
+    });
+    const P = [...primes.values()], pop = v => { let c = 0; while (v) { c += v & 1; v >>>= 1; } return c; };
+    const cover = (p, m) => (m & p.care) === p.val;
+    const left = new Set(on.filter(m => P.some(p => cover(p, m)))), pick = [];
+    while (left.size) {
+      let best = null, bs = -1;
+      P.forEach(p => { let s = 0; left.forEach(m => { if (cover(p, m)) s++; }); const sc = s * 100 - pop(p.care); if (s && sc > bs) { bs = sc; best = p; } });
+      pick.push(best); [...left].forEach(m => { if (cover(best, m)) left.delete(m); });
+    }
+    return pick.sort((a, b) => pop(a.care) - pop(b.care) || a.care - b.care);
+  }
+  // the engine's input from the league: records, points so far (games not yet in the records included), the games left
+  // with any already final, and the visitor's what-if picks. null while the schedule loads.
+  function psInput(d, picks) {
+    if (slSource() !== "sleeper" || !LT.nfl || LT.nfl === "loading") return null;
+    const id = d.league.league_id, last = regularWeeks(d);
+    for (let w = 1; w <= last; w++) if (!LT.mx[mxKey(id, w)]) return null;
+    const R = poRules(d), stats = !!statsCache[STATS_SEASONS[0]], map = bySleeper();
+    const ix = new Map(LG.teams.map((t, i) => [t.rosterId, i]));
+    const teams = LG.teams.map(t => { const st = t.roster.settings || {};
+      return { id: t.rosterId, div: R.divs ? (st.division || 0) : 0, w: (st.wins || 0) + 0.5 * (st.ties || 0), pf: Number(st.pf) || 0, done: false }; });
+    const busy = new Set();
+    const games = poRemaining(d).map(({ w, mid, ms }) => {
+      const [A, B] = ms, pa = Number(A.custom_points ?? A.points ?? 0), pb = Number(B.custom_points ?? B.points ?? 0);
+      // final only when every starter's NFL game is over (needs the NFL schedule; never assumed without it)
+      const sids = [A, B].flatMap(m => (m.starters || []).map(String).filter(s => s && s !== "0"));
+      const final = stats && (pa || pb) && sids.length && sids.every(s => { const k = nflGameState(rosterEntry(s, map).team, w).kind; return k === "final" || k === "bye"; });
+      const key = `${w}:${A.roster_id}-${B.roster_id}`, pick = !final && picks ? picks[key] : null;
+      const a = ix.get(A.roster_id), b = ix.get(B.roster_id);
+      teams[a].pf += pa; teams[b].pf += pb;
+      if (!final) { busy.add(a); busy.add(b); }
+      return { a, b, wk: w, mid, key, pa, pb, final: !!final, pick: pick || null, res: final ? (pa > pb ? "a" : pb > pa ? "b" : "t") : pick || null };
+    });
+    teams.forEach((t, i) => { t.done = !busy.has(i); });
+    return { teams, games, rules: { spots: R.spots, divs: R.divs ? R.divs.map(x => x.id) : null, byes: R.byes, tb: R.tb }, budget: 1594323 };
+  }
+  // the engine's answer for this input: from the cache, else worked out in a background worker (the page re-renders when
+  // it arrives); where workers aren't available, small cases run right away
+  function psResult(inp) {
+    if (!inp) return null;
+    const key = JSON.stringify(inp);
+    if (PS.cache.has(key)) return PS.cache.get(key);
+    const done = res => { PS.cache.set(key, res); PS.pending.delete(key); if (PS.cache.size > 40) PS.cache.delete(PS.cache.keys().next().value);
+      if (currentTab === "league" && LT.sub === "standings") renderLeague(); };
+    if (PS.pending.has(key)) return null;
+    if (!PS.worker && !PS.noWorker) {
+      try {
+        const src = `${psSolve.toString()}\n${psMinimize.toString()}\nonmessage = e => postMessage({ key: e.data.key, res: psSolve(e.data.inp) });`;
+        PS.worker = new Worker(URL.createObjectURL(new Blob([src], { type: "text/javascript" })));
+        PS.worker.onmessage = e => { const k = e.data.key; if (PS.pending.has(k)) { const r = e.data.res; PS.cache.set(k, r); PS.pending.delete(k); if (PS.cache.size > 40) PS.cache.delete(PS.cache.keys().next().value); if (currentTab === "league" && LT.sub === "standings") renderLeague(); } };
+        PS.worker.onerror = () => { PS.noWorker = true; PS.worker = null; const ks = [...PS.pending]; PS.pending.clear(); ks.forEach(k => { try { done(psSolve(JSON.parse(k))); } catch (err) { console.error(err); } }); };
+      } catch (e) { PS.noWorker = true; }
+    }
+    if (PS.worker) { PS.pending.add(key); PS.worker.postMessage({ key, inp }); return null; }
+    const res = psSolve(inp); PS.cache.set(key, res); return res;
+  }
+  // a team's headline status: the best thing it has clinched, else eliminated, else nothing
+  const PS_TAGS = { one: ["#1 seed", "Clinched the #1 seed"], bye: ["Bye", "Clinched a first-round bye"], dv: ["Division", "Clinched the division"], wc: ["Wild card", "Clinched a playoff spot as a wild card (can no longer win the division)"], po: ["Playoffs", "Clinched a playoff spot"], out: ["Eliminated", "Eliminated from the playoffs"] };
+  function psStatusOf(s, R) {
+    if (!s) return null;
+    if (s.one === "c" && R.spots > 1) return "one";
+    if (s.bye === "c" && R.byes) return "bye";
+    if (s.dv === "c" && R.divs) return "dv";
+    if (s.po === "c") return R.divs && s.dv === "e" ? "wc" : "po";
+    if (s.po === "e") return "out";
+    return null;
+  }
+  const psTag = (k, extra = "") => (k ? `<span class="ps-tag ps-${k === "out" ? "out" : "in"}${extra}" title="${esc(PS_TAGS[k][1])}"><span class="sr-only">${k === "out" ? "" : "Clinched: "}</span>${k === "out" ? "" : `<span aria-hidden="true">✓ </span>`}${PS_TAGS[k][0]}</span>` : "");
+  // the league's answer without picks (Standings tags and the strip); null while loading or working
+  function psBase(d) { const inp = psInput(d, null); return inp ? { inp, res: psResult(inp) } : null; }
+  const psRid = (inp, i) => String(inp.teams[i].id);
+  // the compact entry on Standings and Bracket: counts and the way in
+  function psStripHtml(d) {
+    if (slSource() !== "sleeper") return "";
+    const b = psBase(d); if (!b) return "";
+    const { inp, res } = b, R = poRules(d);
+    const wk = res ? res.week : inp.games.filter(g => !g.res).reduce((m, g) => Math.min(m, g.wk), Infinity);
+    if (!res) return `<div class="ps-strip"><span class="ps-strip-k">Playoff picture</span><span class="ps-strip-n muted">Working out the scenarios…</span></div>`;
+    const over = !res.open;
+    const c = res.st.filter(s => s.po === "c").length, e = res.st.filter(s => s.po === "e").length;
+    const can = res.mode === "exact" ? res.st.filter((s, i) => s.po === "o" && res.cells[i].po && res.cells[i].po.sure.length).length : null;
+    const n = (v, l, t) => `<span class="ps-strip-n" title="${esc(t)}"><b>${v}</b> ${l}</span>`;
+    return `<div class="ps-strip"><span class="ps-strip-k">${over ? "Final playoff picture" : `Playoff picture · Week ${wk}`}</span>
+      ${n(c, "clinched", "Teams certain of a playoff spot")}${can != null && !over ? n(can, "can clinch this week", "Teams with a combination of this week's results that clinches a spot") : ""}${n(e, "eliminated", "Teams that can no longer make the playoffs")}
+      <button class="btn ps-go" type="button" data-st-view="scen">${over ? "See the final picture" : "Explore playoff scenarios"}</button></div>`;
+  }
+  // a week's games for the scenarios, as the page shows them: names, Sleeper's score, live projection, state
+  function psGameView(ev, d, g, inp) {
+    const id = d.league.league_id, c = LT.mx[mxKey(id, g.wk)], ms = c ? c.list.filter(m => m.matchup_id === g.mid) : [];
+    const cur = mxCurrentWeek(d);
+    const side = (i, raw) => { const t = LG.teams.find(x => x.rosterId === inp.teams[i].id); const s = raw ? mxSide(raw, g.wk, ev, d) : null; return { t, s }; };
+    const A = side(g.a, ms.find(m => m.roster_id === inp.teams[g.a].id)), B = side(g.b, ms.find(m => m.roster_id === inp.teams[g.b].id));
+    const state = A.s && B.s ? mxState(A.s, B.s, g.wk, cur) : "upcoming";
+    return { A, B, state };
+  }
+  // one combination of this week's results in words, the team in question first
+  function psCombo(cube, res, inp, x, pf) {
+    const parts = [];
+    res.wkGames.forEach((gi, p) => {
+      if (!(cube.care >> p & 1)) return;
+      const g = inp.games[gi], bWins = cube.val >> p & 1, win = bWins ? g.b : g.a, lose = bWins ? g.a : g.b;
+      const nm = i => esc(LG.teams.find(t => t.rosterId === inp.teams[i].id).name);
+      const txt = win === x ? `<b>wins</b> vs ${nm(lose)}` : lose === x ? `<b>loses</b> to ${nm(win)}` : `${nm(win)} beat${"s"} ${nm(lose)}`;
+      parts.push({ own: win === x || lose === x, txt });
+    });
+    parts.sort((a, b) => b.own - a.own);
+    return parts.length ? parts.map(p => `<li>${p.txt}</li>`).join("") : pf ? `<li>Whatever happens this week</li>` : `<li>Any win or loss this week <span class="muted">(only a tied game could stop it)</span></li>`;
+  }
+  // which side of each of this week's games helps team x: the side every clinching combination needs, else the side
+  // that avoids every eliminating one; null when the game doesn't matter or cuts both ways
+  function psRoot(cells, p) {
+    const pick = list => { let need = null; for (const c of list || []) if (c.care >> p & 1) { const v = c.val >> p & 1; if (need == null) need = v; else if (need !== v) return -1; } return need; };
+    const tg = ["po", "dv", "bye", "one"].map(k => cells[k]).filter(Boolean);
+    for (const c of tg) { const v = pick(c.sure.concat(c.pf)); if (v === 0 || v === 1) return v; }
+    for (const c of tg) { const v = pick(c.elim); if (v === 0 || v === 1) return 1 - v; }
+    return null;
+  }
+  function scenariosHtml(ev, d) {
+    if (slSource() !== "sleeper") return `<p class="empty-note">Playoff scenarios need the league's schedule from Sleeper.</p>`;
+    loadBracket(d);
+    const id = d.league.league_id, picks = PS.picks[id] || {}, R = poRules(d);
+    const inp = psInput(d, picks);
+    if (!inp) return `<p class="empty-note lg-loading">Loading the schedule…</p>`;
+    const res = psResult(inp);
+    const nPicks = inp.games.filter(g => g.pick).length;
+    const modeT = `<div class="view-toggle ps-mode" role="group" aria-label="Playoff scenarios view"><button class="vt-btn" type="button" data-ps-mode="scen" aria-pressed="${PS.mode !== "sim"}">Clinch scenarios</button><button class="vt-btn" type="button" data-ps-mode="sim" aria-pressed="${PS.mode === "sim"}">What-if simulator${nPicks ? ` · ${nPicks}` : ""}</button></div>`;
+    const left = inp.games.filter(g => !g.res).length, total = inp.games.filter(g => !g.final).length;
+    const rule = `${R.spots} teams · ${R.divs ? `${R.divs.length} division winners seeded 1–${R.divs.length}, then ${R.spots - R.divs.length} wild card${R.spots - R.divs.length === 1 ? "" : "s"}` : "best records"}${R.byes ? ` · top ${R.byes === 1 ? "seed" : `${R.byes} seeds`} on a bye` : ""} · ${R.tb === "custom" ? "record ties: the league's own tiebreaker (not resolved here)" : "record ties on points for"}`;
+    const head = `<div class="ps-head"><div><h2 class="br-title">Playoff scenarios</h2>
+        <p class="br-lede">What has to happen, proven from every possible result of the ${total} regular-season game${total === 1 ? "" : "s"} left. Playoff odds estimate what's likely; nothing here is a projection.</p>
+        <p class="br-rule">${esc(rule)} ${infoIcon(`How this is worked out: every remaining game is played out every possible way (win, loss or tie). A team has clinched only when it gets in under every outcome; eliminated only when it misses under every outcome. Points for: a team that still has a game to finish can still score any amount, so a tie on record against it counts as undecided, never as won from projected points. Sleeper's tiebreakers are record, then points for, then points against; an exact tie on points for is treated as undecided. Rules come from this league's Sleeper settings (playoff teams, divisions, byes from its bracket).${R.tb === "custom" ? " This league is set to use its own tiebreaker, so every tie on record is left open." : ""}`, "How scenarios are worked out")}</p></div>
+        <div class="ps-head-r">${modeT}<span class="ps-head-btns"><button class="btn" type="button" data-ps-refresh${LT.mxLoading ? " disabled" : ""}>${LT.mxLoading ? "Loading…" : "Refresh scores"}</button><button class="btn" type="button" data-ps-rules aria-expanded="${!!PS.rulesOpen}">Playoff rules</button></span></div></div>
+      ${PS.rulesOpen ? `<div class="ps-rules-box"><p><b>Tiebreaker when records are level.</b> Sleeper doesn't publish a league's custom tiebreaker, so this is set here, in this browser, for this league only.</p>
+        <div class="view-toggle" role="group" aria-label="Tiebreaker"><button class="vt-btn" type="button" data-ps-tb="pf" aria-pressed="${R.tb === "pf"}">Points for (Sleeper default)</button><button class="vt-btn" type="button" data-ps-tb="custom" aria-pressed="${R.tb === "custom"}">Something else</button></div>
+        <p class="muted">“Something else” leaves every tie on record undecided (head-to-head, division record and other custom rules aren't resolved), so a team only counts as clinched when it doesn't need a tiebreaker. Byes: ${R.byes} (${R.byesFrom === "sleeper" ? "from Sleeper's bracket" : "from the number of playoff teams"}).</p></div>` : ""}`;
+    if (!res) return head + `<p class="empty-note lg-loading">Working out every remaining result…</p>`;
+    return head + (PS.mode === "sim" ? simHtml(ev, d, inp, res, R) : scenListHtml(ev, d, inp, res, R, left));
+  }
+  function scenListHtml(ev, d, inp, res, R, left) {
+    const id = d.league.league_id, P = poSeeds(d), seedOf = new Map(P.seeds.map(r => [r.rid, r]));
+    const picked = inp.games.some(g => g.pick);
+    const note = picked ? `<p class="ps-hypo"><span class="ps-hypo-k">Hypothetical</span> These scenarios assume your ${inp.games.filter(g => g.pick).length} picked result${inp.games.filter(g => g.pick).length === 1 ? "" : "s"} from the what-if simulator. <button class="linkish" type="button" data-ps-reset>Reset</button></p>` : "";
+    if (!res.open) return note + `<p class="method-note">The regular season is over: every playoff spot is settled. The bracket has the matchups.</p>` + psTableHtml(inp, res, R, P);
+    const bounds = res.mode !== "exact";
+    const k = res.wkGames.length, wk = res.week;
+    const mine = LG.myRosterId != null ? inp.teams.findIndex(t => String(t.id) === String(LG.myRosterId)) : -1;
+    const f = PS.filter;
+    const relevant = (x, s, c) => f === "all" ? true : f === "mine" ? x === mine : f === "elim" ? s.po === "e" || (c && c.po && c.po.elim.length) || (c && c.dv && c.dv.elim.length)
+      : f === "po" ? s.po === "o" : f === "dv" ? s.dv === "o" : f === "bye" ? s.bye === "o" : true;
+    const order = inp.teams.map((t, i) => i).sort((a, b) => (b === mine) - (a === mine) || ((seedOf.get(psRid(inp, a)) || { seed: 99 }).seed - (seedOf.get(psRid(inp, b)) || { seed: 99 }).seed) || (P.rows.findIndex(r => r.rid === psRid(inp, a)) - P.rows.findIndex(r => r.rid === psRid(inp, b))));
+    const chips = [["all", "All teams"], ["mine", "My team", mine >= 0], ["po", "Playoffs"], ["dv", "Division", !!R.divs], ["bye", "Bye", R.byes > 0], ["elim", "Elimination"]].filter(x => x[2] !== false);
+    const filt = `<div class="ps-filters chips" role="group" aria-label="Show">${chips.map(([v, l]) => `<button class="chip-btn" type="button" data-ps-filter="${v}" aria-pressed="${f === v}">${l}</button>`).join("")}</div>`;
+    const legend = `<p class="ps-legend"><span>Clinched:</span>${psTag("one")}${R.byes ? psTag("bye") : ""}${R.divs ? psTag("dv") + psTag("wc") : ""}${psTag("po")}<span>· Out:</span>${psTag("out")}<span class="muted">Each one holds under every remaining result.</span></p>`;
+    const TGN = { one: "the #1 seed", bye: "a first-round bye", dv: "the division", po: "a playoff spot" };
+    const cards = order.filter(x => relevant(x, res.st[x], res.cells && res.cells[x])).map(x => {
+      const s = res.st[x], c = bounds ? null : res.cells[x], rid = psRid(inp, x), t = LG.teams.find(q => String(q.rosterId) === rid), st = t.roster.settings || {};
+      const sd = seedOf.get(rid), dvName = R.divs && (R.divs.find(v => v.id === (st.division || 0)) || {}).name;
+      const tag = psStatusOf(s, R);
+      const lines = [];
+      if (s.po === "e") lines.push(`<p class="ps-line out">Eliminated: can't reach a playoff spot under any remaining result.</p>`);
+      else {
+        const done = ["one", "bye", "dv", "po"].filter(g => (g !== "dv" || R.divs) && (g !== "bye" || R.byes) && s[g] === "c");
+        if (done.length) lines.push(`<p class="ps-line in">Clinched ${done.map(g => TGN[g]).join(", ")}.</p>`);
+        ["one", "bye", "dv", "po"].forEach(g => {
+          if ((g === "dv" && !R.divs) || (g === "bye" && !R.byes) || s[g] !== "o" || (g === "one" && R.spots < 2)) return;
+          if (g !== "po" && g !== "dv" && s.po === "e") return;
+          const cc = c && c[g], blocks = [];
+          if (cc && cc.sure.length) blocks.push(`<div class="ps-block"><h4>Clinches ${TGN[g]} this week if</h4>${cc.sure.map(cb => `<ul class="ps-combo">${psCombo(cb, res, inp, x)}</ul>`).join(`<div class="ps-or">or</div>`)}</div>`);
+          if (cc && cc.pf.length) blocks.push(`<div class="ps-block pf"><h4>${cc.sure.length ? "Or, on points for, " : "Can clinch "}${cc.sure.length ? "" : `${TGN[g]} this week `}if <span class="ps-pf" title="A tie on record decided by points for: not settled until the games are over">tiebreaker</span></h4>${cc.pf.map(cb => `<ul class="ps-combo">${psCombo(cb, res, inp, x, true)}<li class="ps-pf-li">it finishes ahead on points for</li></ul>`).join(`<div class="ps-or">or</div>`)}</div>`);
+          if (cc && (g === "po" || g === "dv") && cc.elim.length) blocks.push(`<div class="ps-block el"><h4>Eliminated from ${g === "po" ? "the playoffs" : "the division race"} this week if</h4>${cc.elim.map(cb => `<ul class="ps-combo">${psCombo(cb, res, inp, x)}</ul>`).join(`<div class="ps-or">or</div>`)}</div>`);
+          if (blocks.length || g === "po" || g === "dv") {
+            const dest = g === "po" ? s.destiny : g === "dv" ? s.destinyDv : null;
+            const dtxt = dest === "c" ? `Controls its own destiny: winning out ${g === "po" ? "clinches a spot" : "wins the division"}.` : dest === "pf" ? `Winning out is enough only with the points-for tiebreaker.` : dest === "o" ? `Needs help even if it wins out.` : "";
+            lines.push(`<section class="ps-goal"><h3>${g === "po" ? "Playoff spot" : g === "dv" ? `${esc(dvName || "Division")} title` : g === "bye" ? "First-round bye" : "#1 seed"}${dtxt ? `<small>${dtxt}</small>` : ""}</h3>${blocks.join("") || (bounds ? "" : `<p class="ps-none">No result this week settles it either way.</p>`)}</section>`);
+          }
+        });
+      }
+      // this week's games that matter to this team, with scores and which side helps
+      let mx = "";
+      if (c && k) {
+        const rel = res.wkGames.map((gi, p) => ({ gi, p, root: psRoot(c, p) })).filter(o => o.root != null || inp.games[o.gi].a === x || inp.games[o.gi].b === x);
+        const key = `${id}|${rid}`, open = PS.show.has(key);
+        if (rel.length) mx = `<button class="mx-show ps-show" type="button" data-ps-show="${esc(key)}" aria-expanded="${open}">${open ? "Hide matchups" : `Show matchups (${rel.length})`}<span class="mx-chev" aria-hidden="true"></span></button>`
+          + (open ? `<div class="ps-mx">${rel.map(o => psMxRow(ev, d, inp, o.gi, x, o.root)).join("")}</div>` : "");
+      }
+      return `<article class="ps-card${t.mine ? " mine" : ""}${s.po === "e" ? " elim" : ""}">
+        <div class="ps-team" data-standing-team="${esc(rid)}" tabindex="0" title="Open ${esc(t.name)} in Power Rankings">${teamFace(t, "sm")}<div class="pl-text"><span class="pl-name">${esc(t.name)}</span>${t.mine ? `<span class="owner mine">You</span>` : ""}
+          <span class="st-sub">${esc(recordText(st) || "0-0")} · PF ${st.pf ? pts(st.pf) : "–"}${dvName ? ` · ${esc(dvName)}` : ""} · ${sd ? `${ordinal(sd.seed)} seed today` : "outside the field today"}</span></div>${psTag(tag)}</div>
+        ${lines.join("")}${mx}</article>`;
+    });
+    const intro = bounds ? `<p class="method-note">With ${left} games left there are too many combinations to list every scenario, so only what the records already prove is shown. The full scenarios open once ${Math.max(1, Math.floor(Math.log(1594323) / Math.log(3)))} or fewer games remain (about the last two weeks).</p>`
+      : `<p class="method-note">Week ${wk}: ${k} game${k === 1 ? "" : "s"} this week, ${left - k} after it. Each list is the shortest set of this week's results that settles it whatever else happens; alternatives are separated by “or”.</p>`;
+    return note + intro + `<div class="ps-bar">${filt}${legend}</div>` + (cards.length ? `<div class="ps-grid">${cards.join("")}</div>` : `<p class="empty-note">No team matches this filter.</p>`);
+  }
+  // one game under a team's card: both teams, Sleeper's score or the live projection, and who to root for
+  function psMxRow(ev, d, inp, gi, x, root) {
+    const g = inp.games[gi], v = psGameView(ev, d, g, inp);
+    const side = (S, i, which) => { const helps = root != null && (root === 0 ? which === "a" : which === "b"), isX = i === x;
+      const sc = S.s ? (v.state === "upcoming" ? `<small>Proj ${fp(S.s.proj)}</small>` : `<b>${fp(S.s.pts)}</b>${v.state === "live" ? `<small>Live proj ${fp(S.s.proj)}</small>` : ""}`) : "";
+      return `<div class="ps-mx-t${helps ? " helps" : ""}${isX ? " self" : ""}">${teamFace(S.t, "xs")}<span class="ps-mx-n">${esc(S.t.name)}${helps ? `<span class="ps-root">${isX ? "Needs this win" : "Root for"}</span>` : ""}</span><span class="ps-mx-s">${sc}</span></div>`; };
+    return `<div class="ps-mx-g"><span class="mx-state ${v.state}">${v.state === "final" ? "Final" : v.state === "live" ? "Live" : "Upcoming"}</span>${side(v.A, g.a, "a")}${side(v.B, g.b, "b")}</div>`;
+  }
+  // the standings a set of results leads to: records with the final and picked results added, seeds by the shared rules
+  function psRecs(inp) {
+    const recs = new Map();
+    inp.teams.forEach(t => { const o = LG.teams.find(q => q.rosterId === t.id).roster.settings || {}; recs.set(String(t.id), { ...o, wins: o.wins || 0, losses: o.losses || 0, ties: o.ties || 0, pf: t.pf }); });
+    inp.games.forEach(g => { if (!g.res) return; const a = recs.get(String(inp.teams[g.a].id)), b = recs.get(String(inp.teams[g.b].id));
+      if (g.res === "a") { a.wins++; b.losses++; } else if (g.res === "b") { b.wins++; a.losses++; } else { a.ties++; b.ties++; } });
+    return recs;
+  }
+  // a compact table of every team: seed, record, status (proven under the picks)
+  function psTableHtml(inp, res, R, P) {
+    const ix = new Map(inp.teams.map((t, i) => [String(t.id), i]));
+    const rows = P.seeds.concat(P.out).map(r => { const s = res.st[ix.get(r.rid)], dv = R.divs && (R.divs.find(v => v.id === (r.st.division || 0)) || {}).name;
+      return `<tr class="${r.t.mine ? "mine" : ""}${r.seed && P.seeds.includes(r) ? "" : " ps-outrow"}" data-standing-team="${esc(r.rid)}" tabindex="0">
+        <td class="num ps-seed">${P.seeds.includes(r) ? `<span class="${r.divWin ? "ps-dw" : ""}">${r.seed}</span>` : "–"}</td>
+        <td><div class="pl-cell">${teamFace(r.t, "xs")}<div class="pl-text"><span class="pl-name">${esc(r.t.name)}</span><span class="bh-sub">${dv ? `${esc(dv)} · ` : ""}${r.divWin ? "Division leader" : P.seeds.includes(r) ? "Wild card" : ""}</span></div></div></td>
+        ${R.divs ? `<td class="bh-div">${esc(dv || "–")}${r.divWin ? ` ${BR_CROWN}` : ""}</td>` : ""}<td class="num">${esc(recordText(r.st) || "0-0")}</td><td class="num bh-pf">${pts(r.st.pf) || "–"}${r.pfTie ? `<small>tiebreak</small>` : ""}</td>
+        <td class="ps-st">${psTag(psStatusOf(s, R)) || `<span class="muted">Alive</span>`}</td></tr>`; }).join("");
+    return `<div class="table-scroll"><table class="bh-table ps-table"><thead><tr><th class="num">Seed</th><th>Team</th>${R.divs ? `<th class="bh-div">Division</th>` : ""}<th class="num">Record</th><th class="num bh-pf">PF</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  }
+  function simHtml(ev, d, inp, res, R) {
+    const id = d.league.league_id, open = inp.games.filter(g => !g.final);
+    if (!open.length) return `<p class="method-note">The regular season is over, so there are no games left to pick.</p>`;
+    const recs = psRecs(inp), P = poSeeds(d, recs), nPicks = open.filter(g => g.pick).length;
+    const nm = i => LG.teams.find(t => t.rosterId === inp.teams[i].id);
+    const weeks = [...new Set(open.map(g => g.wk))];
+    const games = weeks.map(w => `<section class="ps-sim-wk"><h3 class="br-h">Week ${w}</h3>${open.filter(g => g.wk === w).map(g => {
+      const v = psGameView(ev, d, g, inp);
+      const btn = (i, which) => { const t = nm(i), on = g.pick === which, S = which === "a" ? v.A : v.B;
+        const sc = S.s && v.state !== "upcoming" ? `${fp(S.s.pts)}` : S.s ? `Proj ${fp(S.s.proj)}` : "";
+        return `<button class="ps-pick${on ? " on" : ""}${t.mine ? " mine" : ""}" type="button" data-ps-pick="${esc(g.key)}|${which}" aria-pressed="${on}">${teamFace(t, "xs")}<span class="ps-pick-n">${esc(t.name)}<small>${esc(recordText(recs.get(String(t.rosterId))) || "")}</small></span><span class="ps-pick-s">${on ? `<span class="ps-pick-w">Wins</span>` : esc(sc)}</span></button>`; };
+      return `<div class="ps-sim-g${g.pick ? " picked" : ""}" role="group" aria-label="Pick the winner">${btn(g.a, "a")}<span class="ps-vs">${v.state === "live" ? `<span class="mx-state live">Live</span>` : "vs"}</span>${btn(g.b, "b")}</div>`; }).join("")}</section>`).join("");
+    const head = `<div class="ps-hypo"><span class="ps-hypo-k">Hypothetical</span> ${nPicks ? `${nPicks} of ${open.length} results picked.` : `Pick winners to see where every team would finish.`} Nothing here changes the league or its standings, and picks aren't saved. ${nPicks ? `<button class="btn" type="button" data-ps-reset>Reset</button>` : ""}</div>`;
+    const sub = nPicks < open.length ? `Unpicked games are still open: statuses below hold whatever they turn out to be. Seeds use the records with your picks; a tie on record is ordered by points so far and isn't final.` : `Every game picked: seeds use these records; a tie on record is ordered by points so far and isn't final.`;
+    return head + `<div class="ps-sim"><div class="ps-sim-l">${games}</div><div class="ps-sim-r"><h3 class="br-hunt-h">${nPicks ? "Standings with your picks" : "Standings today"}</h3><p class="br-hunt-sub">${esc(sub)}</p>${psTableHtml(inp, res, R, P)}
+      </div></div><div class="ps-sim-br">${bracketHtml(ev, d, { P, hypo: true })}</div>`;
+  }
   function standingsHtml(ev, d) {
-    const divsV = stDivs(d), view = LT.stView === "bracket" ? "bracket" : divsV && LT.stView !== "league" ? "div" : "league";
-    const viewToggle = `<div class="view-toggle st-view" role="group" aria-label="Standings view">${divsV ? `<button class="vt-btn" type="button" data-st-view="div" aria-pressed="${view === "div"}">By division</button>` : ""}<button class="vt-btn" type="button" data-st-view="league" aria-pressed="${view === "league"}">${divsV ? "League" : "Table"}</button><button class="vt-btn" type="button" data-st-view="bracket" aria-pressed="${view === "bracket"}">Bracket</button></div>`;
-    if (view === "bracket") return `<div class="st-top-row br-top">${viewToggle}</div>` + bracketHtml(ev, d);
+    const divsV = stDivs(d), view = LT.stView === "bracket" || LT.stView === "scen" ? LT.stView : divsV && LT.stView !== "league" ? "div" : "league";
+    const sleeper = slSource() === "sleeper";
+    const viewToggle = `<div class="view-toggle st-view" role="group" aria-label="Standings view">${divsV ? `<button class="vt-btn" type="button" data-st-view="div" aria-pressed="${view === "div"}">By division</button>` : ""}<button class="vt-btn" type="button" data-st-view="league" aria-pressed="${view === "league"}">${divsV ? "League" : "Table"}</button><button class="vt-btn" type="button" data-st-view="bracket" aria-pressed="${view === "bracket"}">Bracket</button>${sleeper ? `<button class="vt-btn" type="button" data-st-view="scen" aria-pressed="${view === "scen"}">Scenarios</button>` : ""}</div>`;
+    if (view === "scen") return `<div class="st-top-row br-top">${viewToggle}</div><div class="ps-wrap">${scenariosHtml(ev, d)}</div>`;
+    if (view === "bracket") return `<div class="st-top-row br-top">${viewToggle}</div>` + psStripHtml(d) + bracketHtml(ev, d);
     const rows = LG.teams.map(t => ({ t, st: t.roster.settings || {}, x: ev.byRoster.get(String(t.rosterId)) })).filter(r => r.x);
     const games = r => (r.st.wins || 0) + (r.st.losses || 0) + (r.st.ties || 0);
     const played = rows.some(r => games(r) > 0);
@@ -14719,6 +15272,9 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     rows.forEach((r, i) => { r.recRank = i + 1; });
     const divs = stDivs(d), byDiv = divs && LT.stView !== "league";
     const po = playoffOdds(ev, d), S = d.league.settings || {};
+    // Playoff Scenarios' proven statuses (Clinched … / Eliminated) beside each name; none while they're worked out
+    const psB = psBase(d), psR = psB && psB.res, psRules = poRules(d);
+    const psSt = rid => { if (!psR) return null; const i = psB.inp.teams.findIndex(t => String(t.id) === String(rid)); return i < 0 ? null : psStatusOf(psR.st[i], psRules); };
     const vs = r => {
       const dlt = r.recRank - r.x.power;
       if (!played || !dlt) return `<span class="muted">–</span>`;
@@ -14727,7 +15283,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     };
     const row = (r, rk) => `<tr class="st-row${r.t.mine ? " mine" : ""}" data-standing-team="${r.t.rosterId}" tabindex="0">
           <td class="rk">${rk}</td>
-          <td><div class="pl-cell">${teamFace(r.t, "sm")}<div class="pl-text"><span class="pl-name">${esc(r.t.name)}</span>${r.t.mine ? `<span class="owner mine">You</span>` : ""}<span class="st-sub">PF ${r.st.pf ? pts(r.st.pf) : "–"} · PA ${r.st.pa ? pts(r.st.pa) : "–"} · ${esc(streakText(r.st.streak))} · AM PR ${ordinal(r.x.power)}</span></div></div></td>
+          <td><div class="pl-cell">${teamFace(r.t, "sm")}<div class="pl-text"><span class="pl-name">${esc(r.t.name)}${psTag(psSt(r.t.rosterId), " ps-row")}</span>${r.t.mine ? `<span class="owner mine">You</span>` : ""}<span class="st-sub">PF ${r.st.pf ? pts(r.st.pf) : "–"} · PA ${r.st.pa ? pts(r.st.pa) : "–"} · ${esc(streakText(r.st.streak))} · AM PR ${ordinal(r.x.power)}</span></div></div></td>
           <td class="st-mgr">${esc(r.t.manager)}</td>
           <td class="num">${esc(recordText(r.st) || "0-0")}</td><td class="num">${r.st.pf ? pts(r.st.pf) : "–"}</td><td class="num">${r.st.pa ? pts(r.st.pa) : "–"}</td>
           <td class="num">${esc(streakText(r.st.streak))}</td><td class="num"><b>${ordinal(r.x.power)}</b></td><td class="num">${vs(r)}</td>${oddsCell(po, r.t.rosterId)}</tr>`;
@@ -14742,11 +15298,12 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     const spots = Math.max(1, Math.min(LG.teams.length, Number(S.playoff_teams) || 6));
     const oddsInfo = `Each team's chance to make the playoffs, from ${PO_SIMS.toLocaleString("en-US")} simulations of the rest of the regular season (through Week ${regularWeeks(d)}) on this league's real Sleeper schedule, so who is left to play (strength of schedule) counts. Weekly scores are drawn around each team's expected score: its AM team strength (best lineup and depth in this league's format), blended with its points per game so far as more games are played, with week-to-week swings. A game in progress starts from the points already scored. Then the league's playoff settings decide: ${poRule(divs, spots)}, ties broken on points for. Hover a team's odds for its projected wins and remaining schedule. Not a guarantee: injuries, trades and waiver moves change it.`;
     const toggle = viewToggle;
-    return `<div class="st-top-row"><p class="method-note">Actual standings next to AM Power Rank (roster strength). Difference: “roster ahead” when the roster ranks higher than the record so far, “record ahead” when the record ranks higher than the roster.${played ? "" : " No games are in the books yet."} Playoffs: ${poRule(divs, spots)}.</p>${toggle}</div>
+    const psLegend = psR && psR.st.some((x, i) => psStatusOf(x, psRules)) ? `<p class="ps-legend st-legend"><span>Proven from every remaining result. Clinched:</span>${psTag("one")}${psRules.byes ? psTag("bye") : ""}${psRules.divs ? psTag("dv") + psTag("wc") : ""}${psTag("po")}<span>·</span>${psTag("out")}</p>` : "";
+    return psStripHtml(d) + `<div class="st-top-row"><p class="method-note">Actual standings next to AM Power Rank (roster strength). Difference: “roster ahead” when the roster ranks higher than the record so far, “record ahead” when the record ranks higher than the roster.${played ? "" : " No games are in the books yet."} Playoffs: ${poRule(divs, spots)}.</p>${toggle}</div>
       <div class="table-scroll"><table class="st-table">
         <thead><tr><th scope="col">${byDiv ? "Div" : "Rk"}</th><th scope="col">Team</th><th scope="col" class="st-mgr">Manager</th><th scope="col">Record</th><th scope="col">PF</th><th scope="col">PA</th><th scope="col">Streak</th><th scope="col">AM Power Rank</th><th scope="col">Difference</th><th scope="col" class="st-odds-h">Playoff odds ${infoIcon(oddsInfo, "How playoff odds work")}</th></tr></thead>
         <tbody>${body}</tbody>
-      </table></div>`;
+      </table></div>${psLegend}`;
   }
 
   /* Trade History: completed trades from Sleeper, judged twice and never mixed (Alan, Oct 8):
@@ -15299,7 +15856,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     try { const list = await slGetTimed(`/league/${id}/matchups/${week}`); LT.mx[key] = { at: Date.now(), list: Array.isArray(list) ? list : [] }; }
     catch (err) { LT.mxError[id] = err.message || "unknown error"; }
     finally { if (LT.mxLoading === key) LT.mxLoading = null; }
-    if (currentTab === "league" && (LT.sub === "matchups" || LT.sub === "rosters")) renderLeague();
+    if (currentTab === "league" && (LT.sub === "matchups" || LT.sub === "rosters" || (LT.sub === "standings" && LT.stView === "scen"))) renderLeague();
     if (currentTab === "myteam") renderMyTeam();   // My Team's This week column uses Sleeper's live points
   }
   function ensureMatchups() {
@@ -15321,6 +15878,34 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     if (x.empty) return { est: 0, kind: "empty" };
     return weekOutlook(x.e, w, { pts: x.pts });
   }
+  // one side of a Sleeper matchup as Matchups shows it (shared with Playoff Scenarios): starters with their week
+  // outlook, Sleeper's points, the live projection and how many starters have played
+  function mxSide(m, w, ev, d) {
+    const map = bySleeper(), slots = (d.league.roster_positions || []).filter(x => !["BN", "IR", "TAXI"].includes(x));
+    {
+      const team = LG.teams.find(t => t.rosterId === m.roster_id) || { name: `Team ${m.roster_id}`, manager: "", avatar: "", roster: { settings: {} }, rosterId: m.roster_id };
+      const pp = m.players_points || {}, sp = m.starters_points || [];
+      const starters = (m.starters || []).map((sid, i) => {
+        sid = String(sid);
+        if (!sid || sid === "0") return { slot: slots[i] || "", empty: true };
+        const e = rosterEntry(sid, map), g = nflGameState(e.team, w);
+        return { slot: slots[i] || "", e, g, pts: Number(pp[sid] ?? sp[i] ?? 0) };
+      });
+      starters.forEach(x => { x.proj = starterProj(x, w); });
+      const live = starters.filter(x => !x.empty);
+      const count = k => live.filter(x => x.g.kind === k).length;
+      const x = ev.byRoster.get(String(m.roster_id));
+      return { m, team, starters, pts: Number(m.custom_points ?? m.points ?? 0), power: x ? x.power : null,
+        proj: starters.reduce((a, s) => a + (s.proj.est || 0), 0), partial: starters.some(s => s.proj.missing),
+        missing: starters.filter(s => s.proj.missing).map(s => (s.e && s.e.name) || "a starter"),
+        done: count("final"), playing: count("live"), toPlay: count("upcoming"), off: count("bye") + count("none") };
+    }
+  }
+  // a matchup's state from its two sides: final, live or upcoming
+  function mxState(A, B, w, cur) {
+    const started = [A, B].some(s => s.playing || s.done);
+    return w < cur || (started && !A.playing && !B.playing && !A.toPlay && !B.toPlay) ? "final" : w > cur || !started ? "upcoming" : "live";
+  }
   function matchupsHtml(ev, d) {
     if (slSource() !== "sleeper") return `<p class="empty-note">Matchups come from Sleeper, so they're available for Sleeper leagues.</p>`;
     const id = d.league.league_id;
@@ -15338,30 +15923,11 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     const groups = new Map();
     data.list.forEach(m => { if (m.matchup_id == null) return; if (!groups.has(m.matchup_id)) groups.set(m.matchup_id, []); groups.get(m.matchup_id).push(m); });
     if (!groups.size) return weekSel + `<p class="empty-note">No matchups for Week ${w}${w > cur ? " yet" : ""}.</p>`;
-    const map = bySleeper(), slots = (d.league.roster_positions || []).filter(x => !["BN", "IR", "TAXI"].includes(x));
-    const side = m => {
-      const team = LG.teams.find(t => t.rosterId === m.roster_id) || { name: `Team ${m.roster_id}`, manager: "", avatar: "", roster: { settings: {} }, rosterId: m.roster_id };
-      const pp = m.players_points || {}, sp = m.starters_points || [];
-      const starters = (m.starters || []).map((sid, i) => {
-        sid = String(sid);
-        if (!sid || sid === "0") return { slot: slots[i] || "", empty: true };
-        const e = rosterEntry(sid, map), g = nflGameState(e.team, w);
-        return { slot: slots[i] || "", e, g, pts: Number(pp[sid] ?? sp[i] ?? 0) };
-      });
-      starters.forEach(x => { x.proj = starterProj(x, w); });
-      const live = starters.filter(x => !x.empty);
-      const count = k => live.filter(x => x.g.kind === k).length;
-      const x = ev.byRoster.get(String(m.roster_id));
-      return { m, team, starters, pts: Number(m.custom_points ?? m.points ?? 0), power: x ? x.power : null,
-        proj: starters.reduce((a, s) => a + (s.proj.est || 0), 0), partial: starters.some(s => s.proj.missing),
-        missing: starters.filter(s => s.proj.missing).map(s => (s.e && s.e.name) || "a starter"),
-        done: count("final"), playing: count("live"), toPlay: count("upcoming"), off: count("bye") + count("none") };
-    };
+    const side = m => mxSide(m, w, ev, d);
     const cards = [...groups.entries()].sort((a, b) => a[0] - b[0]).map(([mid, ms]) => {
       const [A, B] = ms.map(side);
       if (!B) return "";
-      const started = [A, B].some(s => s.playing || s.done);
-      const state = w < cur || (started && !A.playing && !B.playing && !A.toPlay && !B.toPlay) ? "final" : w > cur || !started ? "upcoming" : "live";
+      const state = mxState(A, B, w, cur);
       const win = state === "final" ? (A.pts > B.pts ? "A" : B.pts > A.pts ? "B" : "T") : "";
       const k = mxKey(id, w) + "|" + mid, open = LT.mOpen.has(k);
       const team = (s, which) => `<div class="mx-team ${which}${s.team.mine ? " mine" : ""}">${teamFace(s.team)}
@@ -15634,7 +16200,24 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     const sub = e.target.closest("[data-lsub]");
     if (sub) { LT.sub = sub.dataset.lsub; renderLeague(); return; }
     const stv = e.target.closest("[data-st-view]");
-    if (stv) { LT.stView = stv.dataset.stView; renderLeague(); return; }
+    if (stv) { LT.stView = stv.dataset.stView; renderLeague(); if (stv.classList.contains("ps-go")) window.scrollTo({ top: 0 }); return; }
+    // Playoff Scenarios: view, filter, matchups under a team, what-if picks (memory only), rules
+    const psm = e.target.closest("[data-ps-mode]");
+    if (psm) { PS.mode = psm.dataset.psMode; renderLeague(); return; }
+    const psf = e.target.closest("[data-ps-filter]");
+    if (psf) { PS.filter = psf.dataset.psFilter; renderLeague(); return; }
+    const pss = e.target.closest("[data-ps-show]");
+    if (pss) { const k = pss.dataset.psShow; if (PS.show.has(k)) PS.show.delete(k); else PS.show.add(k); keepScroll(renderLeague); return; }
+    const psp = e.target.closest("[data-ps-pick]");
+    if (psp) { const d = activeData(); if (d) { const [k, v] = psp.dataset.psPick.split("|"), id = d.league.league_id, P_ = PS.picks[id] = PS.picks[id] || {};
+      if (P_[k] === v) delete P_[k]; else P_[k] = v; keepScroll(renderLeague); } return; }
+    if (e.target.closest("[data-ps-reset]")) { const d = activeData(); if (d) delete PS.picks[d.league.league_id]; keepScroll(renderLeague); return; }
+    if (e.target.closest("[data-ps-refresh]")) { const d = activeData(); if (d) { LT.mxError[d.league.league_id] = ""; const inp = psInput(d, null), w = inp && inp.games.filter(g => !g.final).reduce((m, g) => Math.min(m, g.wk), Infinity);
+      loadMatchups(isFinite(w) ? w : mxCurrentWeek(d), true); } return; }
+    if (e.target.closest("[data-ps-rules]")) { PS.rulesOpen = !PS.rulesOpen; renderLeague(); return; }
+    const pst = e.target.closest("[data-ps-tb]");
+    if (pst) { const d = activeData(); if (d) { const all = psRulesSaved(); if (pst.dataset.psTb === "custom") all[d.league.league_id] = { tb: "custom" }; else delete all[d.league.league_id];
+      try { localStorage.setItem(PS_RULES_KEY, JSON.stringify(all)); } catch (err) {} renderLeague(); } return; }
     const txt = e.target.closest("[data-tx-type]");
     if (txt) { LT.txType = txt.dataset.txType; LT.txShow = 1; renderLeague(); return; }
     if (e.target.closest("[data-tx-older]")) { LT.txShow = (LT.txShow || 1) + 1; renderLeague(); return; }
@@ -20877,6 +21460,8 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   // and the automatic pick for any Custom format fields (e.g. SPM.boards({ qb: "1", tep: 0 }))
   SPM.boards = f => ({ boards: BOARDS.map(b => ({ id: b.id, label: b.label, tierScope: b.tierScope, fmt: { ...b.fmt } })), active: ACTIVE_BOARD.id,
     league: leagueBoard().id, view: viewBoard().id, auto: f ? autoBoardFor(fmtLeague({ ...FMT_DEFAULT, ...f })).id : undefined });
+  // Playoff Scenarios' engine on its own (synthetic inputs), never the page's league
+  SPM.psSolve = inp => psSolve(inp); SPM.psMinimize = (want, k) => psMinimize(c => want.includes(c), k);
   SPM.leagueValues = () => ({ board: LG.board ? LG.board.id : null, adj: Object.fromEntries([...LG.adj].map(([k, v]) => [String(k), v])) });
   // Waiver upgrades (Oct 22): the list the Waiver Wire shows, by Sleeper ID, and the league-adjusted numbers it reads
   SPM.waiverUpgrades = (mode = "pos") => { const W = waiverUpgrades(mode); return W && W.list.map(x => ({ sid: x.p.sleeperId, over: x.over.sleeperId, gain: x.gain, ranks: x.ranks, bench: x.bench, more: x.more })); };

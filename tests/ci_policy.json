@@ -65,6 +65,7 @@
       "waiver_upgrades_check",
       "bracket_check",
       "playoff_odds_check",
+      "playoff_scenarios_check",
       "trade_history_check",
       "power_rank_check",
       "trade_target_check",
@@ -178,6 +179,7 @@
       "waiver_upgrades_check": 40,
       "bracket_check": 30,
       "playoff_odds_check": 25,
+      "playoff_scenarios_check": 60,
       "auto_step_check": 70
     },
     "exclusive": [
