@@ -239,13 +239,30 @@ From the 30-principle UI/UX audit (Dec 7, 2026). These rules are shared by Adequ
 - **Committing actions confirm in place** (Dec 7, action-by-action review). An action that commits something (lock, pin, add to a trade) confirms on the thing that changed, within 600ms (`--dur-confirm`), and the change itself applies at once. Actions that only select, sort, filter or search stay instant. Removing something never animates. No stagger on tables, and no bounce, anticipation, squash or delay. Reduced motion turns every confirmation off.
 - **Arrive with a strong ease-out, leave faster with an ease-in.** Arrival `cubic-bezier(.16,1,.3,1)`; exit `cubic-bezier(.4,0,1,1)` at about 70% of the arrival; on-screen moves and crossfades `cubic-bezier(.4,0,.2,1)`.
 - **Durations:** hover 100ms, selection 140–180ms (the sliding highlight is 180ms), menus and popovers at most 140ms in and 90ms out, panels at most 220ms in and 160ms out, theme 200ms. Never over 250ms for anything opened repeatedly.
-- **Come from somewhere.** A menu, popover or overlay arrives from its trigger and leaves toward it. Nothing scales from 0: start at 0.95 or more, or at the source element's own size.
-- **No bounce, squash, arcs or rubber-banding.** Scroll overscroll stays native.
+- **Come from somewhere.** A menu, popover or overlay arrives from its trigger and leaves toward it. Nothing scales from 0: start at 0.97 (0.95 reads as a zoom), or at the source element's own size.
+- **No bounce, squash, arcs or rubber-banding.** Scroll overscroll stays native. (One exception: the portfolio's lanyard badge, rule 10 below.)
 - **The theme switch is one crossfade** through View Transitions, never a transition on every element.
 - **Sliding selection**: on tab bars, segmented switches and chip rows, the highlight slides from the old option to the new one (180ms, `--dur-slide`, `cubic-bezier(.16,1,.3,1)`). The state changes at once and only an inert copy of the highlight moves. Section switches (main tabs, sub-tabs, drawer tabs) fade the new section in (160ms, `--dur-swap`, opacity only). Tables, sorts, filters and search results never fade. Reduced motion: no slide.
 - **Precision:** tabular figures for numbers that compare or change; concentric radii (inner = outer − padding); masked edges on sideways scrollers, never on data tables; `text-wrap: balance` on multi-line headings.
 - **Targets:** 44px on touch (visible or an invisible hit margin), unchanged desktop density.
 - **Animate `transform` and `opacity` only**, list transitioned properties explicitly (never `transition: all`), and keep animations interruptible.
+
+### Animation rules from video 4 (Dec 7, 2026, shared)
+
+Approved by Alan on Dec 7, 2026 ("Recommended set") for all three sites; each site block below says how it applies them.
+
+1. **Entrance:** menus, popovers and tips grow from `scale(.97)` plus a fade, from the trigger side. In-page reveals don't scale.
+2. **Press:** buttons only scale to .97, 100ms in and 160ms back. Never chips, tabs, rows or cards.
+3. **Shake:** only on a failed submit, ±4px over 240ms, once, never while typing. The error message is the signal; the shake is extra.
+4. **Steppers:** ‹ › controls slide the new content 14px in the direction of travel over 160ms.
+5. **Disclosure:** a section the user opens grows from 0 to its height over 180ms (`grid-template-rows`, not `interpolate-size`); closing is instant; table rows only fade.
+6. **Transform, not layout:** animate `transform` and `opacity`, never `width`, `height`, `top` or `left`, or other layout properties. Two intentional exceptions: the disclosure height in rule 5 (`grid-template-rows`, opening only) and Draft's sidebar marker, where profiling showed no cost.
+7. **Theme:** one 200ms View Transition crossfade.
+8. **Tooltip warm window:** a tip that opens within 400ms of another closing shows at once, without its delay or entrance.
+9. **Velocity springs and swipe-to-close:** not adopted.
+10. **Rubber band:** only on the portfolio's lanyard badge; everywhere else overscroll stays native.
+
+Reduced motion keeps fades only (Adequate removes those too, see its block).
 
 ### Adequate
 
