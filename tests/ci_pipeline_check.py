@@ -647,7 +647,7 @@ try:
         ("the rankings block (a publish)", [(line_of(lambda i: R0[i] == "rankings"), lambda l: l.replace(",manual", ",manual", 1) + "")], {"data/rank_history.json": "{}"}, "fast", []),
         ("docs", [], {"README.md": "more\n"}, "fast", []),
         ("render code of one feature (tradeCard)", [(in_fn("tradeCard"), code)], {}, "targeted", ["bracket_check", "form_trend_check", "league_hub_check", "playoff_odds_check", "playoff_scenarios_check", "power_rank_check", "refresh_feedback_check", "trade_history_check", "waiver_upgrades_check", "xss_check"]),
-        ("render code of the drawer (ppSchedule)", [(in_fn("ppSchedule"), code)], {}, "targeted", ["drawer_check", "perf_tab_check", "xss_check"]),
+        ("render code of the drawer (ppSchedule)", [(in_fn("ppSchedule"), code)], {}, "targeted", ["drawer_check", "perf_tab_check", "stats_refresh_button_check", "xss_check"]),
         ("a class name in a lowercase string is code, not copy", [(line_of(lambda i: F0[i] == "tradeCard" and 'class="th-age' in L0[i - 1]), lambda l: l.replace('class="th-age', 'class="th-agex', 1))], {}, "targeted", None),
         ("a test file only", [], {"tests/drawer_check.py": "\n# x\n"}, "targeted", ["drawer_check"]),
         ("two UI features of one family (tradeCard + renderTrade, league): their suites together", [(in_fn("tradeCard"), code), (in_fn("renderTrade"), code)], {}, "targeted",
