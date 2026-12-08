@@ -125,7 +125,7 @@ These colors are one palette shared by badges, value meters and lineup slots: QB
 ### Semantic: states
 - **Warnings** are amber (`--warn` for fills and edges, `--warn-text` when amber is text: light `#7E5311`), never red.
 - **Negatives** (fallers, losing sides, destructive actions) use a softer brick: #E0806F in dark, #A63A2E in light. It never reads as the brand.
-- **Success and failure on a button** (Alan, Dec 8): a success state uses the RB emerald text color, `--pos-rb-text`, on the button's check icon (`.fb-ok`; Alan, Dec 8, keeping what shipped in #180 instead of a separate `--ok` token): never the brand red, at 4.5:1 or above in both themes. A failure state uses the brick `--accent-secondary` above. Only button and action feedback uses them; rows, tables and statistics keep their own colors.
+- **Success and failure on a button** (Alan, Dec 8): success has its own semantic token, `--success` (text and icon), set to the same value the RB green has today in each theme (dark #2FB67E, light #0A7346), so the shipped look stays but changing the RB color never changes success feedback. Until that CSS change lands, the check uses `--pos-rb-text` (`.fb-ok`, #180). Failure uses the brick above (`--accent-secondary`, `.fb-bad`). Never the brand red; text and icons at 4.5:1 or above in both themes. Only button and action feedback uses them; rows, tables and statistics keep their own colors.
 - **Strong performances** (the Game Log's weekly finishes) use the RB emerald at low opacity: an elite finish gets a 15% tint (13% light) and the finish in green; a good finish a 10% tint (8% light) with neutral text (`--gl-elite-*` / `--gl-good-bg`). No left edge: an inset edge means yours / selected / current everywhere else. Two levels only, neutral for everything else, never a red or brick background for a bad game.
 - **Practice and injury status:** one `--st-*` system covers FP, LP, DNP, Out, Questionable, Doubtful and IR.
 - **NFL team colors** are small accents only (strips, edges, a photo ring). They come from `NFL_TEAMS` through `teamAccent`.
@@ -283,9 +283,9 @@ Reduced motion keeps fades only (Adequate removes those too, see its block).
 A button whose outcome is otherwise invisible (refresh, publish, copy, save, sync, connect) says what happened. A tactile press alone isn't enough, and motion restraint is never a reason to drop this feedback.
 
 - **Loading:** the label or icon changes at once ("Loading…" or a spinner), `aria-busy="true"`, and the button can't be pressed twice. No minimum spinner time.
-- **Success:** a short confirmation on the button itself ("Updated", "Published", "Copied") with a green check (`--pos-rb-text`), held 2s, then crossfades back. Use the shared `fbBtn` / `fbRun` helper.
+- **Success:** a short confirmation on the button itself ("Updated", "Published", "Copied") with a green check (`--success`), held 2s, then crossfades back. Use the shared `fbBtn` / `fbRun` helper.
 - **Unchanged:** its own neutral message ("Already up to date", "No new scores"), so nothing changed never looks like nothing happened.
-- **Error:** the brick `--accent-secondary` with a short reason, held 4s, the reason kept in the button's title and announced (`aria-live`). A shake is extra, never the only signal.
+- **Error:** the brick `--accent-secondary` with a short reason, held 4s and announced (`aria-live`). The reason must also be reachable on touch, where a `title` tooltip alone never shows: show it in a visible line or through the shared hover card (`#hc`, a tap opens it). A shake is extra, never the only signal.
 - **Unavailable:** says why (`.pp-hint`, or `aria-disabled` with a tooltip, so tap and keyboard focus can show it).
 - **Motion:** the state changes at once; only the button's label and color ease between states, over 100–160ms, opacity and color only, never a delay before the result. Reduced motion removes the easing, never the state.
 
