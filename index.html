@@ -8290,12 +8290,9 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     // the first draw of a side and a redraw with the same players animate nothing.
     const prevIds = (TC_UI.rows = TC_UI.rows || {})[side];
     TC_UI.rows[side] = ids.slice();
-    const X = !TC3.on && TC_UI.ctx ? TC_UI.ctx[side] : null;
-    const team = X ? X.t.name : "";
     $("roster-" + side).innerHTML = ids.length ? ids.map(id => {
-      const p = byId.get(id), fe = X ? X.fit.inc.find(e => e.p === p) : null;
+      const p = byId.get(id);
       const value = tv(p);
-      const tip = fe ? `For ${team}: ${fe.why}.` : "";
       const cls = "";
       const dot = `<span class="tc-pl-dot" aria-hidden="true">·</span>`;
       const meta = [p.team ? `<span class="pl-team">${esc(p.team)}</span>` : "", TC3.on ? fromMenu(id, side) : tcOwner(p, side)].filter(Boolean).join(dot);
@@ -9140,12 +9137,11 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     const total = res.a + res.b;
     $("meter-a").style.transform = "scaleX(" + (total > 0 ? res.a / total : .5).toFixed(3) + ")";
 
-    const hi = Math.max(res.a, res.b), lo = Math.min(res.a, res.b);
-    const gap = hi > 0 ? Math.abs(res.a - res.b) / hi : 0;   // used to rank balancing suggestions
+    const lo = Math.min(res.a, res.b);
     const ahead = res.a >= res.b ? "A" : "B", loser = ahead === "A" ? "B" : "A";
     const names = { A: sideName("A"), B: sideName("B") };
     if (names.A === names.B) { names.A = "Team A"; names.B = "Team B"; }
-    const w = names[ahead], l = names[loser];
+    const l = names[loser];
     if (lo <= 0) {
       hide();
       title.className = "win-" + ahead; title.textContent = "One-sided so far";
@@ -9516,7 +9512,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     return parts.join(" · ");
   }
   function renderLeagueBalance(lb, res, names) {
-    const giverName = names[lb.giverSide], recvName = names[lb.receiverSide];
+    const giverName = names[lb.giverSide];
     $("balance-sub").textContent = `Best fits from ${giverName}'s roster:`;
     const role = p => (lb.X.after.labels.has(p.id) ? `Starts at ${lb.X.after.labels.get(p.id)}` : "Bench depth");
     $("balance-list").innerHTML = lb.picks.map((x, i) => {
@@ -9803,7 +9799,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       if (Math.abs(d(r)) >= Math.max(6, 3 * med)) r._peer = med;
     });
     recs.filter(r => r._peer != null).sort((a, b) => Math.abs(d(b)) - Math.abs(d(a))).forEach(r => add(r, `${r.p.name}'s gap (${d(r) > 0 ? "+" : "−"}${Math.abs(d(r))}) is much bigger than nearby ${r.p.pos}s' (typically ${r._peer}).`));
-    const stale = all.srcs.filter(s => s.stale).map(s => s.name), approx = all.srcs.filter(s => s.notes.length).map(s => `${s.name}: ${s.notes.join(", ")}`);
+    const stale = all.srcs.filter(s => s.stale).map(s => s.name);
     const missing = ["FantasyCalc", "Flock"].filter(n => !all.srcs.some(s => s.name === n));
     const stat = (n, l) => `<div class="rv-stat"><b>${n}</b><span>${l}</span></div>`;
     return `<div class="rv-summary"><div class="rv-stats">${stat(amHi.length, "AM much higher")}${stat(mkHi.length, "Market much higher")}${stat(tierC.length, "Tier conflicts")}${stat(review.length, "Needs review")}</div>
@@ -10025,12 +10021,6 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     });
   }
 
-  // ladder tiers at a position must run in order down the position (each tier one block): Tier 1, then 2, ... (tags aside)
-  function tiersInOrder(list) {
-    let last = -Infinity;
-    for (const p of list) { if (p.tier === "" || p.tier == null || isTagTier(p.tier)) continue; if (Number(p.tier) < last) return false; last = Number(p.tier); }
-    return true;
-  }
   // Write an overall order: rank 1..N, every position rank re-derived, the position's tiers re-derived. The mover is
   // touched while his move stands: his value follows his new spot (stateValues); everyone who only shifted keeps his value.
   function writeOrder(order, me, forceTier, opts) {
@@ -11076,12 +11066,6 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   async function repoWrite(base, path, text, message) {   // one file: the new { commit }, or null when the branch moved since base
     return repoCommit(base, [{ path, text }], message);
   }
-  async function repoReadMany(paths) {   // several files from one commit: { head, tree, texts: { path: text | null } }
-    const s = await repoSnapshot(paths), texts = {};
-    paths.forEach(p => { texts[p] = s.files[p].text; });
-    return { head: s.head, tree: s.tree, texts };
-  }
-  const repoWriteMany = (base, files, message) => repoCommit(base, files, message);
 
   /* The rankings block in index.html: exactly one `const RANKINGS_CSV = \`` … `\n\`;`, replaced by position so nothing
      outside it can change, and checked before anything is written (Alan, Oct 11). */
@@ -11318,7 +11302,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     const pub = csvToTable(publishedCsv), pm = new Map(pub.rows.map(r => [keyOf(pub, r), r])), st = pubState(), out = new Map();
     const iR = colOf(t, "rank"), rows = t.rows.filter(r => pm.has(keyOf(t, r)) && r[iR] !== "").sort((a, b) => Number(a[iR]) - Number(b[iR]));
     const old = rows.map(r => Number(pm.get(keyOf(t, r))[colOf(pub, "rank")]));
-    const tail = [], prevI = new Array(old.length).fill(-1), at = [];   // longest increasing run of published ranks
+    const tail = [], prevI = new Array(old.length).fill(-1);   // longest increasing run of published ranks
     old.forEach((x, i) => { let lo = 0, hi = tail.length; while (lo < hi) { const m = (lo + hi) >> 1; if (old[tail[m]] < x) lo = m + 1; else hi = m; } prevI[i] = lo ? tail[lo - 1] : -1; tail[lo] = i; });
     const keep = new Set(); for (let i = tail.length ? tail[tail.length - 1] : -1; i >= 0; i = prevI[i]) keep.add(i);
     rows.forEach((r, i) => {
@@ -11730,7 +11714,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   let BOARD_OV = [];
   const orderKeep = () => BOARD_OV.filter(o => o.kind === "order").map(o => String(o.sid));   // the full order sync leaves these in place
   fetch(BOARD_OV_FILE, { cache: "no-cache" }).then(r => (r.ok ? r.json() : null)).then(d => { if (d && Array.isArray(d.overrides)) BOARD_OV = d.overrides; try { renderOvCheck(); } catch (e) {} }).catch(() => {});
-  const sfBoard = () => BOARDS.find(b => b.block === "RANKINGS_CSV"), pprBoard = () => BOARDS.find(b => b.block === "RANKINGS_CSV_PPR");
+  const sfBoard = () => BOARDS.find(b => b.block === "RANKINGS_CSV");
   /* An override authorizes specific differences, never a player in general (Alan, Dec 3): an order override
      { kind: "order", sid, pairs: [{ vs, ppr: "above" | "below" }] } records each approved pair with its direction (on
      AM PPR sid stands above / below vs, on SF the other way); every pair is tracked on its own, so a resolved pair is
@@ -13927,7 +13911,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     const wk = currentWeek();
     { const dd = activeData(); if (wk && dd && slSource() === "sleeper" && !LT.mxError[dd.league.league_id]) loadMatchups(wk); }   // cached 2 min; redraws My Team when it lands (not again after an error)
     if (!wk || !e.team) return `<td class="mt-wk"><span class="muted">—</span></td>`;
-    const { o, v } = mtOutlook(e, wk), g = o.game || {};
+    const { o, v } = mtOutlook(e, wk);
     // one primary state per player (Alan, Oct 4): "30.9 LIVE", "10.4 FINAL", "Proj 16.6", OUT, BYE; live adds one small "Live proj" line
     const tag = t => `<span class="mt-tag">${t}</span>`, tip = hcWk(hcEnt(e), o, wk, v != null ? "sl" : "");
     if (o.kind === "bye") return `<td class="mt-wk off"${tip}>BYE</td>`;
@@ -13997,7 +13981,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
         <p class="panel-sub">${slSource() === "sleeper" ? `@${esc(sl.username)} doesn't own a team in ${esc(d.league.name)}.` : `You haven't picked your team in ${esc(d.league.name)}. Use the league menu at the top → Change my team.`}</p></div></div>`;
       return;
     }
-    const map = bySleeper(), r = me.roster, lu = lineupOf(d.league);
+    const map = bySleeper(), r = me.roster;
     const slots = d.league.roster_positions.filter(s => s !== "BN");
     const used = new Set([...r.starters, ...r.reserve, ...r.taxi].filter(x => x && x !== "0"));
     const row = (slot, sid) => {
@@ -14357,19 +14341,6 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     });
     return { list: list.sort((a, b) => a.power - b.power), byRoster: new Map(list.map(x => [String(x.team.rosterId), x])), avg, max, n };
   }
-  // Position strength cards (QB, RB, WR, TE, bench depth) for one team, compared with the league
-  function strengthCards(x, ev) {
-    const card = (k, label, val, note, color) => `<div class="strength rk-first">
-        <div class="st-top">${k === "DEPTH" ? `<span class="st-label">${label}</span>` : `<span class="pos ${k}">${k}</span>`}<span class="st-score" title="Position strength score">${fmt(val)}</span></div>
-        <div class="st-rank ${gradeOf(x.place[k], ev.n)}">${ordinal(x.place[k])}<small>of ${ev.n}</small></div>
-        <div class="st-bar" style="--c: ${color}"><span style="width:${Math.max(3, 100 * val / ev.max[k]).toFixed(1)}%"></span></div>
-        <div class="st-note">${note}</div></div>`;
-    return EDIT_POS.map(pos => {
-      const top = x.roomPlayers[pos][0];
-      const diff = x.room[pos] - ev.avg[pos];
-      return card(pos, pos, x.room[pos], `${top ? esc(top.name) : "No ranked players"} · ${diff >= 0 ? "+" : "−"}${fmt(Math.abs(diff))} vs avg`, `var(--${pos.toLowerCase()})`);
-    }).join("") + card("DEPTH", "Depth", x.depthVal, `${x.bench.length} bench player${x.bench.length === 1 ? "" : "s"} ranked`, "var(--cream)");
-  }
 
   /* ---------- League tab: Power Rankings (expandable teams), Trade History, Standings ----------
      Clicking a team opens its roster board right under its row (one at a time, unless "Keep teams open"
@@ -14608,7 +14579,6 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     if (!LT.nfl || LT.nfl === "loading") return { loading: true };
     const S = d.league.settings || {}, id = d.league.league_id, last = regularWeeks(d);
     const spots = Math.max(1, Math.min(LG.teams.length, Number(S.playoff_teams) || 6));
-    const cur = mxCurrentWeek(d);
     // Which games are already in the records (Alan, Nov 10): never Sleeper's current week, which lags a day behind the
     // records after a week is processed. Each team's record counts its first g scheduled games in week order (a bye
     // week has no game), so a game is already counted once both teams' records reach it; every other game, a game in
@@ -14642,7 +14612,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
         const [ka, kb] = ms.map(m => { const k = nth.get(m.roster_id) + 1; nth.set(m.roster_id, k); return k; });
         if (ka <= byRid.get(ms[0].roster_id).g && kb <= byRid.get(ms[1].roster_id).g) return;   // already in both records
         const side = m => {
-          const x = byRid.get(m.roster_id), sp = Number(m.custom_points ?? m.points ?? 0);
+          const sp = Number(m.custom_points ?? m.points ?? 0);
           // points already scored count as they stand; the share of starters still to play is simulated
           if (!sp) return { rid: m.roster_id, base: 0, left: 1 };
           // in progress: points so far + the team's expected scoring for the share of its starters still to play
@@ -15139,7 +15109,6 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     ADJ_AT.set(key, out);
     return out;
   }
-  const SIDE_LABELS = [[3, "Fair", "Fair"], [7, "Slight win", "Slight loss"], [12, "Win", "Loss"], [20, "Clear win", "Clear loss"], [30, "Steal", "Lopsided loss"], [Infinity, "Robbery", "Robbed"]];
   function evalTrade(t) {
     // the league's board (Alan, Oct 14): a 1QB league reads AM PPR values, "then" from AM PPR's own history and snapshots;
     // a trade from before that board's first publish has no value from it ("No AM PPR value available then"), never
@@ -15274,7 +15243,6 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     return `<div class="th-age ${key}"><span class="th-age-k">${key === "then" ? "Then" : "Now"}</span>
         <span class="th-age-v ${even || s.split ? "even" : "win"}">${title}</span>${edge}<small class="th-basis-l">${esc(basis)}</small></div>`;
   }
-  const dShort = ms => new Date(ms).toLocaleDateString("en-US", { month: "short", day: "numeric" });
   const tsLong = ts => whenDate(ts).toLocaleString("en-US", hasTime(ts) ? { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" } : { month: "short", day: "numeric", year: "numeric" });
   function tradeCard(r) {
     const t = r.t, P = r.parts, full = LT.tradesFull.has(t.id);
@@ -15550,8 +15518,6 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   // Sleeper's current week (its NFL state), else the league's, else our schedule's
   const mxCurrentWeek = d => Math.max(1, Number((LT.nfl && LT.nfl !== "loading" && (LT.nfl.display_week || LT.nfl.week)) || (d.league.settings && d.league.settings.leg) || currentWeek() || 1));
   const LIVE_PROJ_TIP = "Live proj = projected final score. Before kickoff it's the expected final score; during games it's points so far plus each player's projection for the part of his game that's left (an estimate from time since kickoff, not a real-time game model). Final games count their actual points.";
-  // inputs behind one player's projection, for tooltips (sources, not weights)
-  const projTip = o => (o && o.inputs ? o.inputs.join(" · ") : "");
   // A starter's week for Matchups: the shared weekOutlook with Sleeper's live/final points; an empty slot is 0
   function starterProj(x, w) {
     if (x.empty) return { est: 0, kind: "empty" };
@@ -16690,12 +16656,6 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
           const on = sides[s].includes(e.p.id);
           return `<button class="rs-card${on ? " on" : ""}" type="button" data-id="${e.p.id}" data-side="${s}" aria-pressed="${on}" title="${esc(e.name)} · ${esc(posLabel(e.p))} · ${fmt(tv(e.p))}">${face(e.sid, e.name, "", false)}<span class="pos ${esc(e.pos)}">${esc(posLabel(e.p))}</span><span class="rs-name">${esc(short(e.name))}</span><span class="rs-val">${fmt(tv(e.p))}</span></button>`;
         }).join("")}</div>`;
-      return;
-      box.innerHTML = `<div class="tr-head">${esc(team.mine ? "Your roster" : team.name + "'s roster")} <span>Goes to ${esc(sideName(s))}</span></div>
-        <div class="tr-list">${entries.map(e => e.ranked
-          ? `<button class="tr-player${inTrade(e.p.id) ? " in" : ""}" type="button" data-id="${e.p.id}" data-side="${s}"${inTrade(e.p.id) ? " disabled" : ""}>
-              ${face(e.sid, e.name, "sm")}<span class="pos ${esc(e.pos)}">${esc(posLabel(e.p))}</span><span class="tr-name">${esc(e.name)}</span><span class="tr-val">${fmt(tv(e.p))}</span></button>`
-          : `<div class="tr-player unranked">${face(e.sid, e.name, "sm")}<span class="pos-plain">${esc(e.pos || "—")}</span><span class="tr-name">${esc(e.name)}</span><span class="tr-val">Unranked</span></div>`).join("")}</div>`;
     });
   }
   const shortName = n => (n.length > 10 ? n.split(/\s+/)[0].slice(0, 10) : n);
@@ -19064,7 +19024,6 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
      positional need, construction), never from the size of S's AM Edge. */
   const ML_MAX = 30, ML_LEVELS = ["Small Leverage", "Good Leverage", "Strong Leverage", "Very Strong Leverage"];
   function mlAssess(K, S, T, give, get, more, tAfter, dT, fT, pl) {
-    const c01 = v => Math.max(0, Math.min(1, v));
     // a market read needs a market value for every player: AM's value standing in for a missing one would call the
     // market's view "AM's view" (Oct 14 audit, D7), so without one there's no market leverage to claim
     if (!give.concat(get).every(p => mkOf(p))) return null;
@@ -19620,10 +19579,8 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     return { f, key, scale, updated: MKT.d.updated, url: /^https:\/\//.test(MKT.d.url || "") ? MKT.d.url : "https://www.fantasycalc.com/" };
   }
   const mkt = p => { const c = MKT.cur, r = c && p && p.sleeperId ? c.f[p.sleeperId] : null; return r ? { raw: r[0], rank: r[1], prank: r[3], trend: r[4], v: r[0] * c.scale } : null; };
-  const mktSum = list => { let t = 0; for (const p of list) { const m = mkt(p); if (!m) return null; t += m.v; } return t; };
   const pctOf = (a, b) => (Math.min(a, b) > 0 ? (100 * (a - b)) / Math.min(a, b) : 0);
   const signPct = (x, digits = 1) => `${x >= 0 ? "+" : "−"}${Math.abs(x).toFixed(digits)}%`;
-  const mktCredit = () => (MKT.cur ? `<a class="tf-credit" href="${esc(MKT.cur.url)}" target="_blank" rel="noopener">Market values: FantasyCalc</a>` : "");
 
   /* ===== Market edge (Alan, Oct 8) =====
      AM's rest-of-season board is the conviction layer; FantasyCalc (trade market) and Flock (expert rankings) are the
@@ -19797,7 +19754,6 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       return { s, ov, pr };
     });
     const tierAt = (pos, k) => { const g = posList[pos], p = g[Math.min(g.length, Math.max(1, Math.round(k))) - 1]; return p && Number(p.tier) < 90 ? Number(p.tier) : null; };
-    const posRankOfValue = (pos, v) => 1 + posCurve[pos].filter(x => x > v + 1e-9).length;
     // a real AM call: a manual history entry in the last 21 days that moved his rank, position rank or tier (not a value-only shift)
     const recent = sid => { const H = histFor(), h = H && H.players && H.players[sid]; if (!h) return false;
       return h.some((e, k) => e[5] === "M" && daysOld(e[0]) <= 21 && (k === 0 || e[1] !== h[k - 1][1] || e[2] !== h[k - 1][2] || e[3] !== h[k - 1][3])); };
@@ -20604,7 +20560,6 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     it.hole = !!pl && pl[1] > low && pl[0] <= low;   // taking him opens a hole for them
     // Acceptance Plausibility from their side (shared with the calculator and Market Leverage): value, market, their lineup,
     // needs, construction; realism = your lineup gain + their acceptance, never the size of your edge
-    const best = K.tradable(it.team)[0];
     it.acc = acceptFor({ imp: it.fT, val: vrSide(it.vr, "B"), mkt: C ? -C.gap : null, msplit: it.msplit });   // their market view, package-adjusted like the AM view
     it.real = 0.4 * utilScore(it.fS.su) + 0.6 * it.acc.score;
     it.conf = { High: "Likely", Moderate: "Plausible", Low: "Long shot" }[it.acc.label];
@@ -20990,7 +20945,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
        (historical trades) and for rebuilding an old board exactly.
      Save changes queues entries in this browser (PENDING_KEY) so the player page shows them as "not published";
      Publish to live site records the published board itself (one entry per changed player, at the publish time). */
-  const HISTORY_FILE = ACTIVE_BOARD.history, PENDING_KEY = boardKey("spm_history_pending"), SNAP_DIR = ACTIVE_BOARD.snaps;
+  const HISTORY_FILE = ACTIVE_BOARD.history, PENDING_KEY = boardKey("spm_history_pending");
   const HISTORY_VALUE_MIN = { abs: 10, pct: 0.005 };   // smaller automatic value moves aren't a visible entry yet
   const HISTORY_SOURCE = { M: "Manual edit", S: "Scheduled update", P: "Published update", B: "Baseline snapshot", O: "Position order from AM PPR" };
   const snapMonth = ts => String(ts).slice(0, 7);

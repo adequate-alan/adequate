@@ -97,7 +97,6 @@ with sync_playwright() as p:
 
     # 1. CeeDee down one spot
     before = hist(); before_snap = snap_now(); c0 = len(publish_commits())
-    msg = save if False else None
     arrow("CeeDee Lamb", 1); toast = save()
     h1 = hist(); ev = h1["events"][-1]; month = ev["ts"][:7]; s1 = snapfile(month)
     new = publish_commits()[c0:]
