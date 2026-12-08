@@ -1,4 +1,4 @@
-"""Refresh scores reports its outcome (Alan, Dec 8): League → Standings → Playoff scenarios.
+"""Refresh scores reports its outcome (Alan, Dec 8): League → Standings → Playoff scenarios; Update rosters on the league chip.
 
 The button acknowledges the press and then says what Sleeper did: "Refreshing…" with a spinner while the request is
 out, "Scores updated" (green check) only when the week's scores really changed, "Already up to date" (neutral check)
@@ -50,7 +50,7 @@ with sync_playwright() as p:
         SL = {"source": "sleeper", "username": "u1", "userId": "u1", "displayName": "u1", "season": "2026",
               "leagues": [{"id": k, "name": v[0]["name"], "season": "2026", "status": "in_season", "format": ""} for k, v in all_.items()],
               "activeId": lid, "data": {k: {"league": v[0], "users": v[1], "rosters": v[2]} for k, v in all_.items()}, "view": "league"}
-        st = {"hold": False, "held": [], "pts": 0, "fail": False, "reqs": []}
+        st = {"pts": 0, "fail": False, "fail_all": False, "bump": 0}
         st["body"] = lambda lg_id, w: body_for(lg_id, w)
         def body_for(lg_id, w):
             ids = [r["roster_id"] for r in all_[lg_id][2]]
@@ -69,7 +69,10 @@ with sync_playwright() as p:
                 return answer(route, mw.group(1), int(mw.group(2)))
             body = []
             if m and m.group(2) == "/winners_bracket": return route.fulfill(status=404, body="null")
-            elif m: body = all_[m.group(1)][{None: 0, "/users": 1, "/rosters": 2}[m.group(2)]]
+            elif m and st["fail_all"] and m.group(2) == "/rosters": return route.fulfill(status=500, body="oops")
+            elif m:
+                body = all_[m.group(1)][{None: 0, "/users": 1, "/rosters": 2}[m.group(2)]]
+                if m.group(2) == "/rosters" and st["bump"]: body = [dict(r, settings=dict(r["settings"], wins=r["settings"]["wins"] + st["bump"])) for r in body]
             elif path == "/state/nfl": body = {"season": "2026", "week": 10, "display_week": 10, "season_type": "regular"}
             elif path == "/user/u1/leagues/nfl/2026": body = [v[0] for v in all_.values()]
             route.fulfill(status=200, content_type="application/json", body=json.dumps(body))
@@ -167,6 +170,43 @@ with sync_playwright() as p:
         ok(has_switch, f"{tag}: switched to League L2 mid-request")
         pg.wait_for_timeout(600); release(pg); pg.wait_for_timeout(400)
         if pg.locator(BTN).count(): ok(state(pg) == "idle" and pg.get_attribute(BTN, "data-fb-key") == "ps-refresh|L2", f"{tag}: League L2's button shows no stale result ({state(pg)})")
+        pg.context.close()
+
+    # Update rosters (F2, Dec 8): the league chip reports the outcome in place of the toasts
+    for theme, width in (("dark", 1440), ("light", 390)):
+        tag = f"Update rosters {theme} {width}"
+        pg, st = page([league("L1", REC, DIVS)], theme, width)
+        CH = "#league-chip"
+        cstate = lambda: pg.get_attribute(CH, "data-fb")
+        cgeom = lambda: pg.evaluate("() => { const b = document.getElementById('league-chip').getBoundingClientRect(); return [Math.round(b.width * 10), Math.round(b.height * 10)]; }")
+        def update():
+            pg.click(CH); pg.click('#league-menu [data-act="refresh"]')
+        g0 = cgeom(); fmt0 = pg.inner_text("#lc-format-text")
+        ok(cstate() == "idle" and fmt0, f"{tag}: chip idle with its format ({fmt0!r})")
+        toasts = []
+        pg.evaluate("() => { window.__toasts = []; new MutationObserver(() => { const t = document.getElementById('toast'); if (!t.hidden && t.textContent) window.__toasts.push(t.textContent); }).observe(document.getElementById('toast'), { childList: true, characterData: true, subtree: true, attributes: true }); }")
+        update(); pg.wait_for_function("document.getElementById('league-chip').dataset.fb === 'same'", timeout=10000); pg.wait_for_timeout(200)
+        ok("no roster changes" in live(pg) and pg.get_attribute(CH, "title").startswith("Already up to date"), f"{tag}: unchanged rosters read Already up to date ({live(pg)!r})")
+        vis = pg.evaluate("() => [...document.querySelectorAll('#league-chip .fb-st')].filter(x => getComputedStyle(x).visibility === 'visible').map(x => x.dataset.s)")
+        ok(vis == ["same", "same"], f"{tag}: label and icon both show the result ({vis})")
+        g1 = cgeom()
+        if SHOTS: pg.locator(".league-pick").screenshot(path=f"{SHOTS}/chip_same_{theme}_{width}.png")
+        pg.wait_for_function("document.getElementById('league-chip').dataset.fb === 'idle'", timeout=4000)
+        st["bump"] = 1
+        update(); pg.wait_for_function("document.getElementById('league-chip').dataset.fb === 'done'", timeout=10000); pg.wait_for_timeout(200)
+        ok("Rosters updated" in live(pg), f"{tag}: changed rosters read Rosters updated")
+        g2 = cgeom()
+        if SHOTS: pg.locator(".league-pick").screenshot(path=f"{SHOTS}/chip_done_{theme}_{width}.png")
+        pg.wait_for_function("document.getElementById('league-chip').dataset.fb === 'idle'", timeout=4000)
+        st["fail_all"] = True
+        update(); pg.wait_for_function("document.getElementById('league-chip').dataset.fb === 'fail'", timeout=10000); pg.wait_for_timeout(200)
+        ok("Update failed" in live(pg) and "unchanged" in live(pg), f"{tag}: failure reads Update failed ({live(pg)!r})")
+        g3 = cgeom(); st["fail_all"] = False
+        if SHOTS: pg.locator(".league-pick").screenshot(path=f"{SHOTS}/chip_fail_{theme}_{width}.png")
+        ok(g0 == g1 == g2 == g3, f"{tag}: chip size unchanged ({g0} {g1} {g2} {g3})")
+        ok(not pg.evaluate("window.__toasts"), f"{tag}: no toasts ({pg.evaluate('window.__toasts')})")
+        pg.wait_for_function("document.getElementById('league-chip').dataset.fb === 'idle'", timeout=6000)
+        ok(pg.inner_text("#lc-format-text") == fmt0 and pg.get_attribute(CH, "aria-disabled") is None, f"{tag}: back to its format, never aria-disabled")
         pg.context.close()
 
     # reduced motion: states still change, nothing transitions or spins

@@ -1377,11 +1377,16 @@ main { padding-block: 20px 72px; }
 .btn.link:disabled { background: none; border-color: transparent; color: var(--disabled-text); }
 /* Outcome buttons (Dec 8): every state's label shares one grid cell, so the width is the widest label's and never changes;
    the states crossfade over --dur-pop. Green check = new data, neutral check = nothing new, brick × = failed. */
-.btn.fb-btn { display: inline-grid; grid-template-areas: "fb"; place-items: center; }
+.btn.fb-btn, .fb-stack { display: inline-grid; grid-template-areas: "fb"; place-items: center; }
+.lc-format.fb-stack { place-items: center start; grid-template-columns: minmax(0, max-content); }
+.lc-format .fb-st { display: block; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lc-ic { flex: none; margin-left: 2px; color: var(--muted); }
+.lc-ic .lc-caret { margin-left: 0; }
+.lc-ic .fb-ic { width: 10px; height: 10px; stroke-width: 2; }
 .fb-st { grid-area: fb; display: inline-flex; align-items: center; gap: 6px; opacity: 0; visibility: hidden; transform: translateY(2px);
   transition: opacity var(--dur-pop-out) var(--ease-in), transform var(--dur-pop-out) var(--ease-in), visibility 0s linear var(--dur-pop-out); }
-.fb-btn[data-fb="idle"] > .fb-st[data-s="idle"], .fb-btn[data-fb="busy"] > .fb-st[data-s="busy"], .fb-btn[data-fb="done"] > .fb-st[data-s="done"],
-.fb-btn[data-fb="same"] > .fb-st[data-s="same"], .fb-btn[data-fb="fail"] > .fb-st[data-s="fail"] {
+[data-fb="idle"] .fb-st[data-s="idle"], [data-fb="busy"] .fb-st[data-s="busy"], [data-fb="done"] .fb-st[data-s="done"],
+[data-fb="same"] .fb-st[data-s="same"], [data-fb="fail"] .fb-st[data-s="fail"] {
   opacity: 1; visibility: visible; transform: none;
   transition: opacity var(--dur-pop) var(--ease-out), transform var(--dur-pop) var(--ease-out), visibility 0s; }
 .fb-ic { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
@@ -5544,8 +5549,8 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
         <div class="league-slot" id="league-slot">
           <button class="btn connect-btn" id="sl-connect" type="button">Connect league</button>
           <div class="league-pick" id="league-pick" hidden>
-            <button class="league-chip" id="league-chip" type="button" aria-haspopup="true" aria-expanded="false">
-              <span class="lc-name" id="lc-name"></span><span class="lc-format" id="lc-format"></span><svg class="lc-caret" viewBox="0 0 10 6" width="10" height="6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <button class="league-chip" id="league-chip" type="button" aria-haspopup="true" aria-expanded="false" data-fb-key="lg-refresh" data-fb="idle">
+              <span class="lc-name" id="lc-name"></span><span class="lc-format fb-stack" id="lc-format"><span class="fb-st" data-s="idle" id="lc-format-text"></span><span class="fb-st" data-s="busy">Updating…</span><span class="fb-st" data-s="done">Rosters updated</span><span class="fb-st" data-s="same">Already up to date</span><span class="fb-st" data-s="fail">Update failed</span></span><span class="lc-ic fb-stack" id="lc-ic" aria-hidden="true"><svg class="lc-caret fb-st" data-s="idle" viewBox="0 0 10 6" width="10" height="6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><svg class="fb-st fb-ic fb-spin" data-s="busy" viewBox="0 0 16 16"><path d="M13.5 8A5.5 5.5 0 1 1 8 2.5"/></svg><svg class="fb-st fb-ic fb-ok" data-s="done" viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7"/></svg><svg class="fb-st fb-ic fb-same" data-s="same" viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7"/></svg><svg class="fb-st fb-ic fb-bad" data-s="fail" viewBox="0 0 16 16"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg></span>
             </button>
             <div class="league-menu" id="league-menu" role="menu" hidden></div>
           </div>
@@ -10462,7 +10467,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     const s = fbState(key), f = FB[key];
     document.querySelectorAll(`[data-fb-key="${CSS.escape(key)}"]`).forEach(b => {
       b.dataset.fb = s;
-      if (s === "busy") b.setAttribute("aria-disabled", "true"); else b.removeAttribute("aria-disabled");
+      if (b.classList.contains("fb-btn")) { if (s === "busy") b.setAttribute("aria-disabled", "true"); else b.removeAttribute("aria-disabled"); }
       if (f && f.msg) b.title = f.msg; else b.removeAttribute("title");
     });
   }
@@ -13076,7 +13081,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     }
     $("lc-name").textContent = d.league.name;
     // the chip shows the format the values actually use: a custom format overrides the league's own settings
-    $("lc-format").textContent = usingCustom() ? "Custom · " + formatParts(fmtLeague(FMT)).join(" · ") : formatParts(d.league).join(" · ");
+    $("lc-format-text").textContent = usingCustom() ? "Custom · " + formatParts(fmtLeague(FMT)).join(" · ") : formatParts(d.league).join(" · ");
     $("league-chip").classList.toggle("custom", usingCustom());
     $("fmt-override").hidden = !usingCustom();
     if (usingCustom()) $("fmt-override").innerHTML = `<span><b>Custom format on.</b> Values use ${esc(formatParts(fmtLeague(FMT)).join(" · "))}, not ${esc(d.league.name)}'s own settings (${esc(formatParts(d.league).join(" · "))}).</span>
@@ -13267,14 +13272,22 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     if (!sl || slBusy) return;
     if (slSource() === "espn") { refreshEspn(true); return; }
     if (slSource() !== "sleeper") { openPaste(slSource(), activeData()); return; }
-    slBusy = true; toast("Refreshing from Sleeper…");
+    // the league chip says how it went (Alan, Dec 8): Updating… → Rosters updated / Already up to date / Update failed,
+    // "updated" only when the league, its managers or rosters (players, lineups, records) really changed; no toast
+    slBusy = true;
+    const sig = () => { const d = sl && sl.data && sl.data[sl.activeId]; return d ? JSON.stringify([d.league, d.users, d.rosters]) : ""; };
+    const before = sig(), name = (activeData() || { league: { name: "the league" } }).league.name;
     try {
-      const list = await slGet(`/user/${sl.userId}/leagues/nfl/${sl.season}`).catch(() => null);
-      if (list) sl.leagues = list.map(summary);
-      await syncLeague(sl.activeId);
-      toast("League refreshed. Your rankings weren't changed.");
-    } catch (err) { toast("Refresh failed: " + err.message); }
-    finally { slBusy = false; }
+      await fbRun("lg-refresh", async () => {
+        try {
+          const list = await slGet(`/user/${sl.userId}/leagues/nfl/${sl.season}`).catch(() => null);
+          if (list) sl.leagues = list.map(summary);
+          await syncLeague(sl.activeId);
+        } catch (err) { return { s: "fail", msg: `Update failed. ${String(err.message || "Sleeper didn't answer").replace(/\.?$/, ".")} ${name} is unchanged.` }; }
+        return sig() !== before ? { s: "done", msg: `Rosters updated from Sleeper. Your rankings weren't changed.` }
+          : { s: "same", msg: `Already up to date: ${name} has no roster changes on Sleeper since the last update.` };
+      });
+    } finally { slBusy = false; }
   }
   function disconnect() {
     sl = null; writeSl();
