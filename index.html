@@ -9752,7 +9752,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     $("eb-count").textContent = n ? `${n} unsaved` : "All saved";
     $("eb-cancel").disabled = n === 0 || editor.saving;
     if (n > 0 && fbState("eb-save") === "done") fbSet("eb-save", "idle");   // a new edit: Save is Save again
-    $("eb-save").disabled = (n === 0 || editor.saving) && fbState("eb-save") === "idle";   // stays lit while it says Saved (F5, Dec 8)
+    $("eb-save").disabled = n === 0 || editor.saving;   // "Saved" shows on the quiet disabled button (F5, Dec 8)
     $("editor-bar").classList.toggle("dirty", n > 0);   // Save turns red only while there are unsaved changes
     $("eb-hint").textContent = leagueView()
       ? (EDIT_POS.includes(posFilter) ? `Reordering ${posFilter}s: the same ${posFilter} order as the AM Board. Values here follow the league's settings.`
@@ -12201,8 +12201,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     toast("Signed out. Your GitHub token was removed from this browser.");
   }
 
-  // lit while it says Saved, but a click then does what a disabled button did: nothing
-  $("eb-save").addEventListener("click", () => { if (changedRows().length === 0 || editor.saving) return; saveLocal(); });
+  $("eb-save").addEventListener("click", saveLocal);
   $("eb-cancel").addEventListener("click", () => {
     for (const k of Object.keys(TIER_EMPTY)) delete TIER_EMPTY[k];
     TIER_DEL = TIER_REN = null;
