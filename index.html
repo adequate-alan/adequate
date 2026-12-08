@@ -15221,7 +15221,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     const head = `<div class="ps-head"><div><h2 class="br-title">Playoff scenarios</h2>
         <p class="br-lede">What has to happen, proven from every possible result of the ${total} regular-season game${total === 1 ? "" : "s"} left. Playoff odds estimate what's likely; nothing here is a projection.</p>
         <p class="br-rule">${esc(rule)} ${infoIcon(`How this is worked out: every remaining game is played out every possible way (win, loss or tie). A team has clinched only when it gets in under every outcome; eliminated only when it misses under every outcome. Points for: a team that still has a game to finish can still score any amount, so a tie on record against it counts as undecided, never as won from projected points. Sleeper's tiebreakers are record, then points for, then points against; an exact tie on points for is treated as undecided. Rules come from this league's Sleeper settings (playoff teams, divisions, byes from its bracket).${R.tb === "custom" ? " This league is set to use its own tiebreaker, so every tie on record is left open." : ""}`, "How scenarios are worked out")}</p></div>
-        <div class="ps-head-r">${modeT}<span class="ps-head-btns">${fbBtn("ps-refresh|" + id, { idle: "Refresh scores", busy: "Refreshing…", done: "Scores updated", same: "Already up to date", fail: "Refresh failed" }, "data-ps-refresh")}<button class="btn" type="button" data-ps-rules aria-expanded="${!!PS.rulesOpen}">Playoff rules</button></span></div></div>
+        <div class="ps-head-r">${modeT}<span class="ps-head-btns">${fbBtn("ps-refresh|" + id, MX_LABELS, "data-ps-refresh")}<button class="btn" type="button" data-ps-rules aria-expanded="${!!PS.rulesOpen}">Playoff rules</button></span></div></div>
       ${PS.rulesOpen ? `<div class="ps-rules-box"><p><b>Tiebreaker when records are level.</b> Sleeper doesn't publish a league's custom tiebreaker, so this is set here, in this browser, for this league only.</p>
         <div class="view-toggle" role="group" aria-label="Tiebreaker"><button class="vt-btn" type="button" data-ps-tb="pf" aria-pressed="${R.tb === "pf"}">Points for (Sleeper default)</button><button class="vt-btn" type="button" data-ps-tb="custom" aria-pressed="${R.tb === "custom"}">Something else</button></div>
         <p class="muted">“Something else” leaves every tie on record undecided (head-to-head, division record and other custom rules aren't resolved), so a team only counts as clinched when it doesn't need a tiebreaker. Byes: ${R.byes} (${R.byesFrom === "sleeper" ? "from Sleeper's bracket" : "from the number of playoff teams"}).</p></div>` : ""}`;
@@ -15920,6 +15920,13 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   // every score Sleeper reports for a week, in a fixed order: equal strings = nothing changed
   const mxSig = list => JSON.stringify((list || []).map(m => [m.roster_id, m.matchup_id, m.points, m.custom_points, m.starters_points,
     m.players_points ? Object.keys(m.players_points).sort().map(k => [k, m.players_points[k]]) : null]).sort((a, b) => a[0] - b[0]));
+  // what a Refresh scores button says about loadMatchups' answer (fbRun's result); kept: what stays as it was on a failure
+  const MX_LABELS = { idle: "Refresh scores", busy: "Refreshing…", done: "Scores updated", same: "Already up to date", fail: "Refresh failed" };
+  function mxOutcome(r, kept) {
+    if (!r) return null;
+    if (!r.ok) return { s: "fail", msg: `Refresh failed. ${String(r.error).replace(/\.?$/, ".")} ${kept}` };
+    return r.changed ? { s: "done", msg: "Scores updated from Sleeper." } : { s: "same", msg: "Already up to date: Sleeper has no new scores since the last check." };
+  }
   // resolves to { ok, changed } after a request ({ ok: false, error } when it failed), { ok, cached } when the 2-minute
   // cache answered, or undefined when there was nothing to load; a request already running for the same week is shared
   async function loadMatchups(week, force) {
@@ -15998,9 +16005,9 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     const weekSel = `<div class="tx-filters mx-filters"><span class="tx-selects">
         <select class="select" id="mx-week" aria-label="Week">${Array.from({ length: Math.min(18, lastWeek) }, (_, i) => i + 1).map(n => `<option value="${n}"${n === w ? " selected" : ""}>Week ${n}${n === cur ? " · current" : ""}</option>`).join("")}</select>
         ${w !== cur ? `<button class="btn" type="button" data-mx-week="${cur}">Current week</button>` : ""}
-        <button class="btn" type="button" data-mx-refresh${LT.mxLoading === key ? " disabled" : ""}>${LT.mxLoading === key ? "Loading…" : "Refresh scores"}</button></span>
+        ${fbBtn("mx-refresh|" + key, MX_LABELS, "data-mx-refresh")}</span>
       <span class="mx-source">Scores: Sleeper · Projections: ${esc(projSource())}${rolesNote() ? ` · <span class="warn-txt">${esc(rolesNote())}</span>` : ""} ${infoIcon("Live proj is each team's projected final score: AM's weekly projection (usage and recent production, calibrated with the Vegas team total, the matchup and player props when available), scored with this league's settings and summed over the starting lineup. Before kickoff it's the expected final score; during games it updates with points so far plus each player's projection for the part of his game that's left, estimated from the time since kickoff, so it's an estimate, not a real-time game model. Starters AM can't project use their season PPG when our stats have them; otherwise the total is marked partial and the bar is hidden. The bar shows each team's share of the two projected totals, not a win probability. Hover a player's projection to see its inputs.", "About projections")}${data ? ` · Updated ${esc(ago(data.at))}` : ""}</span></div>`;
-    if (err) return weekSel + `<div class="lg-error"><p>Couldn't load Week ${w} matchups from Sleeper (${esc(err)}).</p><button class="btn primary" type="button" data-mx-refresh>Retry</button></div>`;
+    if (err && !data) return weekSel + `<div class="lg-error"><p>Couldn't load Week ${w} matchups from Sleeper (${esc(err)}).</p><button class="btn primary" type="button" data-mx-refresh>Retry</button></div>`;
     if (!data) return weekSel + `<p class="empty-note lg-loading">Loading Week ${w} matchups…</p>`;
     const groups = new Map();
     data.list.forEach(m => { if (m.matchup_id == null) return; if (!groups.has(m.matchup_id)) groups.set(m.matchup_id, []); groups.get(m.matchup_id).push(m); });
@@ -16297,9 +16304,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     if (e.target.closest("[data-ps-refresh]")) { const d = activeData(); if (d) { const id = d.league.league_id; LT.mxError[id] = ""; const inp = psInput(d, null), w = inp && inp.games.filter(g => !g.final).reduce((m, g) => Math.min(m, g.wk), Infinity);
       // the button reports what Sleeper sent: new scores, the same scores, or no answer (Alan, Dec 8)
       fbRun("ps-refresh|" + id, async () => { const r = await loadMatchups(isFinite(w) ? w : mxCurrentWeek(d), true);
-        if (!r) return null;
-        if (!r.ok) return { s: "fail", msg: `Refresh failed. ${String(r.error).replace(/\.?$/, ".")} Your scenarios and picks are unchanged.` };
-        return r.changed ? { s: "done", msg: "Scores updated from Sleeper." } : { s: "same", msg: "Already up to date: Sleeper has no new scores since the last check." }; }); } return; }
+        return mxOutcome(r, "Your scenarios and picks are unchanged."); }); } return; }
     if (e.target.closest("[data-ps-rules]")) { PS.rulesOpen = !PS.rulesOpen; renderLeague(); return; }
     const pst = e.target.closest("[data-ps-tb]");
     if (pst) { const d = activeData(); if (d) { const all = psRulesSaved(); if (pst.dataset.psTb === "custom") all[d.league.league_id] = { tb: "custom" }; else delete all[d.league.league_id];
@@ -16319,7 +16324,9 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     if (ro && !e.target.closest("button, a, [data-player]")) { const k = ro.dataset.roOpen; if (LT.rOpen.has(k)) LT.rOpen.delete(k); else LT.rOpen.add(k); renderLeague(); return; }
     const mw = e.target.closest("[data-mx-week]");
     if (mw) { LT.mWeek = Number(mw.dataset.mxWeek); LT.mOpen = new Set(); renderLeague(); return; }
-    if (e.target.closest("[data-mx-refresh]")) { const d = activeData(); if (d) { LT.mxError[d.league.league_id] = ""; loadMatchups(LT.mWeek, true); } return; }
+    if (e.target.closest("[data-mx-refresh]")) { const d = activeData(); if (d) { const w = LT.mWeek; LT.mxError[d.league.league_id] = "";
+      // the button reports what Sleeper sent (Alan, Dec 8); a failure keeps the matchups already on screen
+      fbRun("mx-refresh|" + mxKey(d.league.league_id, w), async () => mxOutcome(await loadMatchups(w, true), "The scores on screen are unchanged.")); } return; }
     const mx = e.target.closest("[data-mx-toggle]");
     if (mx) { const k = mx.dataset.mxToggle; LT.mOpen = LT.mOpen.has(k) ? new Set() : new Set([k]); renderLeague(); return; }   // one matchup open at a time
     const tw = e.target.closest("[data-trade-with]"), fw = e.target.closest("[data-find-with]");
