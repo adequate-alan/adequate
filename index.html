@@ -12201,7 +12201,8 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     toast("Signed out. Your GitHub token was removed from this browser.");
   }
 
-  $("eb-save").addEventListener("click", saveLocal);
+  // lit while it says Saved, but a click then does what a disabled button did: nothing
+  $("eb-save").addEventListener("click", () => { if (changedRows().length === 0 || editor.saving) return; saveLocal(); });
   $("eb-cancel").addEventListener("click", () => {
     for (const k of Object.keys(TIER_EMPTY)) delete TIER_EMPTY[k];
     TIER_DEL = TIER_REN = null;
