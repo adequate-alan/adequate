@@ -4835,7 +4835,7 @@ td.rk, .valbar .num, .num-btn, .num-2, .rail-v, .mx-score { font-weight: 700; fo
 .fmt-chip:hover, .league-chip:hover { background: var(--fill-2); border: 0; }
 .fc-format, .lc-format, .lc-name { font-family: var(--font-display); }
 .connect-btn { border-radius: var(--r-md); }
-@media (min-width: 1400px) { .brand-tag { display: inline; font-size: 0.72rem; color: var(--muted); white-space: nowrap; } }
+@media (min-width: 1500px) { .brand-tag { display: inline; font-size: 0.72rem; color: var(--muted); white-space: nowrap; } }   /* from 1500 (was 1400): C1, the header keeps room for all five tabs and "Updated" */
 @media (max-width: 1099px) {
   .masthead-top { flex-wrap: wrap; align-items: center; justify-content: space-between; padding-top: 10px; gap: 4px 16px; }
   .masthead .tabs { order: 3; flex: 1 0 100%; height: 44px; } .masthead .tab { line-height: 43px; } .masthead .tabs { overflow-x: auto; scrollbar-width: none; margin-inline: -12px; }
@@ -5508,18 +5508,18 @@ body.editing #panel-rankings table td.val { width: 220px; min-width: 0; }   /* r
    noscript style in the head shows everything. */
 html:not(.booted) #main { min-height: 100vh; }
 /* C1 (UI/UX audit Dec 8): every visitor sees all five tabs, so the header gives the tabs room first. The format chip
-   shows a short form ("12T · SF · PPR · TE+") below 1600px with the full text in its tooltip, accessible name and the
-   League settings dialog; "Last updated" leaves the header between 1100 and 1499px, where the board's rail shows it.
+   shows a short form ("12T · SF · PPR · TE+") below 1760px with the full text in its tooltip, accessible name and the
+   League settings dialog; "Updated Dec 7" (short, year in its tooltip) stays in the header at every width.
    Connect league is the page's main action for a visitor: sentence case, the primary button. */
 .fmt-chip .fc-short { display: none; }
 @media (max-width: 1759px) { .fmt-chip .fc-format:not(.fc-short) { display: none; } .fmt-chip .fc-short { display: inline; } }
 @media (min-width: 1100px) and (max-width: 1279px) { .tab-long { display: none; } .league-chip .lc-format { max-width: 150px; overflow: hidden; text-overflow: ellipsis; } }
-@media (min-width: 1100px) and (max-width: 1499px) { body:not(.has-league) .mast-right .meta { display: none; } }
 @media (min-width: 1100px) {
   /* the tabs never give up room; the right-hand group shrinks instead: a long league name and its format truncate
      with an ellipsis (both stay in the chip's tooltip and in the league menu) */
   .masthead .tabs { flex: none; }
   .mast-right { margin-left: auto; flex: 0 1 auto; min-width: 0; flex-wrap: nowrap; }
+  .mast-right .meta { white-space: nowrap; }
   .league-slot, .league-pick { min-width: 0; max-width: 100%; }
   .league-chip { min-width: 0; }
   .league-chip .lc-format { min-width: 0; flex: 0 1 auto; }
@@ -5531,7 +5531,7 @@ html:not(.booted) #main { min-height: 100vh; }
   body:not(.has-league) .masthead-top .league-slot { flex: 0 0 auto; }
   body:not(.has-league) .masthead-top .connect-btn { width: auto; padding-inline: 16px; }
 }
-@media (max-width: 400px) { .fmt-chip .fc-label { display: none; } }
+@media (max-width: 400px), (min-width: 1100px) and (max-width: 1199px) { .fmt-chip .fc-label { display: none; } }
 /* M17 (UI/UX audit Dec 8): at 320px the board was 15px wider than its box and overflow-x: clip cut the last digit of
    the value ("10,02"); slimmer cell padding on the smallest phones keeps every column whole. */
 @media (max-width: 340px) {
@@ -5539,7 +5539,7 @@ html:not(.booted) #main { min-height: 100vh; }
   #panel-rankings table tbody td.rk, #panel-rankings table thead th#rk-head { padding-left: 6px !important; }
   #panel-rankings table tbody td.val, #panel-rankings table thead th.val { padding-right: 6px !important; }
 }
-@media (max-width: 350px) { .masthead .tabs { gap: 0; } .masthead .tab { padding-inline: 5px; } .masthead .tab::after { left: 5px; right: 5px; } }
+@media (max-width: 359px) { .masthead .tabs { gap: 0; } .masthead .tab { padding-inline: 5px; } .masthead .tab::after { left: 5px; right: 5px; } }
 .noleague { padding: 56px 0 72px; }
 .noleague .nl-box { max-width: 520px; }
 .noleague .nl-what { color: var(--text-secondary); margin: 8px 0 18px; line-height: 1.5; }
@@ -5574,7 +5574,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
               document.getElementById("brand-tag").textContent = SITE.tagline;
               var sl = null; try { sl = JSON.parse(localStorage.getItem("spm_sleeper") || "null"); } catch (e) {}
               var t = Date.parse(SITE.updated);
-              if (!(sl && sl.activeId) && t) document.getElementById("meta").textContent = "Last updated " + new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+              if (!(sl && sl.activeId) && t) { const m = document.getElementById("meta"), d = new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }); m.textContent = "Updated " + d.replace(/, \d{4}$/, ""); m.title = "Rankings last updated " + d; }
             } catch (e) {}
           })();
         </script>
@@ -6943,7 +6943,9 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     const t = Math.max(stamp, ts);
     return t ? new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : SITE.updated;
   }
-  const setMeta = () => { const u = lastUpdated(); $("meta").textContent = u ? "Last updated " + u : ""; };
+  // "Updated Dec 7" (C1, UI/UX audit Dec 8: the short form keeps it in the header at every width; the year is in its
+  // tooltip, the same wording as the board's rail)
+  const setMeta = () => { const u = lastUpdated(); $("meta").textContent = u ? "Updated " + String(u).replace(/, \d{4}$/, "") : ""; $("meta").title = u ? "Rankings last updated " + u : ""; };
   setMeta();
   setTimeout(() => loadHistory(rankBoard()).then(setMeta), 0);   // after the whole script has run
   $("footer-text").textContent = SITE.name + " rankings and trade model · Base format: " + formatLabel();
