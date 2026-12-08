@@ -3394,7 +3394,8 @@ td.ro-num:last-child, th.ro-num:last-child { padding-right: 14px; }
 .ps-pf { text-decoration: underline dotted; cursor: help; }
 .ps-combo { margin: 0; padding: 6px 10px; list-style: none; background: var(--surface-2); border-radius: 6px; font-size: 0.82rem; line-height: 1.45; color: var(--text-secondary); }
 .ps-combo li + li::before { content: "and "; color: var(--muted); }
-.ps-combo li.ps-pf-li { color: var(--muted); }
+.ps-combo li.ps-pf-li .ps-gap, .ps-gap { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ps-gap-row { display: block; font-size: 0.68rem; font-weight: 500; color: var(--muted); margin-top: 2px; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ps-combo b { color: var(--heading); }
 .ps-or { margin: 3px 0 3px 10px; font: 700 0.6rem/1.4 var(--font-body); letter-spacing: var(--tag-ls-caps, .07em); text-transform: uppercase; color: var(--muted); }
 .ps-none { margin: 0; font-size: 0.8rem; color: var(--muted); }
@@ -15035,6 +15036,24 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       } else seed = ahead;
       return (seed < spots ? 1 : 0) | win << 1 | (seed < byes ? 4 : 0) | (seed === 0 ? 8 : 0);
     }
+    // the same with each points-for tiebreak against x chosen: x loses it to the teams in `lose` (a bit mask), wins it
+    // against the rest (settled ones keep their real order). Used to name whom x has to finish ahead of on points.
+    function placeM(W, x, lose) {
+      let ahead = 0; dvAhead.fill(0);
+      const wx = W[x], row = x * n;
+      for (let j = 0; j < n; j++) {
+        if (j === x) continue;
+        if (W[j] > wx || (W[j] === wx && ((lose >>> j) & 1 ? BW : BB)[row + j])) { ahead++; if (divIds) { const q = dvIx.get(div[j]); if (q != null) dvAhead[q] = 1; } }
+      }
+      let seed, win = 0;
+      if (divIds) {
+        let dA = 0; for (let q = 0; q < dvAhead.length; q++) dA += dvAhead[q];
+        const own = dvIx.get(div[x]);
+        win = own != null && !dvAhead[own] ? 1 : 0;
+        seed = win ? dA : divIds.length + ahead - dA;
+      } else seed = ahead;
+      return (seed < spots ? 1 : 0) | win << 1 | (seed < byes ? 4 : 0) | (seed === 0 ? 8 : 0);
+    }
     // does j finish ahead of x on points for (records level)? settled points decide; otherwise the case we test
     function beats(j, x, worst) {
       if (custom) return worst;   // the league breaks record ties its own way: every one stays open
@@ -15053,6 +15072,11 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     const gW = new Uint8Array(n).fill(ALL), gO = new Uint8Array(n), dW = new Uint8Array(n).fill(ALL), dB = new Uint8Array(n).fill(ALL);
     const hasG = T.map((_, i) => open.some(q => G[q].a === i || G[q].b === i));
     const digit = new Uint8Array(ord.length), W = new Float64Array(n);
+    // whom a points-for path needs x to finish ahead of (Alan, Dec 8: "Stay ahead of X in total points (lead: 8.28)"):
+    // per this-week cell and target, every team level with x on record whose tiebreak alone would keep x out (cU, a
+    // bit mask), and whether finishing ahead of all of them is enough under every result of the later games (cS)
+    const RV = !custom && n <= 32 && n * cells * 4 <= 4e6;
+    const cU = RV ? new Uint32Array(n * cells * 4) : null, cS = RV ? new Uint8Array(n * cells * 4).fill(1) : null;
     for (let c = 0; c < cnt; c++) {
       if (c) { let p = 0; while (digit[p] === 2) { digit[p] = 0; p++; } digit[p]++; }
       for (let i = 0; i < n; i++) W[i] = w0[i];
@@ -15061,6 +15085,19 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       for (let x = 0; x < n; x++) {
         const wb = place(W, x, true), bb = place(W, x, false), o = x * cells + cell;
         cW[o] &= wb; cB[o] &= bb; cO[o] |= bb; gW[x] &= wb; gO[x] |= bb;
+        const miss = RV ? bb & ~wb : 0;
+        if (miss) {
+          let lv = 0; const row = x * n;
+          for (let j = 0; j < n; j++) if (j !== x && W[j] === W[x] && BW[row + j] !== BB[row + j]) lv |= 1 << j;
+          for (let b = 0; b < 4; b++) {
+            const B = 1 << b; if (!(miss & B)) continue;
+            let U = 0;
+            for (let j = 0; j < n; j++) if ((lv >>> j) & 1 && !(placeM(W, x, 1 << j) & B)) U |= 1 << j;
+            const q = o * 4 + b;
+            cU[q] |= U;
+            if (!U || !(placeM(W, x, lv & ~U) & B)) cS[q] = 0;
+          }
+        }
         // winning out: every one of x's games left a win
         let all = hasG[x];
         if (all) for (let p = 0; p < ord.length; p++) { const g = G[ord[p]], v = digit[p]; if ((g.a === x && v !== 0) || (g.b === x && v !== 1)) { all = false; break; } }
@@ -15078,7 +15115,19 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
         if (tg === "dv" && !divIds) s[tg] = "e";
         if (s[tg] !== "o") { cs[tg] = null; return; }
         const sure = c => !!(cW[o + c] & B), best = c => !!(cB[o + c] & B), out_ = c => !(cO[o + c] & B);
-        const S = psMinimize(sure, k), P = psMinimize(c => best(c) && !sure(c), k, best), E = psMinimize(out_, k);
+        const S = psMinimize(sure, k), E = psMinimize(out_, k);
+        // points-for paths, grouped by whom x must finish ahead of, so each combination can name them and the gap
+        const pfc = c => best(c) && !sure(c), sig = c => { if (!RV) return -1; const q = (o + c) * 4 + b; return cS[q] ? cU[q] : -1; };
+        const sigs = new Set();
+        for (let m = 0; m < 1 << k; m++) { let c = 0; for (let p = 0, t = 1; p < k; p++, t *= 3) if (m >> p & 1) c += t; if (pfc(c)) sigs.add(sig(c)); }
+        const P = [];
+        sigs.forEach(g => {
+          const vs = g < 0 ? null : T.map((_, j) => j).filter(j => (g >>> j) & 1);
+          const list = g < 0 ? psMinimize(c => pfc(c) && sig(c) < 0, k, best)
+            : psMinimize(c => pfc(c) && sig(c) === g, k, c => sure(c) || (pfc(c) && sig(c) >= 0 && ((sig(c) & ~g) >>> 0) === 0));
+          list.forEach(cb => P.push(Object.assign(cb, { vs })));
+        });
+        P.sort((a, b2) => { const pop = v => { let t = 0; while (v) { t += v & 1; v >>>= 1; } return t; }; return pop(a.care) - pop(b2.care) || a.care - b2.care; });
         cs[tg] = { sure: S, pf: P, elim: E };
       });
       s.destiny = hasG[x] ? ((dW[x] & 1) ? "c" : (dB[x] & 1) ? "pf" : "o") : null;
@@ -15252,7 +15301,20 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       parts.push({ own: win === x || lose === x, txt });
     });
     parts.sort((a, b) => b.own - a.own);
-    return parts.length ? parts.map(p => `<li>${p.txt}</li>`).join("") : pf ? `<li>Whatever happens this week</li>` : `<li>Any win or loss this week <span class="muted">(only a tied game could stop it)</span></li>`;
+    return parts.length ? parts.map(p => `<li>${p.txt}</li>`).join("") : pf === "vs" ? "" : pf ? `<li>Whatever happens this week</li>` : `<li>Any win or loss this week <span class="muted">(only a tied game could stop it)</span></li>`;
+  }
+  // the points-for condition against one rival, with the gap as it stands (Sleeper's wording, Alan, Dec 8): a lead to
+  // keep, or the margin to make up. Points so far include games in progress; the gap is to the hundredth, never a projection.
+  const psPts = v => (Math.round(v * 100) / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  function psGap(inp, x, j) {
+    const T = inp.teams, nm = esc(LG.teams.find(t => t.rosterId === T[j].id).name), lead = Math.round((T[x].pf - T[j].pf) * 100) / 100;
+    const left = i => inp.games.filter(g => !g.res && (g.a === i || g.b === i)), lx = left(x), lj = left(j);
+    const wks = new Set(lx.concat(lj).map(g => g.wk)), when = wks.size > 1 ? "over the games left" : "this week";
+    if (lead > 0) return `stays ahead of <b>${nm}</b> in total points <span class="ps-gap">(lead: ${psPts(lead)})</span>`;
+    if (!lead) return `outscores <b>${nm}</b> ${when} <span class="ps-gap">(level on points)</span>`;
+    const need = psPts(-lead + 0.01);
+    return lj.length ? `outscores <b>${nm}</b> by ${need}+ ${when} <span class="ps-gap">(trails by ${psPts(-lead)})</span>`
+      : `scores ${need}+ points ${when} to pass <b>${nm}</b> <span class="ps-gap">(trails by ${psPts(-lead)})</span>`;
   }
   // which side of each of this week's games helps team x: the side every clinching combination needs, else the side
   // that avoids every eliminating one; null when the game doesn't matter or cuts both ways
@@ -15314,7 +15376,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
           if (g !== "po" && g !== "dv" && s.po === "e") return;
           const cc = c && c[g], blocks = [];
           if (cc && cc.sure.length) blocks.push(`<div class="ps-block"><h4>Clinches ${TGN[g]} this week if</h4>${cc.sure.map(cb => `<ul class="ps-combo">${psCombo(cb, res, inp, x)}</ul>`).join(`<div class="ps-or">or</div>`)}</div>`);
-          if (cc && cc.pf.length) blocks.push(`<div class="ps-block pf"><h4>${cc.sure.length ? "Or, on points for, " : "Can clinch "}${cc.sure.length ? "" : `${TGN[g]} this week `}if <span class="ps-pf" title="A tie on record decided by points for: not settled until the games are over">tiebreaker</span></h4>${cc.pf.map(cb => `<ul class="ps-combo">${psCombo(cb, res, inp, x, true)}<li class="ps-pf-li">it finishes ahead on points for</li></ul>`).join(`<div class="ps-or">or</div>`)}</div>`);
+          if (cc && cc.pf.length) blocks.push(`<div class="ps-block pf"><h4>${cc.sure.length ? "Or, on points for, " : "Can clinch "}${cc.sure.length ? "" : `${TGN[g]} this week `}if <span class="ps-pf" title="A tie on record decided by points for: not settled until the games are over">tiebreaker</span></h4>${cc.pf.map(cb => `<ul class="ps-combo">${psCombo(cb, res, inp, x, cb.vs && cb.vs.length ? "vs" : true)}${cb.vs && cb.vs.length ? cb.vs.map(j => `<li class="ps-pf-li">${psGap(inp, x, j)}</li>`).join("") : `<li class="ps-pf-li">it finishes ahead on points for</li>`}</ul>`).join(`<div class="ps-or">or</div>`)}</div>`);
           if (cc && (g === "po" || g === "dv") && cc.elim.length) blocks.push(`<div class="ps-block el"><h4>Eliminated from ${g === "po" ? "the playoffs" : "the division race"} this week if</h4>${cc.elim.map(cb => `<ul class="ps-combo">${psCombo(cb, res, inp, x)}</ul>`).join(`<div class="ps-or">or</div>`)}</div>`);
           if (blocks.length || g === "po" || g === "dv") {
             const dest = g === "po" ? s.destiny : g === "dv" ? s.destinyDv : null;
@@ -15359,10 +15421,17 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   // a compact table of every team: seed, record, status (proven under the picks)
   function psTableHtml(inp, res, R, P) {
     const ix = new Map(inp.teams.map((t, i) => [String(t.id), i]));
-    const rows = P.seeds.concat(P.out).map(r => { const s = res.st[ix.get(r.rid)], dv = R.divs && (R.divs.find(v => v.id === (r.st.division || 0)) || {}).name;
+    // level on record: the points-for gap to the nearest team with the same record (the tiebreak as it stands)
+    const all = P.seeds.concat(P.out), recOf = r => `${r.st.wins || 0}-${r.st.losses || 0}-${r.st.ties || 0}`;
+    const gap = r => { let best = null;
+      all.forEach(o => { if (o === r || recOf(o) !== recOf(r)) return; const dlt = Math.round(((r.st.pf || 0) - (o.st.pf || 0)) * 100) / 100; if (!best || Math.abs(dlt) < Math.abs(best.dlt)) best = { o, dlt }; });
+      if (!best) return "";
+      const nm = esc(best.o.t.name);
+      return `<span class="ps-gap-row" title="Level on record: points for decide it">${best.dlt > 0 ? `${psPts(best.dlt)} PF ahead of ${nm}` : best.dlt < 0 ? `${psPts(-best.dlt)} PF behind ${nm}` : `Level on PF with ${nm}`}</span>`; };
+    const rows = all.map(r => { const s = res.st[ix.get(r.rid)], dv = R.divs && (R.divs.find(v => v.id === (r.st.division || 0)) || {}).name;
       return `<tr class="${r.t.mine ? "mine" : ""}${r.seed && P.seeds.includes(r) ? "" : " ps-outrow"}" data-standing-team="${esc(r.rid)}" tabindex="0">
         <td class="num ps-seed">${P.seeds.includes(r) ? `<span class="${r.divWin ? "ps-dw" : ""}">${r.seed}</span>` : "–"}</td>
-        <td><div class="pl-cell">${teamFace(r.t, "xs")}<div class="pl-text"><span class="pl-name">${esc(r.t.name)}</span><span class="bh-sub">${dv ? `${esc(dv)} · ` : ""}${r.divWin ? "Division leader" : P.seeds.includes(r) ? "Wild card" : ""}</span></div></div></td>
+        <td><div class="pl-cell">${teamFace(r.t, "xs")}<div class="pl-text"><span class="pl-name">${esc(r.t.name)}</span><span class="bh-sub">${dv ? `${esc(dv)} · ` : ""}${r.divWin ? "Division leader" : P.seeds.includes(r) ? "Wild card" : ""}</span>${gap(r)}</div></div></td>
         ${R.divs ? `<td class="bh-div">${esc(dv || "–")}${r.divWin ? ` ${BR_CROWN}` : ""}</td>` : ""}<td class="num">${esc(recordText(r.st) || "0-0")}</td><td class="num bh-pf">${pts(r.st.pf) || "–"}${r.pfTie ? `<small>tiebreak</small>` : ""}</td>
         <td class="ps-st">${psTag(psStatusOf(s, R)) || `<span class="muted">Alive</span>`}</td></tr>`; }).join("");
     return `<div class="table-scroll"><table class="bh-table ps-table"><thead><tr><th class="num">Seed</th><th>Team</th>${R.divs ? `<th class="bh-div">Division</th>` : ""}<th class="num">Record</th><th class="num bh-pf">PF</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table></div>`;
