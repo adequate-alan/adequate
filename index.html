@@ -5585,7 +5585,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
         <div class="eb-group">
           <span id="eb-count"></span>
           <button class="btn" id="eb-cancel" type="button">Cancel changes</button>
-          <button class="btn primary" id="eb-save" type="button">Save changes</button>
+          <button class="btn primary fb-btn" id="eb-save" type="button" data-fb-key="eb-save" data-fb="idle"><span class="fb-st" data-s="idle"><span>Save changes</span></span><span class="fb-st" data-s="done"><svg class="fb-ic fb-ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg><span>Saved</span></span><span class="fb-st" data-s="fail"><svg class="fb-ic fb-bad" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg><span>Not saved</span></span></button>
         </div>
         <div class="eb-group eb-local" id="eb-local" hidden>
           <span id="eb-local-text"></span>
@@ -9750,7 +9750,9 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     $("eb-who").textContent = editor.login ? "@" + editor.login : "";
     $("eb-board").textContent = BOARDS.length > 1 ? ACTIVE_BOARD.label : "";
     $("eb-count").textContent = n ? `${n} unsaved` : "All saved";
-    $("eb-save").disabled = $("eb-cancel").disabled = n === 0 || editor.saving;
+    $("eb-cancel").disabled = n === 0 || editor.saving;
+    if (n > 0 && fbState("eb-save") === "done") fbSet("eb-save", "idle");   // a new edit: Save is Save again
+    $("eb-save").disabled = (n === 0 || editor.saving) && fbState("eb-save") === "idle";   // stays lit while it says Saved (F5, Dec 8)
     $("editor-bar").classList.toggle("dirty", n > 0);   // Save turns red only while there are unsaved changes
     $("eb-hint").textContent = leagueView()
       ? (EDIT_POS.includes(posFilter) ? `Reordering ${posFilter}s: the same ${posFilter} order as the AM Board. Values here follow the league's settings.`
@@ -11333,7 +11335,8 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   }
   function saveLocal() {
     REVALUED.clear(); RECALC_TAG.clear();
-    if (!persistEdits()) { toast("Couldn't save: this browser is blocking site storage. Your changes are still on screen, unsaved.", 12000); return; }
+    if (!persistEdits()) { fbSet("eb-save", "fail", {}, updateEditorBar); toast("Couldn't save: this browser is blocking site storage. Your changes are still on screen, unsaved.", 12000); return; }
+    fbSet("eb-save", "done", {}, updateEditorBar);   // Save says Saved in place (Alan, Dec 8, F5); a publish that follows shows on Publish
     updateEditorBar();
     // one ranking-history update per changed player, then (when this browser is connected to GitHub)
     // straight to the live site: a save becomes the new master rankings for everyone. An earlier publish that never got
