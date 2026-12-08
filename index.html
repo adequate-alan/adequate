@@ -5545,6 +5545,15 @@ html:not(.booted) #main { min-height: 100vh; }
 .noleague .nl-box { max-width: 520px; }
 .noleague .nl-what { color: var(--text-secondary); margin: 8px 0 18px; line-height: 1.5; }
 .noleague .nl-note { color: var(--text-muted); font-size: 0.8rem; margin-top: 12px; }
+/* H13 (UI/UX audit, Dec 8): the Rankings board (~275 rows) cost 120-150 ms of style and layout every time its tab
+   came back from display:none (850 ms at 4x CPU). Hidden, it now keeps its rendering state instead: content-visibility
+   skips its rendering, and like display:none it is out of the accessibility tree, tab order and find-in-page, and
+   takes no room. Geometry read inside it while hidden is real (not 0), so code that looks for a visible copy of an
+   element skips hidden tab panels (section[role=tabpanel][hidden]). Checked in Chromium, WebKit and Firefox
+   (tests/tab_switch_check.py, BROWSER=webkit|firefox). */
+@supports (content-visibility: hidden) {   /* without it (Safari before 18) the panel stays display: none, as before */
+  #panel-rankings[hidden] { display: block !important; content-visibility: hidden; contain-intrinsic-size: 0 0; height: 0; margin: 0 !important; padding: 0 !important; border: 0 !important; overflow: hidden; }
+}
 html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
 </style>
 </head>
@@ -6966,11 +6975,13 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     el.addEventListener("scroll", set, { passive: true }); window.addEventListener("resize", set); set(); el._setHints = set;
     // items shown or hidden later (My Team, League and Trade Finder appear once a league connects) change what's
     // off screen without resizing the strip or scrolling it, so watch the items too
-    if (typeof ResizeObserver === "function") { const ro = new ResizeObserver(() => keepTabInView(el)); ro.observe(el); for (const c of el.children) ro.observe(c); }
+    // whether the strip fits is known from here, so a tab switch on a strip that fits reads no layout (H13: that read
+    // forced a layout of the new tab's whole panel in the middle of the switch)
+    if (typeof ResizeObserver === "function") { const ro = new ResizeObserver(() => { el._fits = el.scrollWidth <= el.clientWidth; keepTabInView(el); }); ro.observe(el); for (const c of el.children) ro.observe(c); }
   }
   // the selected item stays fully in view and clear of the scroll hint on either side (36px: the fade / chevron)
   function keepTabInView(el) {
-    if (!el) return; const on = el.querySelector('[aria-selected="true"], [aria-pressed="true"]');
+    if (!el || el._fits) return; const on = el.querySelector('[aria-selected="true"], [aria-pressed="true"]');
     if (on && el.scrollWidth > el.clientWidth) {
       const x = on.getBoundingClientRect().left - el.getBoundingClientRect().left + el.scrollLeft, end = x + on.offsetWidth, pad = 36;
       if (x - pad < el.scrollLeft) el.scrollLeft = Math.max(0, x - pad);
@@ -7107,6 +7118,9 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       btn.setAttribute("aria-controls", on && noLeague ? "panel-noleague" : "panel-" + k);
       $("panel-" + k).hidden = !on || noLeague;
     }
+    // H13: hidden, the Rankings board keeps its rendering (content-visibility, see the CSS), which WebKit still exposes
+    // to its accessibility tree; aria-hidden keeps it out for every screen reader, as display: none did
+    { const rp = $("panel-rankings"); if (rp.hidden) rp.setAttribute("aria-hidden", "true"); else rp.removeAttribute("aria-hidden"); }
     const nl = $("panel-noleague");
     nl.hidden = !noLeague;
     if (noLeague) {
@@ -16095,11 +16109,14 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
      never stored); NFL game status (kickoff, live, final) from our schedule. No projections or win
      probabilities: Sleeper's public API doesn't provide projections, and AM doesn't invent them. */
   // ET kickoff ("YYYY-MM-DD", "HH:MM") to a timestamp, daylight saving included
+  // one formatter, made once: building it took most of the Waiver Wire's render (H13); same output
+  let ET_HOUR = null;
   function etMs(date, time) {
     const [y, m, d] = String(date).split("-").map(Number), [h, mi] = String(time || "13:00").split(":").map(Number);
+    ET_HOUR = ET_HOUR || new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", hourCycle: "h23" });
     for (const off of [4, 5]) {
       const t = Date.UTC(y, m - 1, d, h + off, mi);
-      if (Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", hourCycle: "h23" }).format(t)) === h) return t;
+      if (Number(ET_HOUR.format(t)) === h) return t;
     }
     return Date.UTC(y, m - 1, d, h + 5, mi);
   }
@@ -22685,7 +22702,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   function find(key, near) {
     let s = null, best = Infinity;
     for (const c of document.querySelectorAll(key)) {
-      if (!c.matches(STRIP)) continue;
+      if (!c.matches(STRIP) || c.closest('section[role="tabpanel"][hidden]')) continue;   // never a copy on a hidden tab
       const r = c.getBoundingClientRect();
       if (!r.width) continue;
       const d = Math.abs(r.left - near.left) + Math.abs(r.top - near.top);
@@ -22698,6 +22715,8 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     if (!s) return;
     // where the highlight was, in the bar's own coordinates (the page may have scrolled or the bar been redrawn)
     const nr = s.getBoundingClientRect();
+    // everything read here is read before the copy is added, so the slide forces no second layout (H13)
+    const ox = nr.left + s.clientLeft - s.scrollLeft, oy = nr.top + s.clientTop - s.scrollTop;
     b.from = { x: b.from.x - b.sr.left + nr.left, y: b.from.y - b.sr.top + nr.top, w: b.from.w, h: b.from.h };
     const it = single(s);
     if (!it) return;
@@ -22705,6 +22724,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     if (Math.abs(to.x - b.from.x) < 1 && Math.abs(to.w - b.from.w) < 1) return;   // the selection did not move
     stop();
     const cs = getComputedStyle(it), ca = getComputedStyle(it, "::after");
+    const v = getComputedStyle(document.documentElement).getPropertyValue("--dur-slide").trim(), ms = (/ms$/.test(v) ? parseFloat(v) : /s$/.test(v) ? parseFloat(v) * 1000 : parseFloat(v)) || 180;
     const ind = document.createElement("span");
     ind.className = "sw-ind";
     ind.setAttribute("aria-hidden", "true");
@@ -22713,15 +22733,14 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     s.classList.add("sw-run");
     it.classList.add("sw-hold");
     s.appendChild(ind);
-    // strip coordinates, so the copy moves with the bar if it scrolls
-    const sr = s.getBoundingClientRect(), ox = sr.left + s.clientLeft - s.scrollLeft, oy = sr.top + s.clientTop - s.scrollTop;
+    // strip coordinates (ox, oy above), so the copy moves with the bar if it scrolls
+    const sr = nr;
     const f = (p) => ({ transform: `translate(${p.x - ox}px, ${p.y - oy}px)`, width: p.w + "px", height: p.h + "px" });
-    const v = getComputedStyle(document.documentElement).getPropertyValue("--dur-slide").trim(), ms = (/ms$/.test(v) ? parseFloat(v) : /s$/.test(v) ? parseFloat(v) * 1000 : parseFloat(v)) || 180;
     const anim = ind.animate([f(b.from), f(to)], { duration: ms, easing: "cubic-bezier(.16, 1, .3, 1)", fill: "forwards" });
     run = { ind, strip: s, hold: it, anim, key: b.key, sr };
     watch.observe(document.body, { childList: true, subtree: true });
     anim.onfinish = () => { if (run && run.ind === ind) stop(); };
-    for (const [sel, get] of SW_CONTENT) if (s.matches(sel)) for (const el of get(s)) { el.classList.remove("sw-in"); void el.offsetWidth; el.classList.add("sw-in"); el.addEventListener("animationend", () => el.classList.remove("sw-in"), { once: true }); }
+    for (const [sel, get] of SW_CONTENT) if (s.matches(sel)) for (const el of get(s)) { if (el.classList.contains("sw-in")) { el.classList.remove("sw-in"); void el.offsetWidth; } el.classList.add("sw-in"); el.addEventListener("animationend", () => el.classList.remove("sw-in"), { once: true }); }
   }
   document.addEventListener("click", e => { const it = e.target.closest && e.target.closest(ITEM); if (it && !it.disabled) begin(it); }, true);
   document.addEventListener("keydown", e => {
@@ -22775,6 +22794,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       requestAnimationFrame(() => {
         let best = null, dist = Infinity;
         for (const c of document.querySelectorAll(`[${attr}="${CSS.escape(v)}"]`)) {
+          if (c.closest('section[role="tabpanel"][hidden]')) continue;   // never a copy on a hidden tab
           const q = c.getBoundingClientRect(); if (!q.width) continue;
           const dd = Math.abs(q.left - r.left) + Math.abs(q.top - r.top); if (dd < dist) { dist = dd; best = c; }
         }
