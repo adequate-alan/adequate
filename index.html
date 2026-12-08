@@ -10474,7 +10474,11 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       b.dataset.fb = s;
       if (b.classList.contains("fb-btn")) { if (s === "busy") b.setAttribute("aria-disabled", "true"); else b.removeAttribute("aria-disabled"); }
       if (f && f.msg) b.title = f.msg; else b.removeAttribute("title");
-      if (f && f.label) { const t = b.querySelector(`.fb-st[data-s="${f.s}"] > span:last-child`); if (t) t.textContent = f.label; }   // a result worded at run time ("2 new moves")
+      // a result worded at run time ("2 new moves"); every other state gets its own words back, so one result's wording never sticks to the next
+      b.querySelectorAll(".fb-st > span:last-child").forEach(t => {
+        if (t.dataset.def === undefined) t.dataset.def = t.textContent;
+        t.textContent = f && f.label && t.parentNode.dataset.s === f.s ? f.label : t.dataset.def;
+      });
     });
   }
   function fbAnnounce(msg) {
