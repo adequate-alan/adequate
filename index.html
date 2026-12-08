@@ -17274,7 +17274,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   });
   function renderFA() {
     const d = activeData();
-    if (!d) { $("fa-body").innerHTML = ""; $("fa-upg").innerHTML = ""; $("fa-wrap").hidden = true; return; }
+    if (!d) { $("fa-body").innerHTML = ""; $("fa-body")._html = ""; $("fa-upg").innerHTML = ""; $("fa-wrap").hidden = true; return; }
     $("fa-upg").innerHTML = waiverUpgradesHtml();
     const need = STATS_SEASONS.slice(0, 2).filter(y => !statsCache[y]);
     if (need.length) Promise.all(need.map(loadSeason)).then(() => { if (!$("fa-wrap").hidden) renderFA(); });
@@ -17312,7 +17312,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       <th scope="col" class="fa-wk">Matchup</th>
       <th scope="col" class="fa-srk" title="${STATS_SEASONS[0]} finish at his position by total fantasy points, in this league's scoring">Szn rk</th><th scope="col" class="fa-num">FPTS</th><th scope="col" class="fa-num">PPG</th>
       <th scope="col" class="fa-fit" title="Where he'd fit on your roster in this league's lineup. Context only: it never changes his AM rank.">Fit</th></tr>`;
-    $("fa-body").innerHTML = list.length ? list.map(p => {
+    const faRows = list.length ? list.map(p => {
       const wv = waiverUntil(p), f = fit.get(p.id), pj = proj.get(p.id), sn = season.get(p.sleeperId);
       const tc = trend.get(p.sleeperId);
       return `<tr class="player fa-row" data-player="${esc(p.sleeperId)}" tabindex="0" aria-label="${esc(p.name)}: open player page">
@@ -17329,6 +17329,11 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       <td class="fa-fit">${f ? `<span class="fa-fit-t ${f.cls}">${esc(f.text)}</span>` : `<span class="muted">—</span>`}</td></tr>`;
     }).join("")
       : `<tr><td class="empty" colspan="10">No ranked players available${faPos !== "ALL" ? " at " + faPos : ""}.</td></tr>`;
+    // The list is worked out fresh on every call (game status, week, availability, rosters and trending adds all move), but
+    // the ~4,300 elements are only replaced when the rows actually differ from what is on the page: reopening the sub-tab
+    // with nothing changed rebuilt and laid out the same table (Alan, Dec 8, UI/UX audit H13; tests/waiver_render_check.py).
+    // Nothing is cached: `_html` is the markup the rows on the page were made from, and only renderFA writes #fa-body.
+    { const tb = $("fa-body"); if (tb._html !== faRows) { tb.innerHTML = faRows; tb._html = faRows; } }
     $("fa-count").textContent = `${list.length} ranked player${list.length === 1 ? "" : "s"} available in ${d.league.name}. Projections are AM's (rescored for this league), not matchup-adjusted. Trending data from Sleeper: adds across all Sleeper leagues in the last 24 hours (Sleeper's public data has no roster %). Click a row for the player page.`;
   }
 
