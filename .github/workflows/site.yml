@@ -441,12 +441,18 @@ jobs:
           open("index.html", "w", encoding="utf-8").write(new)
           EOF
           echo "BUILD_ID $id" >> "$GITHUB_STEP_SUMMARY"
+      # Only the page's runtime files go live (Dec 2026): index.html, legal.html, the icon, the manifest and data/.
+      # The repo's docs, tests, pipeline and tooling stay in the repo (tests/site_files.py lists them and fails the
+      # build if a page loads a local file outside them).
+      - name: Stage the site's runtime files
+        if: steps.head.outputs.current == 'true'
+        run: python3 tests/site_files.py --stage _site
       - if: steps.head.outputs.current == 'true'
         uses: actions/configure-pages@v5
       - if: steps.head.outputs.current == 'true'
         uses: actions/upload-pages-artifact@v3
         with:
-          path: .
+          path: _site
 
   deploy:
     needs: build
