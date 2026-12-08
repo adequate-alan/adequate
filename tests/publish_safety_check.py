@@ -282,7 +282,7 @@ with sync_playwright() as p:
         a = name_at(pg, 20); arrow(pg, a, -1)
         repo.delay = 0.25
         clear_toast(pg); pg.click("#eb-save"); pg.wait_for_timeout(600)
-        ok(pg.evaluate("() => document.getElementById('eb-local-text').textContent").startswith("Publishing"), "In flight: the bar says Publishing…")
+        ok(pg.evaluate("() => { const b = document.getElementById('eb-publish'); return b.dataset.fb === 'busy' && b.getAttribute('aria-disabled') === 'true' && [...b.querySelectorAll('.fb-st')].some(x => x.dataset.s === 'busy' && getComputedStyle(x).visibility === 'visible' && x.textContent === 'Publishing…'); }"), "In flight: the Publish button says Publishing… (Dec 8, F4)")
         b = name_at(pg, 100); arrow(pg, b, -1)   # an unsaved move while the publish runs
         pg.evaluate("() => document.getElementById('eb-publish').click()")   # a second publish request mid-flight
         msg = wait_msg(pg, 60000); repo.delay = 0

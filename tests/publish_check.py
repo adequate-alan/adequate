@@ -196,6 +196,9 @@ with sync_playwright() as p:
         ok(outside(before) == outside(after), f"{label}: everything outside the rankings block is byte-identical")
         ok(not fixed and sound(block(after)[1]), f"{label}: only ranking fields changed, ranks 1..N, unique IDs, position ranks in order {fixed[:3]}")
         ok(expect(ch), f"{label}: the intended fields changed {json.dumps({k: v for k, v in list(ch.items())[:4]})}")
+        pb = pg.evaluate("() => { const b = document.getElementById('eb-publish'); const v = [...b.querySelectorAll('.fb-st')].find(x => getComputedStyle(x).visibility === 'visible'); return [b.dataset.fb, v ? v.textContent : '', document.getElementById('eb-local').hidden, b.disabled]; }")
+        ok(pb[0] == "done" and pb[1] == "Published" and not pb[2] and not pb[3], f"{label}: the Publish button says Published in place (Dec 8, F4) {pb}")
+        pg.wait_for_function("() => document.getElementById('eb-publish').dataset.fb === 'idle' && document.getElementById('eb-local').hidden", timeout=4000)
         ok(not local_edits(pg) and pg.evaluate("() => document.getElementById('eb-local').hidden"), f"{label}: browser edits cleared, nothing pending")
         return ch
     ui = roomy(pg, 49, -1); up = board[ui]["name"]; up_above = board[ui - 1]["name"]; ru, ra = str(ui + 1), str(ui)
@@ -264,6 +267,8 @@ with sync_playwright() as p:
         kept = bool(local_edits(pgf))
         ok(re.match(r"Publish (failed|stopped)", msg) and re.search(expect_msg, msg, re.I) and "Published and confirmed" not in msg,
            f"{label}: stops with a clear message ({msg[:150]!r})")
+        fb = pgf.evaluate("() => document.getElementById('eb-publish').dataset.fb")
+        ok(fb in ("fail", "idle") and fb != "done", f"{label}: the Publish button never says Published ({fb})")
         if fault and fault.get("readback"):
             ok(same_file and kept, f"{label}: the file content is unchanged and the edits stay in this browser")
         else:

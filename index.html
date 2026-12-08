@@ -1142,6 +1142,7 @@ const TRADE_VERDICTS = [
   --pos-qb: #E8735F;   /* warm coral (Alan, Oct 8: one position palette for badges, bars and slots) */
   --pos-rb: #2FB67E;   /* emerald */
   --pos-qb-text: var(--pos-qb); --pos-rb-text: var(--pos-rb);   /* QB / RB colors used as text (good / tough, up / down): the same in dark */
+  --success: #2FB67E;   /* button success feedback (fbBtn); same value as the RB green today, its own token (Alan, Dec 8) */
   --pos-wr: #4F8EE0;   /* clean medium blue */
   --pos-te: #9D7FE0;   /* violet */
   --pos-flex: #DDA23C; /* amber / gold */
@@ -1208,6 +1209,7 @@ const TRADE_VERDICTS = [
   --pos-qb: #CC3F2B;
   --pos-rb: #0C7F4E;
   --pos-qb-text: #B9382A; --pos-rb-text: #0A7346;   /* as text: ≥4.5:1 on the page, surfaces and control fills (the fills stay #CC3F2B / #0C7F4E) */
+  --success: #0A7346;   /* button success feedback (fbBtn); same value as the RB green today, its own token (Alan, Dec 8) */
   --pos-wr: #2463C8;
   --pos-te: #6A3DCC;
   --pos-flex: #A3680A;
@@ -1391,7 +1393,7 @@ main { padding-block: 20px 72px; }
   transition: opacity var(--dur-pop) var(--ease-out), transform var(--dur-pop) var(--ease-out), visibility 0s; }
 .fb-ic { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .fb-spin { color: var(--muted); animation: fb-spin var(--dur-spin) linear infinite; }
-.fb-ok { color: var(--pos-rb-text); }
+.fb-ok { color: var(--success); }
 .fb-same { color: var(--muted); }
 .fb-bad { color: var(--accent-secondary); }
 @keyframes fb-spin { to { transform: rotate(360deg); } }
@@ -5589,7 +5591,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
         </div>
         <div class="eb-group eb-local" id="eb-local" hidden>
           <span id="eb-local-text"></span>
-          <button class="btn publish" id="eb-publish" type="button">Publish to live site</button>
+          <button class="btn publish fb-btn" id="eb-publish" type="button" data-fb-key="eb-publish" data-fb="idle"><span class="fb-st" data-s="idle"><span>Publish to live site</span></span><span class="fb-st" data-s="busy"><svg class="fb-ic fb-spin" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 8A5.5 5.5 0 1 1 8 2.5"/></svg><span>Publishing…</span></span><span class="fb-st" data-s="done"><svg class="fb-ic fb-ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg><span>Published</span></span><span class="fb-st" data-s="fail"><svg class="fb-ic fb-bad" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg><span>Publish failed</span></span></button>
           <button class="btn danger" id="eb-discard" type="button">Discard browser edits</button>
         </div>
         <button class="btn link" id="eb-signout" type="button" hidden title="Remove your GitHub token from this browser">Sign out</button>
@@ -8568,7 +8570,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
         <div class="th-sec th-cols">${R.rosters.map(x => `<div><h4>${esc(x.name)} just before the trade · ${x.ids.length}</h4><ul class="th-roster">${li(x.ids.map(y => y.name))}</ul></div>`).join("")}</div>
         <div class="th-sec"><h4>Later moves undone, newest first · ${R.moves.length}</h4>${R.moves.length ? `<ul class="th-moves">${R.moves.map(m => `<li${m.issues.length ? ' class="bad"' : ""}><span class="muted">${esc(m.when)} · ${esc(m.type)} · ${esc(m.teams)}</span> ${esc([...m.adds, ...m.drops].join(", "))}${m.issues.length ? ` <b>! ${esc(m.issues.join("; "))}</b>` : ""}</li>`).join("")}</ul>` : `<p class="muted">None: the trade is the latest move on these rosters.</p>`}</div>
         <p class="muted">What the checks prove: Sleeper's log and today's rosters agree with each other. They can't catch a move Sleeper never returned if everything else still lines up, so compare the rosters above with what you remember. IR and taxi at the time aren't in Sleeper's log, so every rostered player counts. Editing the trade switches to today's rosters.</p>
-        <button class="btn" type="button" data-th-copy>Copy report</button>
+        ${fbBtn("th-copy", { idle: "Copy report", busy: "Copy report", done: "Copied", fail: "Couldn't copy" }, "data-th-copy")}
       </details>`;
   }
   $("tc-hist").addEventListener("toggle", e => { if (e.target.matches("details.th-diag")) TC.histOpen = e.target.open; }, true);
@@ -8576,8 +8578,10 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     if (!e.target.closest("[data-th-copy]")) return;
     const R = histReport(); if (!R) return;
     const txt = histText(R);
-    (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast("Report copied"), () => { window.__thReport = txt; toast("Couldn't copy: open the browser console and run copy(__thReport)"); });
     window.__thReport = txt;
+    // the button says it in place (Alan, Dec 8, F6): Copied, or Couldn't copy with the console fallback in its title
+    fbRun("th-copy", () => (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject())
+      .then(() => ({ s: "done", msg: "Report copied." }), () => ({ s: "fail", msg: "Couldn't copy: open the browser console and run copy(__thReport)." })));
   });
 
   /* Roster context: how the trade changes each team's best lineup in this league */
@@ -9760,13 +9764,18 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       : EDIT_POS.includes(posFilter)
         ? `Reordering ${posFilter}s within their overall spots. Click a value to edit it.`
         : "Click a value to edit it.";
-    $("eb-local").hidden = local === 0 && !editor.saving;
-    $("eb-local-text").textContent = editor.saving ? "Publishing…" : `${local} unpublished`;
+    // the publish button shows the publish itself (Alan, Dec 8: F4): busy while it runs, then Published / Publish failed
+    // in place for a moment, so the group stays up through that hold even once nothing is left unpublished
+    { const ps = fbState("eb-publish");
+      if (editor.saving && ps !== "busy") fbSet("eb-publish", "busy"); else if (!editor.saving && ps === "busy") fbSet("eb-publish", "idle"); }
+    const pubShown = fbState("eb-publish") !== "idle";
+    $("eb-local").hidden = local === 0 && !editor.saving && !pubShown;
+    $("eb-local-text").textContent = local ? `${local} unpublished` : "";
     $("eb-local-text").title = `${local} player${local > 1 ? "s" : ""} edited in this browser and not on the live site yet`;
     // Publish stays offered while an earlier publish is unconfirmed, so it can be settled once GitHub answers (Oct 13)
     const pending = !!(readPublish() || {}).commit;
     $("eb-discard").disabled = editor.saving || n > 0 || local === 0;
-    $("eb-publish").disabled = editor.saving || n > 0 || (local === 0 && !pending);
+    $("eb-publish").disabled = !editor.saving && !pubShown && (n > 0 || (local === 0 && !pending));
     $("eb-publish").title = n > 0 ? "Save or cancel your changes first" : pending && local === 0 ? "An earlier publish wasn't confirmed: click to check whether it landed" : "";
     $("eb-signout").hidden = !editor.token;
     { const src = orderSource(ACTIVE_BOARD), b = $("eb-sync");
@@ -10469,13 +10478,29 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       b.dataset.fb = s;
       if (b.classList.contains("fb-btn")) { if (s === "busy") b.setAttribute("aria-disabled", "true"); else b.removeAttribute("aria-disabled"); }
       if (f && f.msg) b.title = f.msg; else b.removeAttribute("title");
-      if (f && f.label) { const t = b.querySelector(`.fb-st[data-s="${f.s}"] > span:last-child`); if (t) t.textContent = f.label; }   // a result worded at run time ("2 new moves")
+      // a result worded at run time ("2 new moves"); every other state gets its own words back, so one result's wording never sticks to the next
+      b.querySelectorAll(".fb-st > span:last-child").forEach(t => {
+        if (t.dataset.def === undefined) t.dataset.def = t.textContent;
+        t.textContent = f && f.label && t.parentNode.dataset.s === f.s ? f.label : t.dataset.def;
+      });
     });
   }
   function fbAnnounce(msg) {
     let r = $("fb-live");
     if (!r) { r = document.createElement("div"); r.id = "fb-live"; r.className = "sr-only"; r.setAttribute("role", "status"); r.setAttribute("aria-live", "polite"); document.body.appendChild(r); }
     r.textContent = ""; setTimeout(() => { r.textContent = msg; }, 30);   // cleared first, so the same result twice is read twice
+  }
+  // set a state from code that isn't one fbRun call (the editor's publish): busy until told otherwise, a result held
+  // FB_HOLD ms; after() runs on every change, so a caller can keep the button's surroundings shown while it holds
+  function fbSet(key, s, r = {}, after) {
+    const seq = ++fbSeq;
+    if (s === "idle") delete FB[key];
+    else FB[key] = { s, seq, msg: r.msg || "", label: r.label || "", until: s === "busy" ? Infinity : Date.now() + FB_HOLD[s] };
+    fbPaint(key); if (after) after();
+    if (s !== "idle" && s !== "busy") {
+      if (r.msg) fbAnnounce(r.msg);
+      setTimeout(() => { if (FB[key] && FB[key].seq === seq) { delete FB[key]; fbPaint(key); if (after) after(); } }, FB_HOLD[s]);
+    }
   }
   // run(): resolves to { s: "done" | "same" | "fail", msg, label? } (label: this result's own wording) or null (nothing to report: back to idle at once)
   async function fbRun(key, run) {
@@ -12138,15 +12163,20 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       const left = adoptPublished(done.csv, { hist: done.h.hist, month: done.h.month, snapFile: done.h.r.snapshot ? done.h.snapFile : null }, startCsv);
       const s = done.h.r.changed && historySummary(done.h.r.ev), snapNote = (done.twin ? ` ${plural(done.twin.n, "player", "players")} also moved on ${done.twin.board.label}.` : choice && choice.both && !done.same ? ` ${other.label} already had that order: unchanged.` : "") + (s ? ` Ranking history: ${s}.` : "");
       const leftNote = left ? ` ${left} edit${left === 1 ? "" : "s"} made while publishing ${left === 1 ? "is" : "are"} still unsaved.` : "";
-      toast(settledNote + (done.same ? "Already live: these edits were already in the published rankings." : "Published and confirmed. The live site updates in about a minute.") + snapNote + leftNote
-        + (done.ovGone && done.ovGone.length ? ` The boards agree again, so ${plural(done.ovGone.length, "recorded difference was", "recorded differences were")} retired: ${done.ovGone.slice(0, 2).map(staleLabel).join("; ")}.` : ""));
+      const pubMsg = settledNote + (done.same ? "Already live: these edits were already in the published rankings." : "Published and confirmed. The live site updates in about a minute.") + snapNote + leftNote
+        + (done.ovGone && done.ovGone.length ? ` The boards agree again, so ${plural(done.ovGone.length, "recorded difference was", "recorded differences were")} retired: ${done.ovGone.slice(0, 2).map(staleLabel).join("; ")}.` : "");
+      // the button says Published in place; the toast stays, since a publish is rare and its message carries what the
+      // button can't (the live site's minute, another board, edits left)
+      fbSet("eb-publish", "done", { label: done.same ? "Already live" : "" }, updateEditorBar);
+      toast(pubMsg);
     } catch (err) {
       if (err.kind === "auth") { editor.token = null; editor.login = ""; clearToken(); }
       // keep the record of a commit that may have landed (no clear answer); anything else definitely didn't publish it
       if (!["unconfirmed", "network", "server"].includes(err.kind)) writePublish(null);
       editor.saving = false; updateEditorBar();
       diag("publish", `failed (${err.kind || err.name || "error"}): ${redact(err.message)}`);
-      toast(publishErrorText(err), 15000);
+      fbSet("eb-publish", "fail", { label: err.kind === "unconfirmed" ? "Not confirmed" : "" }, updateEditorBar);
+      toast(publishErrorText(err), 15000);   // the reason needs the words: the button only names the outcome
     }
   }
 
@@ -12179,7 +12209,12 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     REVALUED.clear(); RECALC_TAG.clear(); hideEdWarn();
     draft = csvToTable(savedCsv); touchDraft = new Map(touchSaved); resetEditSession(); rebuild(); toast("Changes discarded.");
   });
-  $("eb-publish").addEventListener("click", () => publishLive());
+  $("eb-publish").addEventListener("click", () => {
+    const ps = fbState("eb-publish"); if (ps !== "idle" && ps !== "fail") return;
+    // lit while it shows a result, but a click then does what a disabled button did: nothing
+    if (ps === "fail" && !editor.saving && (changedRows().length > 0 || (!Object.keys(localEdits).length && !(readPublish() || {}).commit))) return;
+    publishLive();
+  });
   $("eb-discard").addEventListener("click", discardLocal);
   $("eb-signout").addEventListener("click", forgetToken);
 
@@ -18527,23 +18562,25 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       ? t.toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
       : t.toLocaleDateString("en-US", { month: "short", day: "numeric" });
     return `<p class="pp-updated">Stats updated ${esc(when)}${d.through_week ? ` · through Week ${d.through_week}` : ""}
-      ${editor.on && editor.token ? `<button class="btn link inline" type="button" data-refresh-stats>Refresh stats</button>` : ""}</p>`;
+      ${editor.on && editor.token ? `${fbBtn("refresh-stats", { idle: "Refresh stats", busy: "Starting…", done: "Refresh started", fail: "Couldn't start" }, "data-refresh-stats", "btn link inline")}` : ""}</p>`;
   }
   // Editors: start the stats-only refresh on GitHub (needs a token with Actions: Read and write)
   document.addEventListener("click", async e => {
     const b = e.target.closest("[data-refresh-stats]"); if (!b) return;
     if (!editor.token) { toast("Connect GitHub first: click Publish to live site once."); return; }
-    b.disabled = true;
-    try {
-      const res = await fetch(`https://api.github.com/repos/${SITE.repo}/actions/workflows/site.yml/dispatches`, {
-        method: "POST", headers: { Accept: "application/vnd.github+json", Authorization: "Bearer " + editor.token },
-        body: JSON.stringify({ ref: "main", inputs: { stats_only: true } })
-      });
-      if (res.status === 204) toast("Stats refresh started. New games show up in about 5 minutes; reload the page then.");
-      else if (res.status === 403 || res.status === 404) toast("GitHub didn't allow it. The token needs the repo scope (classic) or Actions: Read and write (fine-grained), then try again.");
-      else toast("Couldn't start the refresh (GitHub said " + res.status + ").");
-    } catch (err) { toast("Couldn't reach GitHub: " + err.message); }
-    b.disabled = false;
+    // the button says how it went (Alan, Dec 8, F7); the toast keeps the words (when to reload, what the token needs)
+    fbRun("refresh-stats", async () => {
+      let res;
+      try {
+        res = await fetch(`https://api.github.com/repos/${SITE.repo}/actions/workflows/site.yml/dispatches`, {
+          method: "POST", headers: { Accept: "application/vnd.github+json", Authorization: "Bearer " + editor.token },
+          body: JSON.stringify({ ref: "main", inputs: { stats_only: true } })
+        });
+      } catch (err) { toast("Couldn't reach GitHub: " + err.message); return { s: "fail" }; }
+      if (res.status === 204) { toast("Stats refresh started. New games show up in about 5 minutes; reload the page then."); return { s: "done" }; }
+      if (res.status === 403 || res.status === 404) { toast("GitHub didn't allow it. The token needs the repo scope (classic) or Actions: Read and write (fine-grained), then try again."); return { s: "fail", label: "Not allowed" }; }
+      toast("Couldn't start the refresh (GitHub said " + res.status + ")."); return { s: "fail" };
+    });
   });
 
   /* Game log */
@@ -20758,7 +20795,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     else {
       const fv = k => k === "qb" && !FM.fmt.qb ? (m.qb === "sf" ? "sf" : "1qb") : String(FM.fmt[k]);
       const sel = (id, lab, k, opts) => `<select class="select" id="${id}" aria-label="${lab}">${opts.map(([v, t]) => `<option value="${v}"${fv(k) === v ? " selected" : ""}>${t}</option>`).join("")}</select>`;
-      h += `<div class="fm-actions">${D ? `<button class="btn" type="button" data-fm-edit="draft">Edit draft</button><button class="btn primary" type="button" data-fm-publish${FM.busy ? " disabled" : ""}>${FM.busy ? "Publishing…" : FM.force === m.id ? "Publish over it" : "Publish draft"}</button><button class="btn" type="button" data-mk-clear>Discard draft</button>` : pub ? `<button class="btn" type="button" data-fm-edit="pub">Edit the published list</button>` : ""}</div>
+      h += `<div class="fm-actions">${D ? `<button class="btn" type="button" data-fm-edit="draft">Edit draft</button>${fmPubBtn(m)}<button class="btn" type="button" data-mk-clear>Discard draft</button>` : pub ? `${fbState("fm-publish:" + m.id) !== "idle" ? fmPubBtn(m) : ""}<button class="btn" type="button" data-fm-edit="pub">Edit the published list</button>` : ""}</div>
         <div class="fm-imp"><p class="fm-k">Import a new version of ${esc(m.label)}</p>
         <p class="pp-note">A Flock CSV export (player_id, Rank, Name, Team, Position, Tier) or a pasted ranked list. Confirm the list's format first: ${m.qb === "sf" ? "this list takes Superflex / 2QB exports only" : "this list takes 1QB exports only"}. You'll see a preview before anything is saved.</p>
         <div class="mk-imp-row">
@@ -20853,6 +20890,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   }
   function fmSaveDraft() {
     const W = FM.work, m = W && MARKET_SETS.find(x => x.id === W.set); if (!W || !m) return;
+    if (fbState("fm-publish:" + m.id) === "done") delete FB["fm-publish:" + m.id];   // a new draft: the last publish's "Published" is over
     fmNormalize(W.items);
     const errs = fmCheck(W, m); if (errs.length) return fmSay(errs.join(" ") + " Nothing was saved.", true);
     const prev = FLOCK[m.id], D = flockDraft({ ...W, saved: new Date().toISOString(), pending: prev && prev.pending || null, pendingSaved: prev && prev.pendingSaved || null, legacy: W.items.some(it => it.old) }, m);
@@ -20892,7 +20930,22 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     const S = FLOCK_SITE[m.id]; S.d = obj; S.v = null; S.err = "";
     flockClear(m); FM.force = "";
   }
-  async function fmPublish(m) {
+  // Publish draft says how it went in place (Alan, Dec 8, F9): Publishing… → "Published" (green check) for 2s, then the
+  // row settles to "Edit the published list" (the draft is gone). Messages under the list keep the detail; a publish that
+  // stops (published elsewhere, not confirmed, failed) goes straight back, its message being the result.
+  function fmPubBtn(m) {
+    return fbBtn("fm-publish:" + m.id, { idle: FM.force === m.id ? "Publish over it" : "Publish draft", busy: "Publishing…", done: "Published" }, "data-fm-publish", "btn primary");
+  }
+  function fmPublish(m) {
+    const k = "fm-publish:" + m.id;
+    if (FM.busy || fbState(k) === "busy" || (fbState(k) === "done" && !FLOCK[m.id])) return;
+    return fbRun(k, async () => {
+      const okd = await fmPublishRun(m);
+      if (okd) setTimeout(() => { if (fbState(k) !== "busy") fmRender(); }, FB_HOLD.done + 40);   // the hold ends: the row loses the button
+      return okd ? { s: "done", msg: `${m.label} published.` } : null;
+    });
+  }
+  async function fmPublishRun(m) {
     const D0 = FLOCK[m.id];
     if (!D0 || !D0.items) return fmSay("There's no saved draft of this list to publish.", true);
     if (!editor.token) return fmSay("Publishing needs a GitHub editor token: sign in from the editor bar (Publish to live site), then publish the draft here. The draft stays in this browser.", true);
