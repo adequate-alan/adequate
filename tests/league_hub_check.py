@@ -294,7 +294,8 @@ with sync_playwright() as p:
     pg.set_viewport_size({"width": 320, "height": 900}); pg.wait_for_timeout(300)
     pg.evaluate("document.getElementById('tab-trade').click()"); pg.wait_for_timeout(300)
     nv = pg.evaluate(nav)
-    ok(nv["inView"] and pg.evaluate("document.querySelector('nav.tabs').classList.contains('more-l')"), f"At 320px the Trade tab scrolls into view with a hint that tabs sit to its left ({nv})")
+    # since Dec 8 (C1) all five tabs fit at 320px, so the strip doesn't scroll and shows no hint (tests/nav_check.py)
+    ok(nv["inView"] and not nv["more"] and not pg.evaluate("document.querySelector('nav.tabs').classList.contains('more-l')"), f"At 320px all five tabs fit: the Trade tab is in view with no scroll hint ({nv})")
     pg.evaluate("document.getElementById('tab-league').click()"); pg.wait_for_timeout(300)
     pg.set_viewport_size({"width": 1440, "height": 1000}); pg.wait_for_timeout(300)
     # Switching lens never scrolls by itself (Alan, Oct 5): same scroll position, no focus on the team row

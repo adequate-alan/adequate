@@ -171,6 +171,7 @@ with sync_playwright() as p:
     ok(es["ts"] == ep["ts"] and es["src"] == "M" and es.get("from") == "ppr" and not ep.get("from"), f"A: one publish time on both; the SF event is a manual move marked as coming from AM PPR (src {es['src']}, from {es.get('from')})")
     ok(any(str(x[0] if isinstance(x, list) else x.get("id", "")) == mv[1] or mv[1] in json.dumps(x) for x in es["ranking"]), "A: the SF event lists the mover's ranking change")
     ok(snap_ok("sf-tep") and snap_ok("ppr"), "A: both snapshots equal the published boards at the publish time")
+    pg.wait_for_function("() => document.getElementById('eb-publish').dataset.fb === 'idle'", timeout=5000)   # "Published" holds 2s on the button (F4)
     ok(pg.evaluate("() => SPM.edit.unsaved()") == 0 and pg.is_disabled("#eb-publish"), "A: nothing is left unsaved or unpublished")
     pg.reload(); pg.wait_for_selector("#rank-body tr.player"); pg.wait_for_timeout(1500)
     ok(POS(pg, "WR")[7][0] == mv[0] and pg.evaluate("() => SPM.edit.unsaved()") == 0 and core(pg.evaluate("() => SPM.edit.draft()")) == core(block(after, "ppr")), "A: after a reload AM PPR shows the published board")
