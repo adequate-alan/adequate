@@ -4836,7 +4836,7 @@ td.rk, .valbar .num, .num-btn, .num-2, .rail-v, .mx-score { font-weight: 700; fo
 .fmt-chip:hover, .league-chip:hover { background: var(--fill-2); border: 0; }
 .fc-format, .lc-format, .lc-name { font-family: var(--font-display); }
 .connect-btn { border-radius: var(--r-md); }
-@media (min-width: 1400px) { .brand-tag { display: inline; font-size: 0.72rem; color: var(--muted); white-space: nowrap; } }
+@media (min-width: 1500px) { .brand-tag { display: inline; font-size: 0.72rem; color: var(--muted); white-space: nowrap; } }   /* from 1500 (was 1400): C1, the header keeps room for all five tabs and "Updated" */
 @media (max-width: 1099px) {
   .masthead-top { flex-wrap: wrap; align-items: center; justify-content: space-between; padding-top: 10px; gap: 4px 16px; }
   .masthead .tabs { order: 3; flex: 1 0 100%; height: 44px; } .masthead .tab { line-height: 43px; } .masthead .tabs { overflow-x: auto; scrollbar-width: none; margin-inline: -12px; }
@@ -5508,6 +5508,43 @@ body.editing #panel-rankings table td.val { width: 220px; min-width: 0; }   /* r
    built and then pushed around (layout shift up to 0.8 on load). The header shows as before; with scripts off the
    noscript style in the head shows everything. */
 html:not(.booted) #main { min-height: 100vh; }
+/* C1 (UI/UX audit Dec 8): every visitor sees all five tabs, so the header gives the tabs room first. The format chip
+   shows a short form ("12T · SF · PPR · TE+") below 1760px with the full text in its tooltip, accessible name and the
+   League settings dialog; "Updated Dec 7" (short, year in its tooltip) stays in the header at every width.
+   Connect league is the page's main action for a visitor: sentence case, the primary button. */
+.fmt-chip .fc-short { display: none; }
+@media (max-width: 1759px) { .fmt-chip .fc-format:not(.fc-short) { display: none; } .fmt-chip .fc-short { display: inline; } }
+@media (min-width: 1100px) and (max-width: 1279px) { .tab-long { display: none; } .league-chip .lc-format { max-width: 150px; overflow: hidden; text-overflow: ellipsis; } }
+@media (min-width: 1100px) {
+  /* the tabs never give up room; the right-hand group shrinks instead: a long league name and its format truncate
+     with an ellipsis (both stay in the chip's tooltip and in the league menu) */
+  .masthead .tabs { flex: none; }
+  .mast-right { margin-left: auto; flex: 0 1 auto; min-width: 0; flex-wrap: nowrap; }
+  .mast-right .meta { white-space: nowrap; }
+  .league-slot, .league-pick { min-width: 0; max-width: 100%; }
+  .league-chip { min-width: 0; }
+  .league-chip .lc-format { min-width: 0; flex: 0 1 auto; }
+}
+.connect-btn { text-transform: none; letter-spacing: 0; font-size: 0.82rem; font-weight: 650; }
+@media (max-width: 760px) { .tab-long { display: none; } }
+@media (max-width: 760px) {
+  body:not(.has-league) .masthead-top .fmt-chip { flex: 1 1 0; min-width: 0; }
+  body:not(.has-league) .masthead-top .league-slot { flex: 0 0 auto; }
+  body:not(.has-league) .masthead-top .connect-btn { width: auto; padding-inline: 16px; }
+}
+@media (max-width: 400px), (min-width: 1100px) and (max-width: 1199px) { .fmt-chip .fc-label { display: none; } }
+/* M17 (UI/UX audit Dec 8): at 320px the board was 15px wider than its box and overflow-x: clip cut the last digit of
+   the value ("10,02"); slimmer cell padding on the smallest phones keeps every column whole. */
+@media (max-width: 340px) {
+  #panel-rankings table tbody td, #panel-rankings table thead th { padding-inline: 4px !important; }
+  #panel-rankings table tbody td.rk, #panel-rankings table thead th#rk-head { padding-left: 6px !important; }
+  #panel-rankings table tbody td.val, #panel-rankings table thead th.val { padding-right: 6px !important; }
+}
+@media (max-width: 359px) { .masthead .tabs { gap: 0; } .masthead .tab { padding-inline: 5px; } .masthead .tab::after { left: 5px; right: 5px; } }
+.noleague { padding: 56px 0 72px; }
+.noleague .nl-box { max-width: 520px; }
+.noleague .nl-what { color: var(--text-secondary); margin: 8px 0 18px; line-height: 1.5; }
+.noleague .nl-note { color: var(--text-muted); font-size: 0.8rem; margin-top: 12px; }
 html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
 </style>
 </head>
@@ -5522,9 +5559,9 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       </div>
       <nav class="tabs" role="tablist" aria-label="Sections">
         <button class="tab" role="tab" id="tab-rankings" aria-controls="panel-rankings" aria-selected="true">Rankings</button>
-        <button class="tab" role="tab" id="tab-myteam" aria-controls="panel-myteam" aria-selected="false" hidden>My Team</button>
-        <button class="tab" role="tab" id="tab-league" aria-controls="panel-league" aria-selected="false" hidden>League</button>
-        <button class="tab" role="tab" id="tab-finder" aria-controls="panel-finder" aria-selected="false" hidden><span class="tab-long">Trade </span>Finder</button>
+        <button class="tab" role="tab" id="tab-myteam" aria-controls="panel-myteam" aria-selected="false">My Team</button>
+        <button class="tab" role="tab" id="tab-league" aria-controls="panel-league" aria-selected="false">League</button>
+        <button class="tab" role="tab" id="tab-finder" aria-controls="panel-finder" aria-selected="false"><span class="tab-long">Trade </span>Finder</button>
         <button class="tab" role="tab" id="tab-trade" aria-controls="panel-trade" aria-selected="false">Trade<span class="tab-long"> Calculator</span></button>
       </nav>
       <div class="mast-right">
@@ -5538,7 +5575,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
               document.getElementById("brand-tag").textContent = SITE.tagline;
               var sl = null; try { sl = JSON.parse(localStorage.getItem("spm_sleeper") || "null"); } catch (e) {}
               var t = Date.parse(SITE.updated);
-              if (!(sl && sl.activeId) && t) document.getElementById("meta").textContent = "Last updated " + new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+              if (!(sl && sl.activeId) && t) { const m = document.getElementById("meta"), d = new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }); m.textContent = "Updated " + d.replace(/, \d{4}$/, ""); m.title = "Rankings last updated " + d; }
             } catch (e) {}
           })();
         </script>
@@ -5547,10 +5584,10 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
           <svg class="ti-moon" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.2 8.2 0 1 0 10.5 10.5z"/></svg>
         </button>
         <button class="fmt-chip" id="fmt-chip" type="button" aria-haspopup="dialog">
-          <span class="fc-label">League settings</span><span class="fc-format" id="fc-format"></span><svg class="lc-caret" viewBox="0 0 10 6" width="10" height="6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span class="fc-label">Format</span><span class="fc-format" id="fc-format"></span><span class="fc-format fc-short" id="fc-short"></span><svg class="lc-caret" viewBox="0 0 10 6" width="10" height="6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </button>
         <div class="league-slot" id="league-slot">
-          <button class="btn connect-btn" id="sl-connect" type="button">Connect league</button>
+          <button class="btn primary connect-btn" id="sl-connect" type="button">Connect league</button>
           <div class="league-pick" id="league-pick" hidden>
             <button class="league-chip" id="league-chip" type="button" aria-haspopup="true" aria-expanded="false" data-fb-key="lg-refresh" data-fb="idle">
               <span class="lc-name" id="lc-name"></span><span class="lc-format fb-stack" id="lc-format"><span class="fb-st" data-s="idle" id="lc-format-text"></span><span class="fb-st" data-s="busy">Updating…</span><span class="fb-st" data-s="done">Rosters updated</span><span class="fb-st" data-s="same">Already up to date</span><span class="fb-st" data-s="fail">Update failed</span></span><span class="lc-ic fb-stack" id="lc-ic" aria-hidden="true"><svg class="lc-caret fb-st" data-s="idle" viewBox="0 0 10 6" width="10" height="6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><svg class="fb-st fb-ic fb-spin" data-s="busy" viewBox="0 0 16 16"><path d="M13.5 8A5.5 5.5 0 1 1 8 2.5"/></svg><svg class="fb-st fb-ic fb-ok" data-s="done" viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7"/></svg><svg class="fb-st fb-ic fb-same" data-s="same" viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7"/></svg><svg class="fb-st fb-ic fb-bad" data-s="fail" viewBox="0 0 16 16"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg></span>
@@ -5735,6 +5772,17 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       </table>
     </div>
     <p class="count" id="fa-count"></p>
+    </div>
+  </section>
+
+  <!-- C1 (UI/UX audit Dec 8): My Team, League and Trade Finder stay in the nav without a league; opening one shows what it
+       does and how to connect, instead of the tabs being hidden until a league is connected. -->
+  <section id="panel-noleague" class="noleague" role="tabpanel" hidden>
+    <div class="nl-box">
+      <h2 class="panel-title" id="nl-title"></h2>
+      <p class="nl-what" id="nl-what"></p>
+      <button class="btn primary" type="button" id="nl-connect">Connect league</button>
+      <p class="nl-note">Sleeper, ESPN, Yahoo or another site. Your league stays in this browser.</p>
     </div>
   </section>
 
@@ -6896,7 +6944,9 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     const t = Math.max(stamp, ts);
     return t ? new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : SITE.updated;
   }
-  const setMeta = () => { const u = lastUpdated(); $("meta").textContent = u ? "Last updated " + u : ""; };
+  // "Updated Dec 7" (C1, UI/UX audit Dec 8: the short form keeps it in the header at every width; the year is in its
+  // tooltip, the same wording as the board's rail)
+  const setMeta = () => { const u = lastUpdated(); $("meta").textContent = u ? "Updated " + String(u).replace(/, \d{4}$/, "") : ""; $("meta").title = u ? "Rankings last updated " + u : ""; };
   setMeta();
   setTimeout(() => loadHistory(rankBoard()).then(setMeta), 0);   // after the whole script has run
   $("footer-text").textContent = SITE.name + " rankings and trade model · Base format: " + formatLabel();
@@ -7039,14 +7089,30 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   /* ---------- Tabs ---------- */
   const tabs = { rankings: $("tab-rankings"), myteam: $("tab-myteam"), league: $("tab-league"), finder: $("tab-finder"), trade: $("tab-trade") };
   let currentTab = "rankings", tradeStale = false;
+  const NEEDS_LEAGUE = {
+    myteam: ["Connect a league to see your team", "My Team shows your roster's value in your league's format, your weekly starters, and where a trade or pickup would help most."],
+    league: ["Connect a league to see your league", "League has power rankings, standings, matchups, playoff scenarios, every roster, transactions and the waiver wire."],
+    finder: ["Connect a league to find trades", "Trade Finder builds fair trade ideas from your roster and every other team's, priced in your league's format."],
+  };
   const viewStale = new Set();
   function showTab(name) {
     if (name === "fa") { name = "league"; try { LT.sub = "fa"; } catch (e) { window.spmWantFA = true; } }   // Free Agents lives in League now (old #fa links; LT may not exist yet at start-up)
     if (!tabs[name] || tabs[name].hidden) name = "rankings";
+    // C1: the league tabs are always in the nav; without a league they open a short "what it does + Connect" panel
+    let noLeague = false;
+    if (NEEDS_LEAGUE[name]) { try { noLeague = !activeData(); } catch (e) { noLeague = true; } }
     for (const [k, btn] of Object.entries(tabs)) {
       const on = k === name;
       btn.setAttribute("aria-selected", on);
-      $("panel-" + k).hidden = !on;
+      btn.setAttribute("aria-controls", on && noLeague ? "panel-noleague" : "panel-" + k);
+      $("panel-" + k).hidden = !on || noLeague;
+    }
+    const nl = $("panel-noleague");
+    nl.hidden = !noLeague;
+    if (noLeague) {
+      nl.setAttribute("aria-labelledby", "tab-" + name);
+      $("nl-title").textContent = NEEDS_LEAGUE[name][0];
+      $("nl-what").textContent = NEEDS_LEAGUE[name][1];
     }
     const was = currentTab;
     currentTab = name;
@@ -7073,11 +7139,12 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       if ($("team-B").value === String(LG.myRosterId)) $("team-B").value = "";
       renderTrade();
     }
-    if (name === "finder" && typeof renderFinder === "function") renderFinder();
+    if (name === "finder" && !noLeague && typeof renderFinder === "function") renderFinder();
   }
   for (const [k, btn] of Object.entries(tabs)) {
     btn.addEventListener("click", () => { showTab(k); history.replaceState(null, "", "#" + k); });
   }
+  $("nl-connect").addEventListener("click", () => $("sl-connect").click());
   window.addEventListener("hashchange", () => showTab((location.hash || "#rankings").slice(1)));
   showTab((location.hash || "#rankings").slice(1));
 
@@ -12339,6 +12406,17 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     if (type === 2) parts.push("Dynasty"); else if (type === 1) parts.push("Keeper");
     return parts;
   }
+  // Short format for the header chip (C1, UI/UX audit Dec 8): "12T · SF · PPR · TE+"; the full text stays in its tooltip,
+  // its accessible name and the League settings dialog.
+  function shortFormat(league) {
+    const lu = lineupOf(league), sc = league.scoring_settings || {}, rec = Number(sc.rec || 0);
+    const parts = [`${lu.teams}T`, lu.SUPER_FLEX ? (lu.SUPER_FLEX > 1 ? `${lu.SUPER_FLEX}SF` : "SF") : lu.QB >= 2 ? "2QB" : "1QB",
+      rec === 1 ? "PPR" : rec === 0.5 ? "Half" : rec === 0 ? "Std" : `${rec} PPR`];
+    if (Number(sc.bonus_rec_te) > 0) parts.push("TE" + tepShort(sc.bonus_rec_te));
+    if (Number(sc.pass_td) >= 5) parts.push(`${Number(sc.pass_td)}pt TD`);
+    if (Number(sc.rush_fd) > 0 || Number(sc.rec_fd) > 0) parts.push("PPFD");
+    return parts.join(" · ");
+  }
   // One line for the active configuration: "12-Team · Superflex · Full PPR · TE Premium + · 2 RB · 3 WR · 2 FLEX"
   function configText(league) {
     const lu = lineupOf(league), parts = formatParts(league).filter(x => !/^(Dynasty|Keeper)$/.test(x));
@@ -13097,9 +13175,11 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     $("fmt-chip").hidden = !!d;
     setMeta();
     $("fc-format").textContent = formatParts(FMT ? fmtLeague(FMT) : boardLeague()).join(" · ");
+    $("fc-short").textContent = shortFormat(FMT ? fmtLeague(FMT) : boardLeague());
+    $("fmt-chip").setAttribute("aria-label", "Format " + $("fc-short").textContent + ": " + $("fc-format").textContent + ". Opens League settings");
     $("fmt-chip").classList.toggle("custom", !!FMT);
-    $("fmt-chip").title = FMT ? "Values follow the settings you picked. Click to change." : "Pick your league's scoring and lineup";
-    tabs.myteam.hidden = tabs.league.hidden = tabs.finder.hidden = !d;
+    $("fmt-chip").title = $("fc-format").textContent + (FMT ? ". Values follow the settings you picked. Click to change." : ". Pick your league's scoring and lineup");
+    if (NEEDS_LEAGUE[currentTab]) showTab(currentTab);   // swaps between the "Connect" panel and the real one
     document.body.classList.toggle("has-league", !!d);
     // Rankings view row: shown for a connected league or hand-picked settings
     $("league-controls").hidden = !LG.fmtOn;
@@ -13116,7 +13196,6 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       $("fmt-override").hidden = true; $("league-chip").classList.remove("custom");
       ["A", "B", "C"].forEach(s => { $("teamroster-" + s).hidden = true; });
       TC.teamsFor = null;
-      if (["myteam", "league"].some(k => tabs[k].getAttribute("aria-selected") === "true")) showTab("rankings");
       return;
     }
     $("lc-name").textContent = d.league.name;
