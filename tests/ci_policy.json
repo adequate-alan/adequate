@@ -72,6 +72,8 @@
       "find_leagues_button_check",
       "tab_switch_check",
       "toolbar_row_check",
+      "finder_cache_check",
+      "waiver_render_check",
       "trade_history_check",
       "power_rank_check",
       "trade_target_check",
@@ -192,6 +194,8 @@
       "find_leagues_button_check": 15,
       "tab_switch_check": 30,
       "toolbar_row_check": 95,
+      "finder_cache_check": 90,
+      "waiver_render_check": 45,
       "auto_step_check": 70
     },
     "exclusive": [
