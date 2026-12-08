@@ -1142,6 +1142,7 @@ const TRADE_VERDICTS = [
   --pos-qb: #E8735F;   /* warm coral (Alan, Oct 8: one position palette for badges, bars and slots) */
   --pos-rb: #2FB67E;   /* emerald */
   --pos-qb-text: var(--pos-qb); --pos-rb-text: var(--pos-rb);   /* QB / RB colors used as text (good / tough, up / down): the same in dark */
+  --success: #2FB67E;   /* button success feedback (fbBtn); same value as the RB green today, its own token (Alan, Dec 8) */
   --pos-wr: #4F8EE0;   /* clean medium blue */
   --pos-te: #9D7FE0;   /* violet */
   --pos-flex: #DDA23C; /* amber / gold */
@@ -1208,6 +1209,7 @@ const TRADE_VERDICTS = [
   --pos-qb: #CC3F2B;
   --pos-rb: #0C7F4E;
   --pos-qb-text: #B9382A; --pos-rb-text: #0A7346;   /* as text: ≥4.5:1 on the page, surfaces and control fills (the fills stay #CC3F2B / #0C7F4E) */
+  --success: #0A7346;   /* button success feedback (fbBtn); same value as the RB green today, its own token (Alan, Dec 8) */
   --pos-wr: #2463C8;
   --pos-te: #6A3DCC;
   --pos-flex: #A3680A;
@@ -1391,7 +1393,7 @@ main { padding-block: 20px 72px; }
   transition: opacity var(--dur-pop) var(--ease-out), transform var(--dur-pop) var(--ease-out), visibility 0s; }
 .fb-ic { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .fb-spin { color: var(--muted); animation: fb-spin var(--dur-spin) linear infinite; }
-.fb-ok { color: var(--pos-rb-text); }
+.fb-ok { color: var(--success); }
 .fb-same { color: var(--muted); }
 .fb-bad { color: var(--accent-secondary); }
 @keyframes fb-spin { to { transform: rotate(360deg); } }
