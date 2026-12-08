@@ -113,6 +113,14 @@ with sync_playwright() as p:
     ok(s["empty"] and s["empty"].startswith(f"No RB matches “{Q1}”. 1 in WR: "), f"Season PPG: the same message ({s['empty']!r})")
     pg.locator("[data-rk-else]").first.click(); pg.wait_for_timeout(900); s = pg.evaluate(STATE)
     ok(s["pos"] == "ALL" and pg.evaluate("() => document.getElementById('rk-sort').value") == "ppg", "the click changes the position only, never the sort")
+    # the ROS PPG sort (the projection view from H2) recovers the same way (Alan, Dec 8)
+    pos(pg, "RB")
+    pg.evaluate("() => { const s = document.getElementById('rk-sort'); s.value = 'ros'; s.dispatchEvent(new Event('change')); }"); pg.wait_for_timeout(1500)
+    s = pg.evaluate(STATE)
+    ok(s["empty"] and s["empty"].startswith(f"No RB matches “{Q1}”. 1 in WR: "), f"ROS PPG: the same message ({s['empty']!r})")
+    pg.locator("[data-rk-else]").first.click(); pg.wait_for_timeout(900); s = pg.evaluate(STATE)
+    ok(s["pos"] == "ALL" and pg.evaluate("() => document.getElementById('rk-sort').value") == "ros" and pg.input_value("#rank-search") == Q1, f"ROS PPG: the click goes to All with the search and the sort kept ({s['pos']})")
+    ok(pg.evaluate("() => !!document.querySelector('#rank-body tr.player.flash .pnum')"), "ROS PPG: his projected row is shown and flashed")
     pg.context.close()
 
     # ---- a league's Show filter narrows the names ----
