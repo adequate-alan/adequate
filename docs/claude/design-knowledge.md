@@ -2,7 +2,7 @@
 
 Read this with `DESIGN.md` before any UI work. `DESIGN.md` holds the established look, tokens and motion standard; this file adds Alan's standing design preferences, the open recommendations, and lessons that aren't written there yet. It doesn't repeat `DESIGN.md`. Where the two differ, `DESIGN.md` is the established rule until Alan approves a change; then the change goes into `DESIGN.md`.
 
-Source: the design knowledge base Alan built in his portfolio project (five files, Dec 8, 2026: principles, UI patterns, QA, references, project handoff), reconciled against this repo on Dec 8 with Alan's corrections. Only the Adequate parts are kept. The portfolio and Draft Assistant share principles with Adequate, not a look: never move Adequate toward their styling.
+Source: the design knowledge base Alan built in his portfolio project (Dec 8, 2026; final revision 3: principles, UI patterns, QA, references, project handoff, changelog), reconciled against this repo on Dec 8 with Alan's corrections. Where the KB still says otherwise, this file wins: Adequate is not a dynasty tool, cards are 8px (not 10px), success may be semantic green, and temporary labels may ease subtly. Only the Adequate parts are kept. The portfolio and Draft Assistant share principles with Adequate, not a look: never move Adequate toward their styling.
 
 **Labels.** **RULE**: established, in `DESIGN.md` or merged code. **PREF**: Alan's preference in his own words; follow it, and where it conflicts with a RULE, ask. **REC**: recommended, not built; offer it, don't build it without Alan's OK. **REJECTED**: don't propose again without a new reason.
 
@@ -18,10 +18,12 @@ A fantasy football analytics platform for many league formats (redraft first, 1Q
 - Motion restraint is never a reason to drop useful feedback. "Instant" means the state changes at once, not that nothing tells you it did.
 - **Buttons with an otherwise invisible outcome say what happened**: loading, success, unchanged, error and unavailable states, with semantic green (`--ok`) and brick (`--neg`), never the brand red. Approved as a rule on Dec 8: `DESIGN.md` → "Button feedback states".
 - Don't copy the portfolio's styling (its neo-brutalist type, colors, borders and shadows are its own).
+- Triage before changing a screen: heavily off, lightly off, or already good? A good screen gets two or three small, exact refinements at most, and is never changed just to be different (guidance, not a limit).
+- External tools and their house rules never override Adequate's identity. Where a tool's rule conflicts with an approved decision, record the conflict instead of applying it.
 
 ## 3. Cross-site principles not yet in DESIGN.md
 
-These came out of the Dec 7 audits and fit Adequate's existing rules. Treat them as RULE for new work.
+These came out of the Dec 7 audits and the Dec 8 round-2 tool review (approved by Alan) and fit Adequate's existing rules. Treat them as RULE for new work.
 
 - Every interaction acknowledges what the user did. That doesn't always mean more animation: noticeable when you use it, not distracting when you look at it.
 - A disabled control says why (prefer `aria-disabled` so the reason is reachable).
@@ -30,16 +32,22 @@ These came out of the Dec 7 audits and fit Adequate's existing rules. Treat them
 - Show each number once per view; repeating a metric weakens it.
 - Check that an effect is perceptible at normal speed (record frames), not only that it exists: a 140ms pulse on another site was counted as shipped and nobody could see it.
 - A global transition rule can freeze a page (another site's theme switch: 37,104 transitions, 3.3s freeze). Never transition `*`.
+- Hit areas don't move: hover and press are tested against the control's resting shape, so nothing flickers under a still pointer (the .97 button press stays).
+- Interaction states read apart, in tables too: hover, selection, keyboard focus, active sort column and highlighted values are each recognizable on their own and never rely on color alone.
+- A button keeps its width and height through every feedback state (reserve the widest label; `fbBtn` stacks all labels in one grid cell).
+- Zero unnecessary layout shift: loading, busy and placeholder states reserve the space of what they replace.
+- Charts: one accent marks what matters most, the rest sits in neutral steps; semantic colors (gain / loss) and several meaningful series are allowed, one leading. One main chart is clearly the largest. A change says what it compares to ("+12% vs last week").
+- Ambient loops sleep offscreen. Pointer-driven values (none on Adequate today) would use a spring; everything else stays on the motion tokens.
 - `interpolate-size` animates `height: auto` only in Chromium; use `grid-template-rows: 0fr → 1fr` or the existing `grow` script.
 
-## 4. Open recommendations (REC, not built, verified Dec 8 on main a31e93d)
+## 4. Open recommendations (REC, verified Dec 8 on main e5d44ab)
 
-From the Dec 7 microinteraction audit (claude.ai artifact `Jyd4ctue23NdJCREzERQsZ`, opens only for Alan). None is approved. Each would be its own small PR.
+From the Dec 7 microinteraction audit (claude.ai artifact `Jyd4ctue23NdJCREzERQsZ`, opens only for Alan) and the Dec 8 tool review. Only A2 is built. Each would be its own small PR.
 
 | # | Recommendation | State in the code today |
 | --- | --- | --- |
 | A1 | Explain disabled buttons | Trade Value "Find trades for this player" (`.tv-find`), Trade History "Analyze trade" with 4+ teams (`data-th-analyze`) and the drawer's "Add to trade" with no value (`data-pm-add`) are disabled with no reason. The drawer's "Find trades" already shows `.pp-hint`. |
-| A2 | League refresh: spinner, then a check on the league chip | No `aria-busy` anywhere. "Refresh scores" (Matchups, Playoff Scenarios) only shows "Loading…" disabled, then returns with no success or unchanged state. |
+| A2 | League refresh: spinner, then a check on the league chip | **Built Dec 8** (#180–#183, `fbBtn` / `fbRun`): Refresh scores on Playoff Scenarios and Matchups, Update rosters on the league chip, Transactions refresh. See `10-features/league-hub.md`. |
 | A3 | Trade Clear → "Trade cleared · Undo" | `#clear-btn` empties every side at once, no undo (Balance already has an Undo, `#bal-undo`). |
 | A4 | Publish ends as "Published" on the button | Ends with a toast ("Published and confirmed…"). |
 | A5 | Shake the Sleeper username on a failed lookup | `#sd-error` text only. `shakeEl` exists (Move to rank, sign-in). |
@@ -47,7 +55,9 @@ From the Dec 7 microinteraction audit (claude.ai artifact `Jyd4ctue23NdJCREzERQs
 | A7 | Copy report confirms on the button | Toast "Report copied". |
 | A8 | Flock "Discard draft" uses the click-twice guard | Discards at once (`data-mk-clear`). `discardLocal` has the guard. |
 | A9 | Spinner in a league row while it connects | Not built. |
-| S1 | Temporary labels hold about 1.5s, Undo over confirmation | The label part is now a rule (`DESIGN.md` → Button feedback states, Dec 8); Undo over confirmation is in section 3. No button uses it yet. |
+| S1 | Temporary labels, Undo over confirmation | The label part is a rule (`DESIGN.md` → Button feedback states) and the four refresh buttons use it (2 s, failure 4 s). Undo over confirmation is in section 3. |
+| T1 | Tooltip delay starts on the first pointer movement over the trigger, so a row re-rendered under a still cursor (`patchRows`) opens no card; focus still opens at once, touch unchanged | Not built: `HC` opens from `pointerover`. |
+| X1 | Start Web Animations fade-ins at opacity 0.001, not 0 (photo fade) | EXPERIMENT only, until Chromium, WebKit and Firefox testing shows a benefit. |
 
 Other offers: a 10px floor for small caps labels (38 declarations under 10px reported, not recounted; risky, offer only); theme icon crossfade with blur (O1); calculator total pulse after Balance (O3); swipe to close (video 4 rule 9; conflicts with inner scrolling on iOS).
 
@@ -62,9 +72,12 @@ A scrim or a close animation on the player drawer (Compare and swap flows depend
 - Layout shift on first paint (CLS ~0.01; ~0.1 remains at 600–768px from the header's format chip).
 - Local tests use Arial: Proxima Nova comes from Alan's Adobe Fonts kit. Say when a screenshot used the fallback.
 - Check the Pages run before saying a change is live.
+- Rendered checks (Playwright at every width, both themes; source greps only find candidates): sticky elements (board header, toolbar, drawers) never collide; no text painted under another element; boxed text keeps its padding (at least max(8px, .5em) sides, max(4px, .3em) top and bottom) and a heading sits closer to what it heads; button labels and main nav never wrap from 320 to 1920px; inputs keep border width and height across states (focus is an outline); buttons keep their size across loading, success and error; a re-render under a still pointer opens no tooltip.
+- Static checks: no `transition: all`, no transitions on width, height, top, left or margins (disclosure height excepted), no transition on `outline`.
 
 ## 7. References
 
 - Five short UI videos (interaction, visual precision, motion, ten animation rules, eleven microinteractions) known only from Alan's transcriptions. Video 1's tip 10 ("in the comments") was never seen: leave it unknown until the source is found.
 - Product references: Linear, Stripe, Vercel, GitHub (via Awesome Design MD). Borrow principles, never the look.
+- Round-2 tools (Dec 8, review artifact `QWY7sj3EmtGytYiLQUFV2R`; none installed; Alan: no new dependencies, skills or tool rounds unless the current workflow can't solve a problem): Hallmark (its rendered checks only; its house rules conflict), Unslop (triage, chart and table-state rules), Astryx (component state and motion reference), 21st.dev and Hairline (skipped; three Hairline rules kept).
 - What shipped from them on Dec 7 (#159, #160, #162, #166, #167, #168, #170, #171) is recorded in `docs/claude/10-features/themes.md`.
