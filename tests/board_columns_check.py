@@ -117,7 +117,7 @@ def ok(cond, msg):
     print(("PASS " if cond else "FAIL ") + msg)
     if not cond: failures.append(msg)
 
-READ = """() => { const t = s => (s ? s.textContent.replace(/\\s+/g, ' ').trim() : null);
+READ = """() => { const t = s => (s ? s.textContent.replace(/\\s+/g, ' ').trim() : null), v = s => (s ? s.innerText.replace(/\\s+/g, ' ').trim() : null);
   return [...document.querySelectorAll('#rank-body tr.player')].map(tr => ({
     name: t(tr.querySelector('.pl-name')), rk: t(tr.querySelector('td.rk')), val: t(tr.querySelector('.val .num, .val .num-btn, .val .num-2')),
     pos: t(tr.querySelector('.pos-col .pos')), tds: tr.children.length,
@@ -125,7 +125,7 @@ READ = """() => { const t = s => (s ? s.textContent.replace(/\\s+/g, ' ').trim()
     rosTip: (tr.querySelector('td.rk-ros') || {}).title || '', rosIf: !!tr.querySelector('td.rk-ros.if'),
     gm: tr.querySelector('td.rk-gm') ? t(tr.querySelector('td.rk-gm')) : null, gmSub: t(tr.querySelector('td.rk-gm .rk-g-sub')),
     gmLive: !!tr.querySelector('td.rk-gm .rk-g-sub.live'), gmTip: (tr.querySelector('td.rk-gm') || {}).title || '',
-    line: t(tr.querySelector('.rk-line')), own: t(tr.querySelector('.own-tag')), ownTip: (tr.querySelector('.own-tag') || {}).title || '',
+    sr: v(tr.querySelector('.rk-sub-ros')), sg: v(tr.querySelector('.rk-sub-gm')), own: t(tr.querySelector('.own-tag')), ownTip: (tr.querySelector('.own-tag') || {}).title || '',
     pnum: t(tr.querySelector('.pnum')), psub: t(tr.querySelector('.psub')), amrk: t(tr.querySelector('.spam-rk')) })); }"""
 HOOK = """async sids => { const out = {}; for (const s of sids) { const o = await SPM.weekOutlookOf(s);
   out[s] = o ? { ros: o.ros, rank: o.rosRank ? o.rosRank.rank : null, n: o.rosRank ? o.rosRank.n : null, backup: !!o.backup } : null; } return out; }"""
@@ -134,9 +134,14 @@ LAYOUT = """() => { const t = document.getElementById('rank-body').closest('tabl
   const row = document.querySelector('#rank-body tr.player'), band = document.querySelector('#rank-body tr.tier td');
   return { gm: vis(document.getElementById('rk-gm-head')), ros: vis(document.getElementById('rk-ros-head')), gmHead: (document.getElementById('rk-gm-head') || {}).textContent,
     cells: row ? row.children.length : 0, band: band ? band.colSpan : null, heads: [...document.querySelectorAll('#rk-head-row th')].filter(vis).length,
-    over: sc.scrollWidth - sc.clientWidth, doc: document.documentElement.scrollWidth - innerWidth, lines: document.querySelectorAll('#rank-body .rk-line').length,
-    wrapped: [...document.querySelectorAll('#rank-body .rk-line')].filter(l => l.offsetHeight > 20 && !/if he starts|Live|Final/.test(l.textContent)).length,
-    tall: [...document.querySelectorAll('#rank-body .rk-line')].filter(l => l.offsetHeight > 36).length, editing: document.body.classList.contains('editing') }; }"""
+    over: sc.scrollWidth - sc.clientWidth, doc: document.documentElement.scrollWidth - innerWidth, lines: document.querySelectorAll('#rank-body .rk-sub-ros').length,
+    wrapped: [...document.querySelectorAll('#rank-body .rk-sub')].filter(l => l.offsetHeight > 18).length,
+    clash: [...document.querySelectorAll('#rank-body tr.player')].filter(tr => { const a = tr.querySelector('.rk-sub-ros'), b = tr.querySelector('.rk-sub-gm'), R = tr.getBoundingClientRect();
+      const tx = e => { if (!e) return null; const g = document.createRange(); g.selectNodeContents(e); return g.getBoundingClientRect(); };
+      const ra = tx(a), rb = tx(b), nm = tr.querySelector('.pl-text').getBoundingClientRect();
+      return (ra && rb && ra.right > rb.left - 1) || (ra && ra.left < nm.right - 0.5) || [ra, rb].some(r => r && (r.right > innerWidth + 0.5 || r.bottom > R.bottom + 0.5 || r.width === 0)); }).length,
+    rowH: (h => h.sort((x, y) => x - y)[h.length >> 1])([...document.querySelectorAll('#rank-body tr.player')].map(tr => Math.round(tr.getBoundingClientRect().height))),
+    editing: document.body.classList.contains('editing') }; }"""
 f1 = lambda v: f"{round(v * 10) / 10:.1f}"
 
 with sync_playwright() as p:
@@ -274,24 +279,28 @@ with sync_playwright() as p:
     for w, theme in [(430, "light"), (390, "dark"), (390, "light"), (360, "dark"), (320, "light")]:
         pg = page(w=w, h=844, theme=theme, mobile=True)
         lay = pg.evaluate(LAYOUT); ph = pg.evaluate(READ)
-        ok(not lay["gm"] and not lay["ros"] and lay["lines"] > 200 and lay["over"] <= 0 and lay["doc"] <= 0, f"{w}px {theme}: no extra columns, one line under the name, no overflow ({lay})")
+        ok(not lay["gm"] and not lay["ros"] and lay["lines"] > 200 and lay["over"] <= 0 and lay["doc"] <= 0, f"{w}px {theme}: no extra columns, the two reads sit in the row, no overflow ({lay})")
         r = row(ph, NAME["UPCOMING"]); e = exp[sid_of[NAME["UPCOMING"]]]
-        ok(r["line"].startswith(f"ROS {f1(e['ros'])}") and OPP["UPCOMING"] in r["line"] and re.search(r" (Sun|Mon|Thu|Sat|Fri|Tue|Wed)$", r["line"]), f"{w}px: the line carries ROS PPG, the opponent and the day ({r['line']!r})")
-        ok("Bye" in row(ph, NAME["BYE"])["line"] and all(row(ph, n)["line"] == "ROS Out" for n in OUTS) and row(ph, NAME["LIVE"])["line"].endswith("Live"), f"{w}px: Bye, Out (with or without a projection) and Live read as on desktop")
-        fl, dl = row(ph, NAME["FINAL"])["line"], row(ph, NAME["DNP"])["line"]
-        ok(fl.endswith(f"{OPP['FINAL']} Final") and dl.endswith("Final DNP") and len(re.findall(r"\d+\.\d", fl)) == 1, f"{w}px: a finished game keeps its status; the only number on the line is the ROS projection, never actual points ({fl!r} / {dl!r})")
-        st = pg.evaluate("() => [...document.querySelectorAll('#rank-body .rk-line .rk-g-sub')].filter(e => !e.getClientRects().length || getComputedStyle(e).display === 'none').length")
+        ok(r["sr"] == f"ROS {f1(e['ros'])}" and OPP["UPCOMING"] in r["sg"] and re.search(r" (Sun|Mon|Thu|Sat|Fri|Tue|Wed)$", r["sg"]), f"{w}px: ROS PPG under the position, the opponent and the day under the value ({r['sr']!r} / {r['sg']!r})")
+        ok(row(ph, NAME["BYE"])["sg"] == "Bye" and all(row(ph, n)["sr"] == "ROS Out" and not row(ph, n)["sg"] for n in OUTS) and row(ph, NAME["LIVE"])["sg"].endswith("Live"), f"{w}px: Bye, Out (with or without a projection) and Live read as on desktop")
+        fl, dl = row(ph, NAME["FINAL"])["sg"], row(ph, NAME["DNP"])["sg"]
+        ok(re.fullmatch(rf"(vs|@) {re.escape(OPP['FINAL'])} {'Final' if w > 350 else 'F'}", fl) and dl.endswith(f"{OPP['DNP']} DNP") and not re.search(r"\d+\.\d", fl + dl),
+           f"{w}px: a finished game keeps its status ({'Final' if w > 350 else 'the short F'}, or DNP) and never shows actual points beside the projection ({fl!r} / {dl!r})")
+        st = pg.evaluate("() => [...document.querySelectorAll('#rank-body .rk-sub-gm .rk-g-sub')].filter(e => !e.getClientRects().length || !e.innerText.trim()).length")
         ok(st == 0, f"{w}px: no game status is hidden ({st} hidden)")
+        # the reads use the row's free space (under the position chip, under the value): they never wrap, touch each other, run under the name or off the row
+        ok(lay["wrapped"] == 0 and lay["clash"] == 0, f"{w}px: the two reads stay on one line each and never collide ({lay['wrapped']} wrap, {lay['clash']} collide)")
         # H2 doesn't touch the Value column: the number may hang a few px left of its own cell (as on main), but it is never cut by the screen, hidden, or run into the position chip
         vc = pg.evaluate("""() => [...document.querySelectorAll('#rank-body tr.player')].filter(tr => { const n = tr.querySelector('.val .num, .val .num-btn, .val .num-2'); if (!n) return false;
           const r = n.getBoundingClientRect(), chip = tr.querySelector('.pos-col .pos').getBoundingClientRect(), cs = getComputedStyle(tr.querySelector('.val'));
           return r.right > innerWidth + 0.5 || r.width === 0 || n.scrollWidth > n.clientWidth + 1 || cs.overflow !== 'visible' || r.left < chip.right - 3; }).length""")
         ok(vc == 0 and re.fullmatch(r"\d{1,2},\d{3}", row(ph, NAME["UPCOMING"])["val"] or ""), f"{w}px: every Value number shows in full ({vc} clipped; {row(ph, NAME['UPCOMING'])['val']!r})")
-        # the longest reads ("if he starts", a live or finished game) may wrap between the two parts; how many do depends on the font, so they aren't counted
-        # the status always shows, so the narrowest phones wrap the line between its two reads: one line from 390px for an ordinary line, never more than two anywhere
-        ok((w < 390 or lay["wrapped"] <= lay["lines"] * 0.05) and lay["tall"] == 0, f"{w}px: {'an ordinary line stays on one line, and ' if w >= 390 else ''}no line takes more than two ({lay['wrapped']} of {lay['lines']} wrap, {lay['tall']} over two lines)")
         if w == 390: ok(any(x["own"] and "Synthetic Team" in x["own"] for x in ph) and not any(x["own"] and "mgr" in x["own"] and "mgr12" not in x["own"] for x in ph), "390px: the owner line shows the team name")
         shot(pg, f"columns_{w}_{theme}")
+        # the point of the layout (Alan, Dec 8: H2 must not cost H3's room): with the reads hidden the rows are the same height
+        pg.add_style_tag(content="#rank-body .rk-sub { display: none !important; }"); pg.wait_for_timeout(100)
+        bare = pg.evaluate(LAYOUT)["rowH"]
+        ok(lay["rowH"] <= bare + 2, f"{w}px: the reads don't make a league row taller ({lay['rowH']}px with them, {bare}px without)")
         pg.context.close()
 
     # ---- a visitor with no league ----

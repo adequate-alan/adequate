@@ -5242,14 +5242,16 @@ td.rk-ros b { font: 650 0.92rem/1.1 var(--font-display); color: var(--ink-2); fo
 td.rk-ros.if b { color: var(--muted); }
 .rk-r-sub { font-size: 0.6rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
 #rank-body td.rk-x { font-size: 0.8rem; color: var(--muted); }
-#rank-body .rk-line { display: block; flex: 1 0 100%; width: 0; min-width: 100%; margin-top: 3px; line-height: 1.35; white-space: normal;
-  font-size: 0.68rem; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; }
-#rank-body .rk-line > span { white-space: nowrap; }   /* a narrow row wraps between the two reads, never inside one */
-@media (max-width: 560px) { #rank-body .pl-cell > .pl-text:has(.rk-line) { flex: 1 1 0; } }   /* the line gets the whole name cell, not just the width of a short name */
-#rank-body .rk-line .rk-g-sub { font-size: inherit; }
-#rank-body .rk-line b { font-weight: 650; color: var(--ink-2); }
-#rank-body .rk-line .rk-l-lab { font-size: 0.6rem; font-weight: 600; letter-spacing: 0.06em; }
-#rank-body .rk-line .rk-l-sep { opacity: .7; }
+#rank-body .rk-sub { display: block; margin-top: 3px; font-size: 0.64rem; line-height: 1.2; font-weight: 500; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+#rank-body .rk-sub b { font-weight: 650; color: var(--ink-2); }
+#rank-body .rk-sub i { font-style: normal; margin-left: 3px; }
+#rank-body .rk-sub .rk-l-lab { font-size: 0.56rem; font-weight: 600; letter-spacing: 0.06em; }
+#rank-body .rk-sub-gm { text-align: right; margin-left: -48px; }   /* may reach left under the value, into the free space beside the ROS read */
+#rank-body .rk-sub .rk-g-sub { font-size: inherit; }
+#rank-body .rk-sub abbr { text-decoration: none; }
+#rank-body .rk-sub .st-s { display: none; }
+@media (max-width: 350px) { #rank-body .rk-sub .st-l { display: none; } #rank-body .rk-sub .st-s { display: inline; } #rank-body .rk-sub { font-size: 0.62rem; } #rank-body .rk-sub-gm { margin-left: -30px; }
+  #rank-body .rk-sub-ros { margin-left: -6px; } #rank-body .rk-sub-ros.if .rk-l-lab { display: none; } }   /* a backup's "17.2 if" drops the label to fit; every other row says ROS */
 #panel-rankings .valbar.stack { display: grid; grid-template-columns: auto auto; justify-content: end; justify-items: end; align-items: center; column-gap: 8px; row-gap: 4px; }
 #panel-rankings .valbar.stack .num, #panel-rankings .valbar.stack .num-btn { grid-row: 1; grid-column: 2; min-width: 0; font: 700 1.02rem/1.1 var(--font-display); letter-spacing: -0.005em; color: var(--text-strong); font-variant-numeric: tabular-nums; }
 #panel-rankings .valbar.stack .val-extra { grid-row: 1; grid-column: 1; }
@@ -7670,9 +7672,9 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       out.push(`<tr class="player${own && own.mine ? " mine" : ""}${shownRank != null && shownRank <= 3 && posFilter !== "PICK" ? " top3" : ""}${CMP.on ? (cmpA ? " cmp-a" : " cmp-row") : ""}" data-id="${p.id}"${CMP.on && !cmpA && p.sleeperId ? ` title="Compare with ${esc(CMP.name)}"` : ""}>${editCol}
         <td class="rk">${(() => { const h = rk(p), n = String(numOf(p)); return canReorder && numOf(p) != null && h.startsWith(n)
           ? `<button class="rk-btn" type="button" data-mv="${p.id}" aria-haspopup="dialog" aria-expanded="${MV.id === p.id ? "true" : "false"}" title="Move to rank…" aria-label="Move ${esc(p.name)} to a rank (now ${posFilter === "ALL" ? "#" + n : esc(posLabel(p))})">${n}</button>` + h.slice(n.length) : h; })()}</td>
-        <td><div class="pl-cell">${CMP.on && p.sleeperId ? (cmpA ? `<span class="cmp-pick a" title="Player A">A</span>` : `<button class="cmp-pick" type="button" data-cmp-pick="${esc(p.sleeperId)}" aria-label="Compare ${esc(p.name)} with ${esc(CMP.name)}"></button>`) : ""}${face(p.sleeperId, p.name)}<div class="pl-text">${nameLink(p.sleeperId, p.name)}${editing && p.source === "auto" ? `<span class="src-auto" title="Auto-ranked: added under your rankings. Move, re-tier or set his value and save to make him yours.">Auto</span>` : CALC_BOARD.provisionalAuto && p.source === "auto" ? provTag() : ""}${nflMark(p.team)}${ownerTag(p)}${X.line ? rkLine(p, XD) : ""}</div></div></td>
-        <td class="pos-col"><span class="pos ${esc(p.pos)}">${esc(posLabel(p))}</span>${posFilter === "ALL" && p.tier ? tierTag(p) : ""}</td>${X.gm ? rkGameCell(p, XD) : ""}${X.ros ? rkRosCell(p, XD) : ""}
-        <td class="val"${p.hasValue === false ? "" : ` data-hc="am:${p.id}" data-hc-side="left"`}>${editing && !lvEdit ? valueCellEdit(p) : valueCell(p)}</td>
+        <td><div class="pl-cell">${CMP.on && p.sleeperId ? (cmpA ? `<span class="cmp-pick a" title="Player A">A</span>` : `<button class="cmp-pick" type="button" data-cmp-pick="${esc(p.sleeperId)}" aria-label="Compare ${esc(p.name)} with ${esc(CMP.name)}"></button>`) : ""}${face(p.sleeperId, p.name)}<div class="pl-text">${nameLink(p.sleeperId, p.name)}${editing && p.source === "auto" ? `<span class="src-auto" title="Auto-ranked: added under your rankings. Move, re-tier or set his value and save to make him yours.">Auto</span>` : CALC_BOARD.provisionalAuto && p.source === "auto" ? provTag() : ""}${nflMark(p.team)}${ownerTag(p)}</div></div></td>
+        <td class="pos-col"><span class="pos ${esc(p.pos)}">${esc(posLabel(p))}</span>${posFilter === "ALL" && p.tier ? tierTag(p) : ""}${X.line ? rkSubRos(p, XD) : ""}</td>${X.gm ? rkGameCell(p, XD) : ""}${X.ros ? rkRosCell(p, XD) : ""}
+        <td class="val"${p.hasValue === false ? "" : ` data-hc="am:${p.id}" data-hc-side="left"`}>${editing && !lvEdit ? valueCellEdit(p) : valueCell(p)}${X.line ? rkSubGame(p, XD) : ""}</td>
       </tr>`);
     });
     if (tierEdit) flushEmpties(Infinity);
@@ -7767,17 +7769,22 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     if (r.kind === "none" || r.kind === "out") return `<td class="rk-ros rk-x" title="${esc(r.title)}">${r.text}</td>`;
     return `<td class="rk-ros ${r.kind}" title="${esc(r.title)}"><b>${r.text}</b><span class="rk-r-sub">${esc(r.sub)}</span></td>`;
   }
-  // phones: the same two reads on one line under the name ("ROS 19.1 · @ GB Sun"; a finished game: "vs JAX Final")
-  function rkLine(p, D) {
+  // phones: the same two reads in the row's free space, so a row is no taller: ROS PPG under the position chip, the game under the value ("@ GB Sun", "vs JAX Final")
+  function rkSubRos(p, D) {
     if (!EDIT_POS.includes(p.pos)) return "";
-    const r = rkRos(p, D), g = rkGame(p, D), parts = [];
-    if (r && r.kind !== "none") parts.push(`<span title="${esc(r.title)}"><span class="rk-l-lab">ROS</span> ${r.kind === "out" ? "Out" : `<b>${r.text}</b>${r.kind === "if" ? " if he starts" : ""}`}</span>`);
-    if (g && g.kind === "bye") parts.push(`<span title="${esc(g.title)}">Bye</span>`);
-    else if (g && g.kind !== "x") {   // "@ GB Sun", "vs DET Live", "vs JAX Final": the status always shows at every width (Alan, Dec 8). The line carries no actual points, so the one number on it is always the ROS projection; the kickoff time and what he scored are in the tooltip, the Week view and his page
-      const st = esc(g.kind === "final" ? (/DNP/.test(g.sub) ? "Final DNP" : "Final") : g.kind === "upcoming" ? g.sub.split(" ")[0] : g.sub);
-      parts.push(`<span title="${esc(g.title)}">${g.home ? "vs" : "@"} ${esc(g.opp)} <span class="rk-g-sub ${g.cls}">${st}</span></span>`);
-    }
-    return parts.length ? `<span class="rk-line">${parts.join(` <span class="rk-l-sep" aria-hidden="true">·</span> `)}</span>` : "";
+    const r = rkRos(p, D);
+    if (!r || r.kind === "none") return "";
+    return `<span class="rk-sub rk-sub-ros${r.kind === "if" ? " if" : ""}" title="${esc(r.title)}"><span class="rk-l-lab">ROS</span> ${r.kind === "out" ? "Out" : `<b>${r.text}</b>${r.kind === "if" ? "<i>if</i>" : ""}`}</span>`;
+  }
+  function rkSubGame(p, D) {
+    if (!EDIT_POS.includes(p.pos)) return "";
+    const g = rkGame(p, D);
+    if (!g || g.kind === "x") return "";
+    if (g.kind === "bye") return `<span class="rk-sub rk-sub-gm" title="${esc(g.title)}">Bye</span>`;
+    const dnp = g.kind === "final" && /DNP/.test(g.sub);
+    // a finished game he sat out reads "DNP" (it only exists once the game is final); 350px and under: "F" for Final, the scoreboard short form
+    const st = dnp ? `<abbr title="Final, did not play">DNP</abbr>` : g.kind === "final" ? `<span class="st-l">Final</span><abbr class="st-s" title="Final">F</abbr>` : esc(g.kind === "upcoming" ? g.sub.split(" ")[0] : g.sub);
+    return `<span class="rk-sub rk-sub-gm" title="${esc(g.title)}">${g.home ? "vs" : "@"} ${esc(g.opp)} <span class="rk-g-sub ${g.cls}">${st}</span></span>`;
   }
   /* ROS PPG sort (Alan, Dec 8: "ROS PPG must be sortable, AM rank stays the default"): the board ranked by AM's
      rest-of-season projection in the page's scoring, laid out like the production sorts (the row number is the ROS
