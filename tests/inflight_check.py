@@ -282,6 +282,7 @@ with sync_playwright() as pw:
         clear_toast(pg); pg.click("#eb-save"); msg = wait_msg(pg); s2 = state(pg); repo.faults.clear()
         ok("not confirmed" in msg and s2["board"] == s1["board"] and pg.evaluate("() => !!localStorage.getItem('spm_publish_pending')") and len(repo.log()) == n0 + 1,
            f"Still offline at the next Save: still pending, the board unchanged, no commit ({msg[:60]!r})")
+        pg.wait_for_function("() => document.getElementById('eb-save').dataset.fb === 'idle'", timeout=5000)   # "Saved" holds 2s on the button (F5)
         ok(pg.locator("#eb-save").is_disabled() and not pg.locator("#eb-publish").is_disabled(), "The in-flight edit was saved by that attempt: Save is done, Publish is offered")
         clear_toast(pg); pg.locator("#eb-publish").evaluate("b => b.click()"); msg = wait_msg(pg); b = one(state(pg)["board"], "Joe Burrow")
         ok("earlier publish had landed" in msg and b[3] == "3" and b[4] == 5760 and len(repo.log()) == n0 + 2 and ev_count(repo) == e1 + 1, f"Online again, Publish: settled (no second commit for it), Tier 3 · {b[4]} kept and published in one new commit ({msg[:50]!r})")
