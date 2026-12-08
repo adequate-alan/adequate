@@ -5332,6 +5332,9 @@ td.rk-ros.if b { color: var(--muted); }
 .rr-ctx dl { margin: 0; display: grid; gap: 7px; }
 .rr-row { display: grid; grid-template-columns: 62px minmax(0, 1fr); align-items: baseline; gap: 10px; }
 .rr-row dt { font: 600 0.58rem/1.5 var(--font-body); letter-spacing: .09em; text-transform: uppercase; color: var(--muted); }
+.rr-edit { margin: 10px 0 0; padding-top: 9px; border-top: 1px solid var(--line-soft); font-size: 0.72rem; line-height: 1.4; color: var(--muted); }
+.rr-edit .btn.link.inline { display: block; font-size: 0.78rem; color: var(--ink-2); }
+.ed-reveal-note { color: var(--muted); }
 .rr-row dd { margin: 0; font-size: 0.78rem; color: var(--ink-2); line-height: 1.4; }
 .rr-sec .rr-fmt, .rr-sec .btn.link.inline { font-size: 0.72rem; padding: 0; height: auto; color: var(--muted); }
 .rr-sec .rr-fmt:hover:not(:disabled) { color: var(--ink); text-decoration: underline; text-underline-offset: 2px; }
@@ -5717,6 +5720,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       <div class="eb-right">
         <div class="eb-group">
           <span id="eb-count"></span>
+          <button class="btn link" id="eb-close" type="button" hidden title="Hide the editor. Nothing is changed.">Close editor</button>
           <button class="btn" id="eb-cancel" type="button">Cancel changes</button>
           <button class="btn primary fb-btn" id="eb-save" type="button" data-fb-key="eb-save" data-fb="idle"><span class="fb-st" data-s="idle"><span>Save changes</span></span><span class="fb-st" data-s="done"><svg class="fb-ic fb-ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg><span>Saved</span></span><span class="fb-st" data-s="fail"><svg class="fb-ic fb-bad" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg><span>Not saved</span></span></button>
         </div>
@@ -5837,7 +5841,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
           </table>
         </div>
         <p class="count" id="rank-count"></p>
-        <p class="count" id="ed-reveal-wrap" hidden><button class="btn link inline" type="button" id="ed-reveal">Edit rankings</button></p>
+        <p class="count" id="ed-reveal-wrap" hidden><button class="btn link inline" type="button" id="ed-reveal" data-ed-reveal>Edit rankings</button><span class="ed-reveal-note"> · Your own copy: changes only affect the values you see in this browser, never the published rankings.</span></p>
       </div>
       <aside class="rk-rail" id="rk-rail" aria-label="Rankings summary" hidden></aside>
     </div>
@@ -6783,16 +6787,21 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   const provisionalOn = (p, b) => { const q = boardTwin(p, b); return !!(b && b.provisionalAuto && q && q.source === "auto"); };
   const hasPicks = players.some(p => p.pos === "PICK");
   const editor = { on: true, token: null, login: "", saving: false };   // temporary: editing open to everyone
-  /* Phones (Alan, Oct 13, after the full audit): a visitor who can't publish doesn't get the editor's chrome (the bar,
-     the drag and arrow column, tier tools, value buttons): it took ~90px of a 390px board. It shows for a signed-in
-     editor (a saved token), with ?debug, while this browser has unsaved or unpublished edits, or after "Edit rankings"
-     under the board (this tab only). Wider screens are unchanged. */
+  /* A visitor who can't publish doesn't get the editor's chrome (the bar, the drag and arrow column, tier tools, value
+     buttons). It shows for a signed-in editor (a saved token: Alan keeps it immediately), with ?debug, while this
+     browser has unsaved or unpublished edits, or after "Edit rankings" (this tab only; "Close editor" puts it away).
+     Phones since Oct 13 (Alan, after the full audit: it took ~90px of a 390px board); every width since Dec 8 (Alan,
+     UI/UX audit H1: Save and Cancel beside a board a visitor can't publish read as editing the site, and a stray drag
+     quietly changed his own Trade Finder and calculator values). EDIT_PHONE still marks the phone-only behaviors
+     (a tap anywhere on a row opens the player). Tests of the editor itself set window.__SPM_EDITOR_WIDE = true to
+     have it open on wide screens without the click. */
   const EDIT_PHONE = matchMedia("(max-width: 760px)");
   let editReveal = false;
   try { editReveal = sessionStorage.getItem("spm_edit_reveal") === "1"; } catch (e) {}
+  const editorOpen = () => !!editor.token || editReveal || /[?&]debug\b/.test(location.search) || (window.__SPM_EDITOR_WIDE === true && !EDIT_PHONE.matches);
   function editorShown() {
     if (!editor.on) return false;
-    if (!EDIT_PHONE.matches || editor.token || editReveal || /[?&]debug\b/.test(location.search)) return true;
+    if (editorOpen()) return true;
     try { return savedCsv != null && (changedRows().length > 0 || Object.keys(localEdits).length > 0); } catch (e) { return false; }
   }
   /* Diagnostics (Phase 1): the last 50 publish steps and uncaught errors, kept in memory in this tab only, with any token
@@ -8467,7 +8476,10 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       const ev = evaluateTeams(), me = ev.list.find(x => x.team.mine);
       if (me) ctx.push(`<div class="rr-row rr-me"><dt>Your team · power rank</dt><dd>${teamFace(me.team)}<span class="rr-me-txt"><b>#${me.power} <small>of ${ev.n}</small></b><span title="${esc(me.team.name)}">${esc(me.team.name)}</span></span></dd></div>`);
     }
-    parts.push(`<section class="rr-sec rr-ctx"><dl>${ctx.join("")}</dl></section>`);
+    // visitors (H1): the way into the editor, with what it does, where a desktop visitor sees it (the same action sits under the board at every width)
+    const edit = editor.on && !editorShown() && rankBoard() === ACTIVE_BOARD && rkPlain() && (!leagueView() || EDIT_POS.includes(posFilter))
+      ? `<p class="rr-edit"><button class="btn link inline" type="button" data-ed-reveal>Edit rankings</button><span>Your own copy. Only the values in this browser change.</span></p>` : "";
+    parts.push(`<section class="rr-sec rr-ctx"><dl>${ctx.join("")}</dl>${edit}</section>`);
     // risers / fallers: overall rank now vs the latest history entry from an earlier day (rankMoves)
     const mv = boardMoves(), moves = [];
     let since = "";
@@ -10160,7 +10172,9 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     $("ed-reveal-wrap").hidden = !editor.on || editorShown() || (leagueView() && !EDIT_POS.includes(posFilter)) || prodOn() || rosOn() || mkOn() || wkOn();
     if (!editor.on || savedCsv == null) return;
     const n = changedRows().length, local = Object.keys(localEdits).length;
-    $("eb-who").textContent = editor.login ? "@" + editor.login : "";
+    // a visitor's editor says whose board it is; with nothing changed it can be put away again (a token or pending edits keep it)
+    $("eb-who").textContent = editor.login ? "@" + editor.login : editor.token ? "" : "Your copy · this browser only";
+    $("eb-close").hidden = !!editor.token || !editReveal || n > 0 || local > 0;
     $("eb-board").textContent = BOARDS.length > 1 ? ACTIVE_BOARD.label : "";
     $("eb-count").textContent = n ? `${n} unsaved` : "All saved";
     $("eb-cancel").disabled = n === 0 || editor.saving;
@@ -10203,7 +10217,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   function renderBoardSwitch() {
     const w = $("ed-switch-wrap"); if (!w) return;
     const rb = rankBoard(), show = editor.on && rb !== ACTIVE_BOARD && (!leagueView() || EDIT_POS.includes(posFilter)) && !prodOn() && !rosOn() && !mkOn() && !wkOn()
-      && (!EDIT_PHONE.matches || !!editor.token || editReveal || DIAG_DEBUG);
+      && editorOpen();
     w.hidden = !show; if (!show) return;
     const n = savedCsv == null ? 0 : changedRows().length, saved = boardLocalCount(rb), b = $("ed-switch");
     $("ed-switch-text").textContent = `${rb.label} as published.` + (saved ? ` ${saved} player${saved > 1 ? "s" : ""} edited in this browser, not published yet.` : "");
@@ -12610,7 +12624,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   function forgetToken() {
     clearToken();
     Object.assign(editor, { token: null, login: "" });
-    if (EDIT_PHONE.matches && !drag) renderRankings(); else updateEditorBar();
+    if (!drag) renderRankings(); else updateEditorBar();
     toast("Signed out. Your GitHub token was removed from this browser.");
   }
 
@@ -12667,8 +12681,8 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   (async () => {
     const st = storedToken();
     if (!st) return;
-    // on phones the board's edit controls depend on the token (editorShown), so the board is redrawn, not just the bar
-    const shown = () => (EDIT_PHONE.matches && !drag ? renderRankings() : updateEditorBar());
+    // the board's edit controls depend on the token (editorShown), so the board is redrawn, not just the bar
+    const shown = () => (!drag ? renderRankings() : updateEditorBar());
     try { await verifyToken(st.token); shown(); }
     catch (err) {
       if (err.kind === "auth") { editor.token = null; clearToken(); }
@@ -14332,9 +14346,13 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     renderViewSwitch();
   });
   $("owner-filter").addEventListener("change", e => { LG.ownerFilter = e.target.value; renderRankings(); });
-  $("ed-reveal").addEventListener("click", () => {
-    editReveal = true; try { sessionStorage.setItem("spm_edit_reveal", "1"); } catch (e) {}
+  function setEditReveal(on) {
+    editReveal = on; try { on ? sessionStorage.setItem("spm_edit_reveal", "1") : sessionStorage.removeItem("spm_edit_reveal"); } catch (e) {}
     renderRankings();
+  }
+  document.addEventListener("click", e => {
+    if (e.target.closest("[data-ed-reveal]")) { setEditReveal(true); const b = $("editor-bar"); if (b && !b.hidden) b.scrollIntoView({ block: "nearest" }); }
+    else if (e.target.closest("#eb-close")) setEditReveal(false);
   });
   EDIT_PHONE.addEventListener("change", () => { if (!drag) renderRankings(); });
 
