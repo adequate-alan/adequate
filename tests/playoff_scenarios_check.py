@@ -121,11 +121,29 @@ def afl(recs, games, byes=2, spots=6, divs=(1, 2, 3), tb="pf"):
             "rules": {"spots": spots, "divs": list(divs) if divs else None, "byes": byes, "tb": tb}}
 
 # ---------- the page ----------
+# every engine path against what the cards list (data-ps-path = roster|goal|kind|care|val|rivals)
+PATHS_JS = """() => { const b = SPM.psState(), res = b.res, inp = b.inp, missing = []; let n = 0, listed = 0, covered = 0;
+  const shown = [...document.querySelectorAll('[data-ps-path]')].map(e => { const [rid, goal, kind, care, val, vs] = e.dataset.psPath.split('|');
+    return { rid, goal, kind, care: +care, val: +val, vs, also: e.dataset.psAlso === 'dv' }; });
+  res.st.forEach((s, x) => { const rid = String(inp.teams[x].id), c = res.cells[x]; if (s.po === 'e' || !c) return;
+    const mine = shown.filter(p => p.rid === rid);
+    ['po', 'dv', 'bye', 'one'].forEach(g => { if (s[g] !== 'o' || !c[g]) return;
+      const goals = p => p.goal === g || (g === 'dv' && p.goal === 'po' && p.also) || (g === 'po' && p.goal === 'dv');
+      [['sure', c[g].sure], ['pf', c[g].pf], ['out', g === 'po' || g === 'dv' ? c[g].elim : []]].forEach(([kind, list]) => list.forEach(cb => { n++;
+        const vs = kind === 'pf' ? (cb.vs ? cb.vs.join('.') : 'any') : '';
+        if (mine.some(p => (kind === 'out' ? p.kind === 'out' && (p.goal === g || p.goal === 'po') : goals(p) && p.kind === kind) && p.care === cb.care && p.val === cb.val && p.vs === vs)) { listed++; return; }
+        const within = p => goals(p) && p.kind !== 'out' && (p.care & ~cb.care) === 0 && (cb.val & p.care) === p.val
+          && (p.kind === 'sure' || (kind === 'pf' && cb.vs && p.vs !== 'any' && p.vs.split('.').every(j => cb.vs.includes(+j))));
+        if (kind !== 'out' && mine.some(within)) { covered++; return; }
+        missing.push([rid, g, kind, cb.care, cb.val, vs]); })); }); });
+  return { n, listed, covered, missing }; }"""
 DIVS = {1: "Swamp", 2: "East", 3: "North"}
 # 9 games played of 11 (playoff_week_start 12): two weeks, 12 games left. (wins, losses, pf, division)
 L1_REC = {1: (8, 1, 1247.7, 2), 2: (7, 2, 1293.9, 3), 3: (5, 4, 1181.2, 3), 4: (5, 4, 1144.7, 3), 5: (5, 4, 1060.5, 2),
           6: (4, 5, 1252.6, 2), 7: (4, 5, 1244.8, 1), 8: (4, 5, 1147.4, 3), 9: (4, 5, 1040.7, 1), 10: (3, 6, 988.1, 2),
           11: (3, 6, 1123.3, 1), 12: (1, 8, 1067.5, 1)}
+# one week left (playoff_week_start 11): team 7 (4-5) plays team 8 (5-4, sixth) and trails it by 49.50 points for
+L3_REC = {i: (8, 1, 1400 - i, 0) if i <= 5 else (5, 4, 1200.0, 0) if i == 8 else (4, 5, 1150.5, 0) if i == 7 else (1, 8, 1000 - i, 0) for i in range(1, 13)}
 L2_REC = {i: (9 - (i + 1) // 2, (i + 1) // 2, 1300 - 10 * i, 0) for i in range(1, 13)}
 
 def league(lid, rec, divs=None, spots=6, start=12, me=11):
@@ -308,14 +326,35 @@ with sync_playwright() as p:
             pg.click(".ps-go"); pg.wait_for_selector(".ps-card", timeout=20000)
             first = pg.inner_text(".ps-card >> nth=0")
             ok("My Team L1-11" in first, f"{tag}: your team first")
-            ok(re.search(r"\d+-\d+ · PF", first) and ("seed today" in first or "outside the field" in first), f"{tag}: record and today's seed")
+            ok(re.search(r"\d+-\d+ · [\d,.]+ PF", first) and re.search(r"Still alive|In playoff position|Clinched playoffs|Eliminated", first), f"{tag}: record and the outcome first ({first[:80]!r})")
             txt = pg.inner_text(".ps-grid")
-            ok("Playoff spot" in txt and ("Controls its own destiny" in txt or "Needs help" in txt or "Winning out" in txt), f"{tag}: winning-out line")
-            ok(pg.locator(".ps-or").count() >= 1, f"{tag}: alternatives separated by “or”")
+            states = pg.eval_on_selector_all(".ps-card .ps-state b", "els => els.map(e => e.textContent)")
+            ok(len(states) == 12 and set(states) <= {"Clinched playoffs", "In playoff position", "Still alive", "Eliminated"} and "Not clinched yet" not in txt, f"{tag}: one of the four statuses on every card ({sorted(set(states))})")
+            # the status follows the engine and today's standings: clinched / inside the field / outside it / out
+            bad = pg.evaluate("""() => { const b = SPM.psState(), out = [];
+                document.querySelectorAll('.ps-card').forEach(c => { const rid = c.querySelector('[data-standing-team]').dataset.standingTeam, i = b.inp.teams.findIndex(t => String(t.id) === rid), s = b.res.st[i],
+                    h = c.querySelector('.ps-state b').textContent, seeded = !!c.querySelector('.ps-seed-now');
+                  const want = s.po === 'c' ? 'Clinched playoffs' : s.po === 'e' ? 'Eliminated' : seeded ? 'In playoff position' : 'Still alive';
+                  if (h !== want) out.push([rid, h, want]); });
+                return out; }""")
+            ok(not bad, f"{tag}: each status matches the engine ({bad[:3]})")
+            ok(pg.locator(".ps-card.elim .ps-path, .ps-card.elim [data-ps-open]").count() == 0, f"{tag}: eliminated cards are one line")
+            ok(pg.locator(".ps-path-k").count() >= 1 and set(pg.eval_on_selector_all(".ps-path-k", "els => els.map(e => e.textContent)")) <= {"Guaranteed", "Depends on points"}, f"{tag}: every path says Guaranteed or Depends on points")
             ok("Eliminated" in txt, f"{tag}: eliminated teams named")
-            gaps = pg.eval_on_selector_all(".ps-pf-li", "els => els.map(e => e.textContent.trim())")
-            ok(gaps and all(re.search(r"(stays ahead of .+ in total points \(lead: [\d,]+\.\d\d\)|outscores .+ by [\d,]+\.\d\d\+ |scores [\d,]+\.\d\d\+ points|level on points|finishes ahead on points for)", t) for t in gaps),
-               f"{tag}: points-for paths give the gap ({gaps[:2]})")
+            # every path the engine lists is on the page: as its own path, as a playoff path that also wins the division,
+            # or covered by a listed path that needs only some of the same results (and no other points condition)
+            miss = pg.evaluate(PATHS_JS)
+            ok(miss["n"] > 20 and not miss["missing"], f"{tag}: all {miss['n']} engine paths shown ({miss['listed']} listed, {miss['covered']} covered by a simpler listed path; missing {miss['missing'][:3]})")
+            # the other ways open in place, without moving the page
+            mb = pg.locator(".ps-more[aria-expanded='false']").first
+            if mb.count():
+                mb.scroll_into_view_if_needed(); y0 = pg.evaluate("window.scrollY"); mb.click(); pg.wait_for_timeout(120)
+                ok(pg.locator(".ps-more[aria-expanded='true'] + .ps-more-b:not([hidden])").count() == 1 and pg.evaluate("window.scrollY") == y0, f"{tag}: other ways open in place")
+                pg.locator(".ps-more[aria-expanded='true']").first.click(); pg.wait_for_timeout(80)
+            else: ok(False, f"{tag}: an “other ways” button")
+            gaps = pg.eval_on_selector_all(".ps-req.g2", "els => els.map(e => e.textContent.trim())")
+            ok(gaps and all(re.search(r"(Stay ahead of .+ on total points.*[\d,]+\.\d\dpts ahead|Outscore .+[\d,]+\.\d\d\+pts margin|Score enough .+[\d,]+\.\d\d\+pts|Win the points-for tiebreaker)", t) for t in gaps),
+               f"{tag}: points requirements give the gap as a figure ({gaps[:2]})")
             pg.click('[data-ps-filter="mine"]'); pg.wait_for_timeout(150)
             ok(pg.locator(".ps-card").count() == 1, f"{tag}: My team filter")
             pg.click('[data-ps-filter="elim"]'); pg.wait_for_timeout(150)
@@ -383,6 +422,23 @@ with sync_playwright() as p:
                 pg.click(".ps-go"); pg.wait_for_selector(".ps-card", timeout=20000)
                 ok("My Team L2-2" in pg.inner_text(".ps-card >> nth=0") and pg.locator('[data-ps-filter="dv"]').count() == 0, "another league (no divisions): its own teams and rules")
             pg.close()
+    # he plays the team he has to pass on points, in the only game either has left: one sentence carries both conditions
+    for theme, width in (("dark", 1440), ("light", 390)):
+        pg = page([league("L3", L3_REC, None, start=11, me=7)], theme, width)
+        pg.click(".ps-go"); pg.wait_for_selector(".ps-card", timeout=20000)
+        mine = pg.locator(".ps-card.mine"); t = " ".join(mine.inner_text().split())
+        ok("Still alive" in t and "A win alone isn't enough" in t, f"final week {theme} {width}: outside the field, a win isn't enough ({t[:90]!r})")
+        ok("Depends on points" in mine.locator(".ps-path-k").first.text_content() and re.search(r"Beat Team L3-8 by at least 49\.51 points this week Current points-for deficit: 49\.50", t), f"final week {theme} {width}: “Beat … by at least 49.51 points this week” with the deficit ({t[:200]!r})")
+        ok(mine.locator(".ps-path.solo").count() == 1 and mine.locator(".ps-path.solo .ps-req").count() == 1, f"final week {theme} {width}: one requirement, not two")
+        ok("Lose and you're eliminated" in t, f"final week {theme} {width}: the losing side is stated")
+        # the same fact from the other side stays a lead to protect, and results-only paths stay Guaranteed
+        rival = " ".join(pg.locator('.ps-card:has([data-standing-team="8"])').inner_text().split())
+        ok("In playoff position" in rival and "Currently the #6 seed" in rival, f"final week {theme} {width}: the rival is in playoff position ({rival[:120]!r})")
+        miss = pg.evaluate(PATHS_JS)
+        ok(miss["n"] >= 2 and not miss["missing"], f"final week {theme} {width}: all {miss['n']} engine paths shown (missing {miss['missing'][:3]})")
+        ok(pg.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth"), f"final week {theme} {width}: fits without sideways scroll")
+        if SHOTS: mine.screenshot(path=f"{SHOTS}/final_week_mine_{theme}_{width}.png")
+        pg.close()
     ok(not errs, f"no page errors ({errs[:3]})")
     br.close()
 srv.shutdown()
