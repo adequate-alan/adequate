@@ -12,7 +12,7 @@ never behind the scoring week; later weeks and the season's last week; the board
 the Waiver Wire, My Team, Matchups and Rosters open on Week 14 while Sleeper still shows 13; the finished week stays a
 choice and reads Final; the scoring week (SPM.weekNow().current) and the playoff-odds weeks don't move; before 1 AM
 everything is still Week 13; a tab left open across 1 AM moves on without a reload, weeks picked by hand stay; daylight
-saving on both sides of the change, a game moved to Tuesday, a late Monday kickoff; last week's practice report is never
+saving on both sides of the change, a game moved to Tuesday, a late Monday kickoff; the rollover waits while a ranking edit is unsaved; last week's practice report is never
 the current one after the rollover; no page errors.
 """
 import os, re, sys, json, datetime
@@ -58,10 +58,11 @@ port = serve()
 with sync_playwright() as p:
     br = p.chromium.launch(**({"executable_path": os.environ["CHROMIUM"]} if os.environ.get("CHROMIUM") else {}))
     errs = []
-    def page(now, monday_in=False, league=True, w=1440, wk=13, change=None):
+    def page(now, monday_in=False, league=True, w=1440, wk=13, change=None, edit=False):
         ctx = br.new_context(viewport={"width": w, "height": 1000}, device_scale_factor=1)
         pg = ctx.new_page(); pg.on("pageerror", lambda e: errs.append(str(e)))
         pg.clock.install(time=ET(now))
+        if edit: pg.add_init_script("window.__SPM_EDITOR_WIDE = true")   # the editor open, as for a signed-in editor (H1)
         body = stats(monday_in, wk, change)
         pg.route("**/data/stats/2026.json*", lambda r: r.fulfill(status=200, content_type="application/json", body=body))
         pg.route("https://api.sleeper.app/**", sl)
@@ -168,6 +169,23 @@ with sync_playwright() as p:
     go(pg, "league", "Rosters")
     ok(pg.evaluate("() => document.getElementById('ro-week').value") == "11", "a past week picked in Rosters stays selected")
     pg.context.close()
+
+    # ---- the rollover waits for the editor: unsaved edits, a drag or a publish are never redrawn under ----
+    pg = page("2026-12-08T00:30:00", league=False, edit=True)
+    pg.evaluate("() => { window.__n = 0; new MutationObserver(() => window.__n++).observe(document.getElementById('rank-body'), { childList: true }); }")
+    moved = pg.evaluate("() => { const b = document.querySelector('#rank-body tr.player:nth-of-type(3) .arrow[data-dir=\"-1\"]'); if (!b) return false; b.click(); return true; }")
+    if pg is not None:
+        pg.clock.run_for(600); pg.wait_for_timeout(300)
+        dirty = pg.evaluate("() => document.getElementById('eb-count').textContent")
+        base = pg.evaluate("() => window.__n")
+        pg.clock.run_for(31 * 60 * 1000); pg.wait_for_timeout(500)
+        ok(head(pg) == "Week 13" and pg.evaluate("() => window.__n") == base, f"with an unsaved ranking edit ({dirty!r}) the board is not redrawn at 1 AM")
+        pg.evaluate("() => document.getElementById('eb-cancel').click()"); pg.clock.run_for(1500); pg.wait_for_timeout(300)
+        pg.evaluate("() => { const y = [...document.querySelectorAll('dialog[open] button')].find(b => /discard|cancel changes|yes/i.test(b.textContent)); if (y) y.click(); }")
+        pg.clock.run_for(2 * 60 * 1000); pg.wait_for_timeout(500)
+        ok(head(pg) == "Week 14", f"once the edit is cancelled, the next minute moves the board to Week 14 ({head(pg)!r})")
+        pg.context.close()
+    ok(moved, "the editor was available for the unsaved-edit case")
 
     # ---- daylight saving: 1 AM Eastern on both sides of the Nov 1 change ----
     assert LAST[7] == "2026-10-26" and LAST[8] == "2026-11-02", LAST

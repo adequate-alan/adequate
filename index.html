@@ -18203,8 +18203,17 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   function upwWatch() {
     if (document.hidden) return;
     const w = upcomingWeek(); if (w == null) return;
-    const was = UPW_SEEN; UPW_SEEN = w;
-    if (was == null || was === w) return;
+    const was = UPW_SEEN;
+    if (was == null) { UPW_SEEN = w; return; }
+    if (was === w) return;
+    // never under the editor's hands: a drag, unsaved ranking edits, a publish in flight, an open prompt or a field
+    // being typed in all postpone the redraw to a later minute (anything the user does meanwhile draws the new week anyway)
+    let held = false;
+    try { const ae = document.activeElement;
+      held = !!drag || !!dragPending || editor.saving || changedRows().length > 0 || !!document.querySelector("dialog[open]:not(#player-modal)")
+        || !!(ae && /^(INPUT|TEXTAREA)$/.test(ae.tagName) && ae.id !== "rk-search"); } catch (e) {}
+    if (held) return;
+    UPW_SEEN = w;
     try {
       wkWeekOptions();   // the Week menu's "now"
       if (!LT.mPick) LT.mWeek = 0;
