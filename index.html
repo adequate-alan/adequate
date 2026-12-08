@@ -4971,6 +4971,32 @@ td.rk, .valbar .num, .num-btn, .num-2, .rail-v, .mx-score { font-weight: 700; fo
 #panel-rankings .controls .rk-sort { order: 2; margin: 0; }
 #panel-rankings .controls .ctl-right { order: 3; display: flex; align-items: center; margin: 0 0 0 auto; gap: 12px; }
 #panel-rankings .controls .search { margin: 0; }
+/* Sort & filter (phones only, H3): the button sits at the end of the chips row, the summary line under it */
+.rk-more, .rk-sum { display: none; }
+@media (max-width: 560px) {
+  #panel-rankings .controls #pos-chips { flex: 1 1 auto; min-width: 0; }
+  #panel-rankings .controls .rk-more:not([hidden]) { order: 1; flex: none; display: inline-flex; align-items: center; gap: 6px; height: 40px; margin: -2px 0; padding: 0 12px; border: 1px solid transparent; border-radius: var(--r-sm, 6px);
+    background: var(--fill-1); color: var(--text-secondary); font: 600 0.76rem/1 var(--font-body); white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  #panel-rankings .controls .rk-more:hover { background: var(--fill-2); }
+  #panel-rankings .controls .rk-more:focus-visible { outline: 2px solid var(--focus-line); outline-offset: 2px; }
+  #panel-rankings .controls .rk-more[aria-expanded="true"] { color: var(--text-strong); }
+  #panel-rankings .controls .rk-more svg { transition: transform var(--dur-fast, 120ms) var(--ease-out, ease-out); }
+  #panel-rankings .controls .rk-more[aria-expanded="true"] svg { transform: rotate(180deg); }
+  #panel-rankings .controls .rk-sum:not([hidden]) { order: 1; display: block; flex: 1 0 100%; min-width: 0; margin: -2px 0 0; padding: 0 2px; font-size: 0.7rem; line-height: 1.3; color: var(--muted);
+    white-space: normal; overflow-wrap: anywhere; }   /* a long line wraps, it is never cut: what is in effect always shows in full (Alan, Dec 8) */
+  #panel-rankings .controls .rk-sum b { font-weight: 650; color: var(--text-strong); }
+  #panel-rankings .controls .rk-more-n { min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--text-strong); color: var(--bg); font: 700 0.62rem/16px var(--font-body); text-align: center; font-variant-numeric: tabular-nums; }
+  #panel-rankings .controls .rk-more-n[hidden] { display: none; }
+  #panel-rankings .controls .rk-more-s { display: none; }
+  @media (max-width: 350px) {   /* the narrowest phones: a shorter label keeps the button on the chips' row instead of a row of its own (42px); its accessible name stays "Sort & filter" */
+    #panel-rankings .controls .rk-more-l { display: none; }
+    #panel-rankings .controls .rk-more-s { display: inline; }
+    #panel-rankings .controls .rk-more:not([hidden]) { padding: 0 10px; }
+    #pos-chips .chip-btn { padding: 0 9px; }
+  }
+  #panel-rankings .controls:not(.rk-open) > .rk-sort, #panel-rankings .controls:not(.rk-open) #owner-filter-wrap { display: none; }
+}
+@media (max-width: 560px) and (prefers-reduced-motion: reduce) { #panel-rankings .controls .rk-more svg { transition: none; } }
 #pos-chips { display: flex; gap: 0; padding: 0; background: none; border: 0; border-radius: 0; }
 #pos-chips .chip-btn { height: 36px; padding: 0 11px; border-radius: 0; font-size: 0.84rem; background: none; box-shadow: none; transition: color .16s var(--ease); }
 #pos-chips .chip-btn::after { left: 11px; right: 11px; bottom: 2px; height: 2px; border-radius: 2px; box-shadow: none; }
@@ -5704,6 +5730,8 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     </div>
     <div class="controls">
       <div class="chips" id="pos-chips" role="group" aria-label="Filter by position"></div>
+      <button class="rk-more" id="rk-more" type="button" aria-expanded="false" aria-controls="rk-sort-wrap owner-filter-wrap"><span class="rk-more-l">Sort &amp; filter</span><span class="rk-more-s" aria-hidden="true">Filter</span><span class="rk-more-n" aria-hidden="true" hidden></span><svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <p class="rk-sum" id="rk-sum"></p>
       <label class="owner-filter rk-board-lab" id="rk-board-lab"><span>Board</span>
         <select class="select" id="rk-board" aria-label="Which AM board to show"></select>
       </label>
@@ -7517,7 +7545,37 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   const MV = { id: null, mode: "overall", btn: null };   // Move to rank: the open popover's player (see mvOpen)
   // Another board on the Rankings tab (AM PPR): drawn with that board's players in place, read-only (no editor, no
   // movement arrows: it has no history yet); the editor bar and rail are drawn for it afterwards
+  /* Phones (Alan, Dec 8, UI/UX audit H3): Week, Sort and Show fold behind one "Sort & filter" button beside the
+     position chips, so the first player starts two rows higher; the line under it always says what is in effect
+     ("Full season · AM Rank · All players"), with anything that isn't the default in stronger text. The controls are
+     the same ones, shown in place when the button is open: nothing is duplicated and no setting changes by folding.
+     Wider screens never see the button (CSS). Open or closed is kept for the page only. */
+  let rkFoldOpen = false;
+  function rkFoldSync() {
+    const btn = $("rk-more"), sum = $("rk-sum"); if (!btn) return;
+    const wk = RK.week != null, sortOff = $("rk-sort-wrap").hidden, of = $("owner-filter"), showOn = !$("owner-filter-wrap").hidden && of && of.options.length > 0;
+    const txt = sel => { const o = sel && sel.selectedOptions && sel.selectedOptions[0]; return o ? o.textContent.trim() : ""; };
+    const parts = [];
+    if (!sortOff) {
+      parts.push([wk ? txt($("rk-week")).replace(/ · (now|proj)$/, "") : "Full season", wk]);
+      let s = wk ? txt($("rk-wsort")) : txt($("rk-sort")), on = wk ? RK.wsort !== "pts" : RK.sort !== "spam";
+      if (!wk && RK.sort === "recent" || recentWk()) s = `Last ${RK.n} PPG`;
+      if ((on || wk) && RK.dir === "asc") s += ", low to high";
+      parts.push([s, on || (wk && RK.dir === "asc")]);
+    }
+    if (showOn) parts.push([txt(of), of.value !== "all"]);
+    btn.hidden = !parts.length; sum.hidden = !parts.length;
+    const html = parts.map(([t, on]) => (on ? `<b>${esc(t)}</b>` : esc(t))).join(" · ");
+    if (sum._html !== html) { sum.innerHTML = html; sum._html = html; }
+    const n = parts.filter(x => x[1]).length, badge = btn.querySelector(".rk-more-n");   // how many choices aren't the default: on the button itself, so a folded filter shows even before the line is read
+    if (badge) { badge.hidden = !n; badge.textContent = n || ""; }
+    btn.setAttribute("aria-label", n ? `Sort & filter, ${n} changed from the default` : "Sort & filter");
+    btn.setAttribute("aria-expanded", rkFoldOpen ? "true" : "false");
+    btn.closest(".controls").classList.toggle("rk-open", rkFoldOpen);
+  }
+  $("rk-more").addEventListener("click", () => { rkFoldOpen = !rkFoldOpen; rkFoldSync(); });
   function renderRankings() {
+    rkFoldSync();
     const rb = rankBoard();
     if (rb === ACTIVE_BOARD) return renderRankingsIn();
     if (DRAG_STATE.on) { DRAG_STATE.pending = true; return; }
@@ -21661,6 +21719,61 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
         <button class="btn secondary" type="button" data-tf-target="${esc(x.p.sleeperId)}">See offers</button></article>`).join("") + `</div>${mkCredit(all.srcs)}`;
   }
 
+  /* Trade Finder result cache (Alan, Dec 8, UI/UX audit H13; docs/claude/10-features/trade-finder.md, "Result cache").
+     findTrades / findThree are pure reads of the page's state, and opening the tab, Show more, Full analysis and a
+     sort change all asked for the same search again (~65 ms a time). Their result is kept in memory only (nothing in
+     localStorage) and reused only while EVERY input is unchanged:
+       the world (tfWorldKey): which objects hold the board, the league-adjusted values, the teams and the market read
+       (a rebuild, leagueRecalc or a market / history load replaces them), AND their contents (every player's id,
+       position, tier, source, board value, league-adjusted value and Provisional flag; every roster's players, IR and
+       taxi; the league and the valuation league's settings; the view, depth, boards and bench weight; the calculator's
+       side names, which word each idea's package note). Any difference
+       empties the cache, so nothing is ever reused across leagues, formats, boards, edits or roster moves;
+       the search (tfCached): which search, the player(s), the mode, the starting team and every option.
+     The search is synchronous and the key is read at the moment of each render, so a late answer (the market or the
+     history file arriving) can only make the next render search again, never put an older result back. Nothing in the
+     algorithms changed: a miss runs the same function. Each call gets its own array (renderFinder sorts it in place).
+     Not restored on a hit: LEAGUE_DEPTH as the last runModel left it; every tradeModel caller sets it before reading.
+     window.__SPM_TF_VERIFY = true makes every hit also run the search fresh and compare it with what the kept search
+     returned; window.__SPM_TF_CACHE_OFF = true searches every time (tests/finder_cache_check.py). */
+  const TF_CACHE = { max: 8, world: null, map: new Map(), ids: new WeakMap(), n: 0, hits: 0, misses: 0, clears: 0, verified: 0, mismatch: [] };
+  const tfRef = o => { if (o == null || typeof o !== "object") return String(o); let i = TF_CACHE.ids.get(o); if (!i) TF_CACHE.ids.set(o, i = ++TF_CACHE.n); return "#" + i; };
+  function tfWorldKey() {
+    const d = activeData(), b = LG.board, vl = valueLeague();
+    const mk = typeof MK_READY !== "undefined" && MK_READY ? tfRef(mkAll()) : "off";
+    const refs = [players, byId, LG.teams, LG.adj, LG.ownerOf, d, d && d.rosters, b, CALC_BOARD || ACTIVE_BOARD].map(tfRef).join(",");
+    const flags = [sl && sl.activeId, sl && sl.userId, leagueView(), LG.active, LG.fmtOn, LG.mode, LG.depth, FMT_SRC, VALUE_MODEL.benchWeight, mk,
+                   sideName("A"), sideName("B")].join(",");   // the calculator's side names: runModel words each idea's package note with them
+    const pl = players.map(p => [p.id, p.sleeperId, p.pos, p.posNum, p.tier, p.source, p.value, dv(p), provisionalOn(p, b) ? 1 : 0].join("~")).join("|");
+    const tm = LG.teams.map(t => [t.rosterId, t.mine ? 1 : 0, t.name, (t.roster.players || []).join(","), (t.roster.reserve || []).join(","), (t.roster.taxi || []).join(",")].join("~")).join("|");
+    return [refs, flags, JSON.stringify([d && d.league, vl === (d && d.league) ? 0 : vl]), pl, tm].join("\n");
+  }
+  // what a search returned, as plain data (ids and numbers), to compare a kept result with a fresh one
+  const tfPlain = out => JSON.stringify(out, (k, v) => {
+    if (v instanceof Map) return [...v].map(([a, x]) => [a && a.id != null && typeof a === "object" ? "p" + a.id : a, x]);
+    if (v instanceof Set) return [...v];
+    if (typeof v === "function") return undefined;
+    if (v && typeof v === "object" && v.rosterId != null && v.roster) return "team" + v.rosterId;
+    if (v && typeof v === "object" && v.id != null && v.pos && v.name && k !== "") return "p" + v.id;
+    return typeof v === "number" && !Number.isFinite(v) ? String(v) : v;
+  });
+  function tfCached(name, fn, target, mode, S, opts) {
+    if (window.__SPM_TF_CACHE_OFF === true) return fn(target, mode, S, opts);   // tests: the search as it was, every time
+    const world = tfWorldKey();
+    if (TF_CACHE.world !== world) { TF_CACHE.world = world; TF_CACHE.map.clear(); TF_CACHE.clears++; }
+    const key = JSON.stringify([name, mode, S.rosterId, (Array.isArray(target) ? target : [target]).map(p => p.id), opts]);
+    const check = window.__SPM_TF_VERIFY === true, hit = TF_CACHE.map.get(key);
+    if (hit) {
+      TF_CACHE.hits++; TF_CACHE.map.delete(key); TF_CACHE.map.set(key, hit);   // most recently used last
+      if (check && hit.plain != null) { TF_CACHE.verified++; const now = tfPlain(fn(target, mode, S, opts)); if (hit.plain !== now) { let i = 0; while (hit.plain[i] === now[i]) i++; TF_CACHE.mismatch.push({ name, key, kept: hit.plain.slice(Math.max(0, i - 60), i + 60), fresh: now.slice(Math.max(0, i - 60), i + 60) }); } }
+      return hit.out.slice();
+    }
+    TF_CACHE.misses++;
+    const out = fn(target, mode, S, opts);
+    TF_CACHE.map.set(key, { out: out.slice(), plain: check ? tfPlain(out) : null });   // plain: as returned, before a card adds its own reads
+    while (TF_CACHE.map.size > TF_CACHE.max) TF_CACHE.map.delete(TF_CACHE.map.keys().next().value);
+    return out;
+  }
   function renderFinder() {
     const d = activeData(), body = $("tf-body");
     if (!d) { body.innerHTML = ""; return; }
@@ -21722,7 +21835,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     const gap = TF.goal === "edge" ? 10 : TF.goal === "value" ? 15 : TF.goal === "market" ? ML_MAX : TF.goal === "any" ? Math.max(TF.gap, 15) : TF.fair ? 2.99 : TF.gap;
     const opts = { pos: TF.pos, against: TF.against, gap, packages: !(shapes && shapes.every(([a, b]) => a === 1 && b === 1)), shapes, goal: TF.goal, triples: !!tgt };
     const within = TF.goal === "market" ? `where AM favors ${S.mine ? "you" : S.name} (2–${ML_MAX}% AM Edge) and the market sees their side as fair or better` : TF.goal === "edge" ? `with a ${GOAL_RANGE.edge.join("–")}% edge for ${S.mine ? "you" : S.name}` : TF.goal === "value" ? `with a ${GOAL_RANGE.value.join("–")}% edge for ${S.mine ? "you" : S.name}` : TF.goal === "any" ? `within ${gap}%` : TF.fair ? "within the fair range" : `within ${TF.gap}%`;
-    let ideas = findTrades(pkg || X, mode, S, opts);
+    let ideas = tfCached("trades", findTrades, pkg || X, mode, S, opts);
     const sortKey = {
       best: (a, b) => b.score - a.score,
       fair: (a, b) => (a.mid ?? a.more) - (b.mid ?? b.more) || b.score - a.score,
@@ -21736,7 +21849,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     if (tgt && !mlOn) { ideas.forEach(it => enrichTarget(it, TK, X)); if (TF.sort === "best") ideas.sort((a, b) => b.real - a.real); }
     ideas = ideas.slice().sort(tgt && !mlOn && TF.sort === "best" ? (a, b) => b.real - a.real : sortKey).slice(0, 20);
     TF.ideas = ideas;
-    TF.ideas3 = TF.three && !pkg ? findThree(X, mode, S, opts) : [];   // 3-team cycles are for single players
+    TF.ideas3 = TF.three && !pkg ? tfCached("three", findThree, X, mode, S, opts) : [];   // 3-team cycles are for single players
 
     const you = S.mine, sLabel = you ? "You" : S.name;
     lead.innerHTML += tgt ? `<span class="tf-persp">Offers you could make to get ${esc(X.name)} from ${esc(owner.name)} · ${ideas.length} idea${ideas.length === 1 ? "" : "s"} ${esc(within)} · ranked by how realistic they are · + = in your favor; the verdict uses league-adjusted values, where an extra piece counts less next to the star</span>` : `<span class="tf-persp">${mode === "give" ? `Trades ${esc(you ? "you" : S.name)} could make with ${pkg ? "the pair" : "him"}` : `Ways ${esc(you ? "you" : S.name)} could get ${pkg ? "both" : "him"} from ${esc(owner.name)}`} · ${ideas.length} idea${ideas.length === 1 ? "" : "s"} ${esc(within)}</span>`;
@@ -22036,6 +22149,9 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     league: leagueBoard().id, view: viewBoard().id, auto: f ? autoBoardFor(fmtLeague({ ...FMT_DEFAULT, ...f })).id : undefined });
   // Playoff Scenarios' engine on its own (synthetic inputs), never the page's league
   SPM.psSolve = inp => psSolve(inp); SPM.psMinimize = (want, k) => psMinimize(c => want.includes(c), k);
+  // the Trade Finder result cache's counters, and (tests only) the current searches as plain data, kept and fresh
+  SPM.finderCache = () => ({ hits: TF_CACHE.hits, misses: TF_CACHE.misses, clears: TF_CACHE.clears, size: TF_CACHE.map.size, max: TF_CACHE.max, verified: TF_CACHE.verified, mismatch: TF_CACHE.mismatch.slice() });
+  if (window.__SPM_TEST_HOOKS === true) SPM.finderPoke = fn => fn({ players, LG, sl, TF, data: activeData() });   // tests change one input in place
   SPM.leagueValues = () => ({ board: LG.board ? LG.board.id : null, adj: Object.fromEntries([...LG.adj].map(([k, v]) => [String(k), v])) });
   // Waiver upgrades (Oct 22): the list the Waiver Wire shows, by Sleeper ID, and the league-adjusted numbers it reads
   SPM.waiverUpgrades = (mode = "pos") => { const W = waiverUpgrades(mode); return W && W.list.map(x => ({ sid: x.p.sleeperId, over: x.over.sleeperId, gain: x.gain, ranks: x.ranks, bench: x.bench, more: x.more })); };
