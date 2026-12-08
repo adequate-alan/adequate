@@ -7845,7 +7845,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     const s = STATS_SEASONS[0], projOk = !!(PROJ_WEEKLY && ROLES), statsOk = statsCache[s] !== undefined;
     if ((!projOk || !statsOk) && !rkWait) rkWait = Promise.all([loadProjFile(), loadRolesFile(), loadSeason(s)])
       .then(() => { if (currentTab === "rankings" && (rkPlain() || rosOn())) renderRankings(); });
-    return { week: statsOk ? currentWeek() : null, statsOk, ros: projOk ? rkRosAll() : null, scoring: scoringLabel(), games: new Map() };   // games: one nflGameState per team per redraw
+    return { week: statsOk ? upcomingWeek() : null, statsOk, ros: projOk ? rkRosAll() : null, scoring: scoringLabel(), games: new Map() };   // games: one nflGameState per team per redraw
   }
   // His team's game this week: { kind, opp, home, sub, cls, title }, null while the schedule loads
   function rkGame(p, D) {
@@ -8183,7 +8183,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   function wkWeekOptions() {
     const d = statsCache[STATS_SEASONS[0]], sel = $("rk-week");
     if (!d || !d.schedule) return;
-    const last = Math.max(0, ...Object.values(d.schedule).flatMap(rows => rows.map(r => r[0]))), cur = currentWeek();
+    const last = Math.max(0, ...Object.values(d.schedule).flatMap(rows => rows.map(r => r[0]))), cur = upcomingWeek();
     const html = `<option value="">Full season · AM board</option><option value="0">Season stats</option>` + Array.from({ length: last }, (_, i) => i + 1)
       .map(w => `<option value="${w}">Week ${w}${w === cur ? " · now" : cur != null && w > cur ? " · proj" : ""}</option>`).join("");
     if (sel.dataset.weeks !== html) { sel.innerHTML = html; sel.dataset.weeks = html; }
@@ -14359,7 +14359,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     return { o: weekOutlook(e, wk, { pts: v != null ? Number(v) : undefined }), v };
   }
   function mtWeek(e) {
-    const wk = currentWeek();
+    const wk = upcomingWeek();
     { const dd = activeData(); if (wk && dd && slSource() === "sleeper" && !LT.mxError[dd.league.league_id]) loadMatchups(wk); }   // cached 2 min; redraws My Team when it lands (not again after an error)
     if (!wk || !e.team) return `<td class="mt-wk"><span class="muted">—</span></td>`;
     const { o, v } = mtOutlook(e, wk);
@@ -14403,7 +14403,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   // This week's projected points for the starting lineup: the shared weekOutlook per starter, summed like Matchups'
   // Live proj (finals count their points, live games points so far + the rest of the projection, bye/out/empty 0)
   function mtProjected(starterIds, map) {
-    const wk = currentWeek();
+    const wk = upcomingWeek();
     if (!wk) return null;
     let sum = 0, missing = [], live = 0, open = 0;
     for (const sid of starterIds || []) {
@@ -14494,7 +14494,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       <div class="mt-dash"><div class="mt-main">
       <h3 class="section-label">Roster${noLineup ? `<span class="tier-sub">No lineup set in Sleeper yet: starters are AM's best lineup</span>` : ""}</h3>
       <div class="table-scroll"><table class="mt-table">
-        <thead><tr><th scope="col">Slot</th><th scope="col">Player</th><th scope="col" class="pos-col">Pos</th><th scope="col" class="rk">Rk</th><th scope="col" class="mt-wk" title="${currentWeek() ? "Week " + currentWeek() + ": " : ""}his projection before kickoff, points (+ Live proj) during his game, his points once it's final, in your league's scoring (same as Matchups and Waiver Wire). Hover a cell for the opponent.">This week</th><th scope="col" class="mt-mu" title="This week's opponent, kickoff and how the opponent defends his position">Matchup</th><th scope="col" class="mt-l3" title="His last three weeks, oldest to newest (BYE = team bye, OUT = his team played without him), the average of the games he played, and whether that's above or below his usual output">Recent form</th></tr></thead>
+        <thead><tr><th scope="col">Slot</th><th scope="col">Player</th><th scope="col" class="pos-col">Pos</th><th scope="col" class="rk">Rk</th><th scope="col" class="mt-wk" title="${upcomingWeek() ? "Week " + upcomingWeek() + ": " : ""}his projection before kickoff, points (+ Live proj) during his game, his points once it's final, in your league's scoring (same as Matchups and Waiver Wire). Hover a cell for the opponent.">This week</th><th scope="col" class="mt-mu" title="This week's opponent, kickoff and how the opponent defends his position">Matchup</th><th scope="col" class="mt-l3" title="His last three weeks, oldest to newest (BYE = team bye, OUT = his team played without him), the average of the games he played, and whether that's above or below his usual output">Recent form</th></tr></thead>
         <tbody>${section("Starters", starters)}${section("Bench", bench)}${section("Injured reserve", ir)}${section("Taxi squad", taxi)}</tbody>
       </table></div></div>
       <aside class="mt-side">
@@ -16533,7 +16533,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       return;
     }
     if (LT.nfl === "loading") return;
-    if (!LT.mWeek) LT.mWeek = mxCurrentWeek(d);
+    if (!LT.mWeek) LT.mWeek = mxUpcomingWeek(d);
     loadMatchups(LT.mWeek);
   }
   // Sleeper's current week (its NFL state), else the league's, else our schedule's
@@ -16575,9 +16575,9 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   function matchupsHtml(ev, d) {
     if (slSource() !== "sleeper") return `<p class="empty-note">Matchups come from Sleeper, so they're available for Sleeper leagues.</p>`;
     const id = d.league.league_id;
-    if (LT.nfl && LT.nfl !== "loading" && !LT.mWeek) LT.mWeek = mxCurrentWeek(d);   // Sleeper's week may already be known (Standings, Rosters)
+    if (LT.nfl && LT.nfl !== "loading" && !LT.mWeek) LT.mWeek = mxUpcomingWeek(d);   // Sleeper's week may already be known (Standings, Rosters)
     if (!LT.nfl || LT.nfl === "loading" || !LT.mWeek) return `<p class="empty-note lg-loading">Loading this week's matchups…</p>`;
-    const cur = mxCurrentWeek(d), w = LT.mWeek, key = mxKey(id, w), data = LT.mx[key], err = LT.mxError[id];
+    const cur = mxUpcomingWeek(d), w = LT.mWeek, key = mxKey(id, w), data = LT.mx[key], err = LT.mxError[id];   // the week the menu calls current: the upcoming one from 1 AM ET Tuesday (M12)
     const lastWeek = Math.max(cur, 17, Number(d.league.settings && d.league.settings.playoff_week_start || 0) + 2);
     const weekSel = `<div class="tx-filters mx-filters"><span class="tx-selects">
         <select class="select" id="mx-week" aria-label="Week">${Array.from({ length: Math.min(18, lastWeek) }, (_, i) => i + 1).map(n => `<option value="${n}"${n === w ? " selected" : ""}>Week ${n}${n === cur ? " · current" : ""}</option>`).join("")}</select>
@@ -16673,7 +16673,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       return;
     }
     if (LT.nfl === "loading") return;
-    if (!LT.rWeek) LT.rWeek = mxCurrentWeek(d);
+    if (!LT.rWeek) LT.rWeek = mxUpcomingWeek(d);
     loadMatchups(LT.rWeek);
     // the season schedule: every regular-season week's matchups, once per league (memory only)
     loadSchedule(d, roRerender, LT.rWeek);
@@ -16709,7 +16709,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   function rostersInner(ev, d) {
     const sleeper = slSource() === "sleeper";
     if (sleeper && (!LT.nfl || LT.nfl === "loading")) return `<p class="empty-note lg-loading">Loading rosters…</p>`;
-    const cur = sleeper ? mxCurrentWeek(d) : (currentWeek() || 1);
+    const cur = sleeper ? mxUpcomingWeek(d) : (upcomingWeek() || 1);   // the week the menu calls current (M12); rosterWeek keeps Sleeper's own week for what is recorded
     if (!LT.rWeek) LT.rWeek = cur;
     const w = sleeper ? LT.rWeek : cur, id = d.league.league_id;
     if (LT.rLeague !== id) { LT.rLeague = id; LT.rTeam = null; LT.rOpen = new Set(); }   // another league: start on your team
@@ -16892,15 +16892,15 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     const rt = e.target.closest("[data-ro-team]");
     if (rt) { LT.rTeam = rt.dataset.roTeam; LT.rOpen = new Set(); renderLeague(); return; }
     const rw = e.target.closest("[data-ro-week]");
-    if (rw) { const from = LT.rWeek; LT.rWeek = Math.max(1, Math.min(18, Number(rw.dataset.roWeek))); LT.rOpen = new Set(); renderLeague(); slideIn(document.querySelector(".ro-main .ro-table"), Math.sign(LT.rWeek - from)); return; }
+    if (rw) { const from = LT.rWeek; LT.rPick = true; LT.rWeek = Math.max(1, Math.min(18, Number(rw.dataset.roWeek))); LT.rOpen = new Set(); renderLeague(); slideIn(document.querySelector(".ro-main .ro-table"), Math.sign(LT.rWeek - from)); return; }
     const rm = e.target.closest("[data-ro-mx]");
-    if (rm) { const d = activeData(), [w, mid] = rm.dataset.roMx.split("|"); LT.sub = "matchups"; LT.mWeek = Number(w); LT.mOpen = new Set([mxKey(d.league.league_id, Number(w)) + "|" + mid]);
+    if (rm) { const d = activeData(), [w, mid] = rm.dataset.roMx.split("|"); LT.sub = "matchups"; LT.mPick = true; LT.mWeek = Number(w); LT.mOpen = new Set([mxKey(d.league.league_id, Number(w)) + "|" + mid]);
       renderLeague(); window.scrollTo({ top: 0 }); return; }
     if (e.target.closest("[data-ro-refresh]")) { const d = activeData(); if (d) { LT.mxError[d.league.league_id] = ""; loadMatchups(LT.rWeek, true); } return; }
     const ro = e.target.closest("[data-ro-open]");
     if (ro && !e.target.closest("button, a, [data-player]")) { const k = ro.dataset.roOpen; if (LT.rOpen.has(k)) LT.rOpen.delete(k); else LT.rOpen.add(k); renderLeague(); return; }
     const mw = e.target.closest("[data-mx-week]");
-    if (mw) { LT.mWeek = Number(mw.dataset.mxWeek); LT.mOpen = new Set(); renderLeague(); return; }
+    if (mw) { LT.mPick = true; LT.mWeek = Number(mw.dataset.mxWeek); LT.mOpen = new Set(); renderLeague(); return; }
     if (e.target.closest("[data-mx-refresh]")) { const d = activeData(); if (d) { const w = LT.mWeek; LT.mxError[d.league.league_id] = "";
       // the button reports what Sleeper sent (Alan, Dec 8); a failure keeps the matchups already on screen
       fbRun("mx-refresh|" + mxKey(d.league.league_id, w), async () => mxOutcome(await loadMatchups(w, true), "The scores on screen are unchanged.")); } return; }
@@ -16964,8 +16964,8 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     if (e.target.id === "lg-keep") LT.keep = e.target.checked;
     if (e.target.id === "tx-week") { LT.txWeek = e.target.value; renderLeague(); }
     if (e.target.id === "tx-team") { LT.txTeam = e.target.value; LT.txShow = 1; renderLeague(); }
-    if (e.target.id === "ro-week") { LT.rWeek = Number(e.target.value); LT.rOpen = new Set(); renderLeague(); return; }
-    if (e.target.id === "mx-week") { LT.mWeek = Number(e.target.value); LT.mOpen = new Set(); renderLeague(); }
+    if (e.target.id === "ro-week") { LT.rPick = true; LT.rWeek = Number(e.target.value); LT.rOpen = new Set(); renderLeague(); return; }
+    if (e.target.id === "mx-week") { LT.mPick = true; LT.mWeek = Number(e.target.value); LT.mOpen = new Set(); renderLeague(); }
   });
   // open/close a team in place, keeping the clicked row where it was on screen
   function toggleTeam(rid, keepOthers) {
@@ -17492,7 +17492,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   }
   // Waiver Wire's Wk N cell, from the shared week outlook
   function weekProj(p) {
-    const o = weekOutlook({ sid: p.sleeperId, pos: p.pos, team: p.team, p }, currentWeek());
+    const o = weekOutlook({ sid: p.sleeperId, pos: p.pos, team: p.team, p }, upcomingWeek());
     if (o.kind === "bye") return { kind: "bye", text: "Bye", v: null, sub: "", o };
     if (o.kind === "out") return { kind: "out", text: "Out", v: null, sub: "", o };
     if (o.kind === "final") return o.dnp ? { kind: "dnp", text: "DNP", v: 0, sub: "Final", o } : o.pending ? { kind: "pending", text: "—", v: null, sub: "Final · pts pending", o } : { kind: "final", text: fp(o.pts), v: o.pts, sub: "Final", o };
@@ -17521,7 +17521,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   }
   // Matchup cell: his team logo, vs/@, opponent logo and abbreviation, kickoff, and a quiet matchup word
   function faMatch(p) {
-    const g = nflGameState(p.team, currentWeek());
+    const g = nflGameState(p.team, upcomingWeek());
     if (g.kind === "none") return `<span class="muted">—</span>`;
     if (g.kind === "bye") return `<span class="muted">Bye</span>`;
     const x = g.kind === "upcoming" ? ((defenseVsPos() || {})[p.pos] || {})[g.oppTeam] : null;   // the matchup word only matters before kickoff
@@ -17635,7 +17635,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     if (faQuery) list = list.filter(p => (p.name + " " + p.team).toLowerCase().includes(faQuery));
     const form = new Map(list.map(p => [p.id, recentFormData(p.sleeperId, p.pos, p.team)]));
     const proj = new Map(list.map(p => [p.id, weekProj(p)])), season = seasonRanks();
-    const D = defenseVsPos() || {}, wk = currentWeek();
+    const D = defenseVsPos() || {}, wk = upcomingWeek();
     // each player's matchup grade once, before sorting (it was recomputed inside the comparator, O(n log n) times)
     const GR = new Map(), grade = p => { if (GR.has(p.id)) return GR.get(p.id);
       const g = nflGameState(p.team, wk), x = g.kind === "upcoming" && D[p.pos] && D[p.pos][g.oppTeam], v = x ? { good: 0, neutral: 1, tough: 2 }[x.grade] ?? 3 : 3;
@@ -17670,7 +17670,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       <td><div class="pl-cell">${face(p.sleeperId, p.name)}<div class="pl-text"><span class="pl-head">${nameLink(p.sleeperId, p.name)}${nflTag(p.team)}</span>
         <span class="fa-avail ${wv ? "waivers" : "fa"}">${wv ? `On waivers · clears ${esc(new Date(wv).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }))}` : "Free agent"}</span>${tc ? `<span class="fa-trend" title="Added in ${tc.toLocaleString("en-US")} Sleeper leagues in the last 24 hours (all of Sleeper, not just this league)">+${trendCount(tc)} adds · 24h</span>` : ""}</div></div></td>
       <td class="pos-col"><span class="pos ${esc(p.pos)}">${esc(posLabel(p))}</span></td>
-      <td class="fa-proj ${pj.kind}"${hcWk(p, pj.o, currentWeek())}>${pj.kind === "ok" || pj.kind === "final" ? `<b>${pj.text}</b>` : esc(pj.text)}${pj.sub ? `<small>${esc(pj.sub)}</small>` : ""}</td>
+      <td class="fa-proj ${pj.kind}"${hcWk(p, pj.o, upcomingWeek())}>${pj.kind === "ok" || pj.kind === "final" ? `<b>${pj.text}</b>` : esc(pj.text)}${pj.sub ? `<small>${esc(pj.sub)}</small>` : ""}</td>
       <td class="fa-l3">${recentFormHtml(form.get(p.id))}</td>
       <td class="fa-wk">${faMatch(p)}</td>
       <td class="fa-srk"${sn && sn.g ? ` data-hc="szn:${esc(p.sleeperId)}"` : ""}>${sn && sn.g ? `<span class="fa-srk-b" style="--c: var(--${p.pos.toLowerCase()})">${p.pos}${sn.rank}</span>` : `<span class="muted">—</span>`}</td>
@@ -18166,6 +18166,64 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     const w = Object.values(d.schedule).map(rows => (rows.find(r => r[4] == null) || [Infinity])[0]);
     const m = Math.min(...w); return isFinite(m) ? m : null;
   }
+  /* The upcoming week (Alan, Dec 8, UI/UX audit M12: "once 1am hits on Tuesdays we should move over to the next week").
+     The week the forward-looking views open on: the board's Week column, My Team's This week, the Waiver Wire, the
+     player card's This week, and the week Matchups and Rosters start on. A week is over at 1:00 AM ET on the Tuesday
+     after its last scheduled game (the day after, for a Tuesday or Wednesday game), from the NFL schedule alone:
+     it doesn't wait for the last scores to reach our stats file (currentWeek) or for Sleeper to move its display
+     week, which stays on the finished week until midweek. Never behind currentWeek(): scores that are all in before
+     then already move on. It is NOT the scoring week: points, records, playoff odds and "the week being played" keep
+     currentWeek() / Sleeper's week, and the finished week stays one choice back in every week menu. */
+  const UPW = { key: "", ends: [] };
+  let UPW_SEEN = null;
+  function upcomingWeek(nowMs) {
+    const cur = currentWeek(), d = statsCache[STATS_SEASONS[0]]; if (cur == null || !d || !d.schedule) return cur;
+    if (UPW.key !== d.updated) {
+      const last = new Map(), kick = new Map();   // week → its last game date, and its latest kickoff
+      Object.values(d.schedule).forEach(rows => rows.forEach(r => { if (!r[3]) return;
+        if (!last.has(r[0]) || r[3] > last.get(r[0])) last.set(r[0], r[3]);
+        const k = etMs(r[3], r[6] || "13:00"); if (!(kick.get(r[0]) >= k)) kick.set(r[0], k); }));
+      UPW.ends = [...last].sort((a, b) => a[0] - b[0]).map(([w, date]) => {
+        const [y, m, dd] = date.split("-").map(Number), dow = new Date(Date.UTC(y, m - 1, dd)).getUTCDay();   // 0 Sun … 2 Tue
+        const add = dow === 2 || dow === 3 ? 1 : ((2 - dow + 7) % 7 || 7);
+        // an unusually late kickoff: never roll over while the week's last game can still be on (kickoff + 4h30)
+        return [w, Math.max(etMs(new Date(Date.UTC(y, m - 1, dd + add)).toISOString().slice(0, 10), "01:00"), (kick.get(w) || 0) + 4.5 * 3600e3)];
+      });
+      UPW.key = d.updated;
+    }
+    const now = nowMs ?? Date.now(), open = UPW.ends.find(e => now < e[1]), up = Math.max(cur, open ? open[0] : cur);
+    if (nowMs == null && UPW_SEEN == null) UPW_SEEN = up;   // what this page first drew with (upwWatch)
+    return up;
+  }
+  // a league's upcoming week: Sleeper's week, or ours once the 1 AM Tuesday rule has moved on (Sleeper's display week lags until midweek)
+  const mxUpcomingWeek = d => Math.max(mxCurrentWeek(d), upcomingWeek() || 0);
+  /* A tab left open across the rollover moves on by itself: once a minute (and when the tab is shown again) the
+     upcoming week is read again, and when it has changed the open view is redrawn. Matchups and Rosters follow only
+     while they are on the week they opened on: a week picked by hand (LT.mPick / LT.rPick) stays selected. */
+  function upwWatch() {
+    if (document.hidden) return;
+    const w = upcomingWeek(); if (w == null) return;
+    const was = UPW_SEEN;
+    if (was == null) { UPW_SEEN = w; return; }
+    if (was === w) return;
+    // never under the editor's hands: a drag, unsaved ranking edits, a publish in flight, an open prompt or a field
+    // being typed in all postpone the redraw to a later minute (anything the user does meanwhile draws the new week anyway)
+    let held = false;
+    try { const ae = document.activeElement;
+      held = !!drag || !!dragPending || editor.saving || changedRows().length > 0 || !!document.querySelector("dialog[open]:not(#player-modal)")
+        || !!(ae && /^(INPUT|TEXTAREA)$/.test(ae.tagName) && ae.id !== "rk-search"); } catch (e) {}
+    if (held) return;
+    UPW_SEEN = w;
+    try {
+      wkWeekOptions();   // the Week menu's "now"
+      if (!LT.mPick) LT.mWeek = 0;
+      if (!LT.rPick) LT.rWeek = 0;
+      ({ myteam: renderMyTeam, league: renderLeague, trade: renderTrade, rankings: renderRankings }[currentTab] || (() => {}))();
+      if ($("player-modal").open) renderPlayer();
+    } catch (e) { console.warn("week rollover redraw", e); }
+  }
+  setInterval(upwWatch, 60e3);
+  document.addEventListener("visibilitychange", upwWatch);
   /* Defense vs position: what each NFL defense has allowed to a position this season, in the current
      scoring, all ranked 1 = softest: fantasy points allowed per game, points per opportunity (QB dropbacks
      + runs, RB carries + targets, WR/TE targets), and from play-by-play (runs for RBs, dropbacks for the
@@ -18689,7 +18747,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   // This week: opponent, kickoff, lines, the opponent's defense vs his position and a matchup grade
   function thisWeekCard(info, inHeader = false) {
     if (!info.team) return "";
-    const wk = currentWeek(), g = nflGameState(info.team, wk), bye = g.kind === "bye";
+    const wk = upcomingWeek(), g = nflGameState(info.team, wk), bye = g.kind === "bye";
     // this week's game whatever its state; on a bye, the card previews his next game
     const ng = g.kind === "upcoming" || g.kind === "live" || g.kind === "final" ? { ...g, opp: g.oppTeam } : nextGame(info.team);
     if (!ng) return `<div class="tw-card"><p class="tw-none">No games left on ${esc(info.team)}'s schedule.</p></div>`;
@@ -18801,8 +18859,9 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     return { week: I.week, daily, undated, day, rows: I.teams[team].map(r => ({ name: at(r, "name"), pos: at(r, "pos"), sid: at(r, "sid"), status: at(r, "status"),
       practice: at(r, "practice"), injury: injuryText(at(r, "injury")), wed: at(r, "wed"), thu: at(r, "thu"), fri: at(r, "fri"), daily, undated })) };
   }
-  // The game the team's report would be for: its next unplayed game (a live game counts until its score is in)
-  const reportWeek = team => { const g = team && nextGame(team); return g ? g.week : null; };
+  // The game the team's report would be for: its next unplayed game (a live game counts until its score is in), and
+  // never a week the 1 AM Tuesday rollover has already left: last week's report isn't current while a late score is missing (M12)
+  const reportWeek = team => { if (!team) return null; const up = upcomingWeek() || 0, g = teamGames(STATS_SEASONS[0], team).find(r => r[4] == null && r[0] >= up); return g ? g[0] : null; };
   // His team's report for that game, or null (no report yet this week, or only last week's)
   function currentReport(team) {
     const rep = team && injuryReport(team), wk = reportWeek(team);
@@ -22366,6 +22425,9 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   /* The editor's own functions for the tests (SPM.edit): only when a test sets window.__SPM_TEST_HOOKS before the page
      loads. Visitors never get them; they can only change this browser's unsaved draft, like the arrows. */
   // One player's weekly outlook, read only (tests and the console): kind, expected and conditional points, role multiplier
+  // read-only: the scoring week and the upcoming week (M12), optionally at another moment (tests/upcoming_week_check.py)
+  SPM.weekNow = ms => ({ current: currentWeek(), upcoming: upcomingWeek(ms) });
+  SPM.reportNow = team => { const c = currentReport(team), o = priorReport(team); return { week: reportWeek(team), current: c ? c.week : null, prior: o ? o.week : null }; };   // which practice report a team's views treat as current (tests)
   SPM.weekOutlookOf = async (sid, week) => {
     await loadStatic(); await Promise.all(STATS_SEASONS.slice(0, 2).map(loadSeason));
     const p = players.find(x => x.sleeperId === String(sid)), sp = slPlayers && slPlayers[sid];
