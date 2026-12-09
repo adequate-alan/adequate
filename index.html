@@ -7407,6 +7407,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   /* ---------- Tabs ---------- */
   const tabs = { rankings: $("tab-rankings"), myteam: $("tab-myteam"), league: $("tab-league"), finder: $("tab-finder"), trade: $("tab-trade") };
   let currentTab = "rankings", tradeStale = false;
+  const tabScroll = {};   // page scroll position of each section when it was last left
   const NEEDS_LEAGUE = {
     myteam: ["Connect a league to see your team", "My Team shows your roster's value in your league's format, your weekly starters, and where a trade or pickup would help most."],
     league: ["Connect a league to see your league", "League has power rankings, standings, matchups, playoff scenarios, every roster, transactions and the waiver wire."],
@@ -7414,6 +7415,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   };
   const viewStale = new Set();
   function showTab(name) {
+    tabScroll[currentTab] = window.scrollY;   // each section remembers where it was left (see the tab clicks below); read before any panel is hidden, which shortens the page
     if (name === "fa") { name = "league"; try { LT.sub = "fa"; } catch (e) { window.spmWantFA = true; } }   // Free Agents lives in League now (old #fa links; LT may not exist yet at start-up)
     if (!tabs[name] || tabs[name].hidden) name = "rankings";
     // C1: the league tabs are always in the nav; without a league they open a short "what it does + Connect" panel
@@ -7463,8 +7465,27 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     }
     if (name === "finder" && !noLeague && typeof renderFinder === "function") renderFinder();
   }
+  /* Section memory (Alan, Dec 9, mobile navigation exploration): the five sections share one page scroll, so a visit to
+     Trade used to lose your place on Rankings. A tab click now returns to where that section was left (the top on a
+     first visit), and a click on the section already open returns to its top. Only the header tabs do this: a link that
+     opens a section for a purpose (Analyze trade, Find trades, a deep link) still places the page itself. */
+  // A section just shown can take a few frames to reach its full height (the board's off-screen rows are laid out
+  // lazily), so the position is put back again until it holds; it stops at once if the visitor scrolls or taps.
+  let tabScrollRaf = 0;
+  function restoreTabScroll(top) {
+    cancelAnimationFrame(tabScrollRaf);
+    let frames = 0;
+    const stop = () => { cancelAnimationFrame(tabScrollRaf); ["wheel", "touchstart", "keydown", "pointerdown"].forEach(t => window.removeEventListener(t, stop, true)); };
+    const step = () => { window.scrollTo(0, top); if (Math.abs(window.scrollY - top) > 1 && ++frames < 20) tabScrollRaf = requestAnimationFrame(step); else stop(); };
+    ["wheel", "touchstart", "keydown", "pointerdown"].forEach(t => window.addEventListener(t, stop, { capture: true, passive: true }));
+    step();
+  }
   for (const [k, btn] of Object.entries(tabs)) {
-    btn.addEventListener("click", () => { showTab(k); history.replaceState(null, "", "#" + k); });
+    btn.addEventListener("click", () => {
+      if (k === currentTab) { window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); return; }
+      showTab(k); history.replaceState(null, "", "#" + k);
+      restoreTabScroll(tabScroll[currentTab] || 0);
+    });
   }
   $("nl-connect").addEventListener("click", () => $("sl-connect").click());
   window.addEventListener("hashchange", () => showTab((location.hash || "#rankings").slice(1)));
