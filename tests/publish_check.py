@@ -204,7 +204,7 @@ with sync_playwright() as p:
     ui = roomy(pg, 49, -1); up = board[ui]["name"]; up_above = board[ui - 1]["name"]; ru, ra = str(ui + 1), str(ui)
     publish_step("Move up", lambda: arrow(pg, up, -1),
                  lambda ch: any(v.get("rank") == (ru, ra) for v in ch.values()) and any(v.get("rank") == (ra, ru) for v in ch.values()) and len(ch) == 2)
-    all_tab(pg); board = rows(pg); di = roomy(pg, 79, 1); down = board[di]["name"]; rd, rb = str(di + 1), str(di + 2)
+    all_tab(pg); board = rows(pg); di = roomy(pg, 79, 1); down = board[di]["name"]; down_below = board[di + 1]["name"]; rd, rb = str(di + 1), str(di + 2)
     publish_step("Move down", lambda: arrow(pg, down, 1),
                  lambda ch: any(v.get("rank") == (rd, rb) for v in ch.values()) and any(v.get("rank") == (rb, rd) for v in ch.values()) and len(ch) == 2)
     # tier change: in the WR tab, the first player of a lower tier moves up into the tier above
@@ -223,7 +223,10 @@ with sync_playwright() as p:
     # 3. reopen the editor: the reload is served from the repository
     pg.reload(); pg.wait_for_selector("#rank-body tr.player"); pg.wait_for_timeout(1500); all_tab(pg)
     after_rows = rows(pg); names = [r["name"] for r in after_rows]
-    ok(names.index(up) == ui - 1 and names.index(up_above) == ui and names.index(down) == di + 1, f"Reload shows the published board ({up} #{ui}, {down} #{di + 2})")
+    # the two movers are read against the player each passed, not at fixed ranks: the tier change and the typed value published
+    # after them may reprice a player across those ranks on the live board (Week 14: Parker Washington #53 -> #42 passed both)
+    ok(names.index(up) + 1 == names.index(up_above) and names.index(down_below) + 1 == names.index(down),
+       f"Reload shows the published board ({up} above {up_above}, {down} below {down_below})")
     vrow = next(r for r in after_rows if r["name"] == vp["name"])
     ok(vrow["v"] == newv, f"Reload shows the published value ({vp['name']} {vrow['v']})")
     ok(pg.inner_text("#eb-count").strip() == "All saved" and pg.evaluate("() => document.getElementById('eb-local').hidden") and not local_edits(pg), "Reopened editor: nothing unsaved or unpublished")
