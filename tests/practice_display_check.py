@@ -173,7 +173,7 @@ with sync_playwright() as p:
     VALS = """() => [...document.querySelectorAll('#rank-body tr.player')].slice(0, 80).map(tr => tr.querySelector('.pl-name').textContent.trim() + '|' + tr.querySelector('td.rk').textContent.trim() + '|' + (tr.querySelector('.val') ? tr.querySelector('.val').textContent.trim() : ''))"""
     STATE = """() => ({ hash: location.hash, league: (JSON.parse(localStorage.getItem('spm_sleeper') || 'null') || {}).activeId,
       chip: (document.querySelector('#league-ui, .league-chip') || {}).textContent || '',
-      open: document.getElementById('player-modal').open, tab: (document.querySelector('#player-body [data-pp-tab][aria-selected=true]') || {}).dataset?.ppTab || '',
+      open: document.getElementById('player-modal').open, tab: (document.querySelector('#player-body [data-pp-tab][aria-selected=true], #player-body .pp-sheet [data-pp-tab][aria-current=true]') || {}).dataset?.ppTab || '',
       name: (document.querySelector('#player-body .pm-name, #player-body h2') || {}).textContent || '' })"""
 
     def open_tab(clock, sid):

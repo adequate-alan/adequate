@@ -160,6 +160,7 @@ with sync_playwright() as p:
     errs = []
     pg = br.new_page(viewport={"width": 1440, "height": 1000})
     freeze(pg, FRIDAY)
+    pg.add_init_script("window.__SPM_TF_OPEN = true")   # Trade Finder filters unfolded (H9): this suite drives the controls directly
     pg.on("pageerror", lambda e: errs.append(str(e)))
     pg.route("https://api.sleeper.app/**", sleeper)
     pg.route(re.compile(r"https://(sleepercdn\.com|a\.espncdn\.com)/.*"), lambda r: r.abort())
@@ -503,7 +504,7 @@ with sync_playwright() as p:
     for v in pv:
         pg.evaluate(f"() => {{ const s = document.getElementById('tf-player'); s.value = '{v}'; s.dispatchEvent(new Event('change', {{bubbles:true}})); }}"); pg.wait_for_timeout(300)
         for i, c in enumerate(pg.locator(".tf-card:not(.tf3)").all()):
-            d, size = c.locator(".tf-diff").inner_text(), c.locator(".tf-size").get_attribute("title")
+            d, size = re.sub(r"\s+", " ", c.locator(".tf-diff").text_content()), c.locator(".tf-size").get_attribute("title")   # text_content: on the compact card (H9) the second reading is in the header for screen readers and visible in Details
             if "package-adjusted" in d.lower():
                 named += 1
                 dec = c.locator(".tf-dec").inner_text()
@@ -745,6 +746,7 @@ with sync_playwright() as p:
     freeze(pg2, SUNDAY)
     pg2.route("https://api.sleeper.app/**", sleeper)
     pg2.route(re.compile(r"https://(sleepercdn\.com|a\.espncdn\.com)/.*"), lambda r: r.abort())
+    pg2.add_init_script("window.__SPM_TF_OPEN = true")
     pg2.add_init_script("window.__SPM_TEST_HOOKS = true;")   # read-only hooks (SPM.roomSlots)
     pg2.add_init_script(f"if (!sessionStorage.getItem('t')) {{ sessionStorage.setItem('t', '1'); localStorage.setItem('spm_sleeper', {json.dumps(saved)}); }}")
     pg2.goto(f"http://127.0.0.1:{port}/#league"); pg2.wait_for_timeout(2500)
@@ -791,7 +793,7 @@ with sync_playwright() as p:
     pg.evaluate(f"() => document.querySelector('[data-player=\"{qb['sleeper_id']}\"]').click()"); pg.wait_for_timeout(800)
     tabs_pm = [t.strip() for t in pg.locator("#player-modal [data-pp-tab], #player-modal .pp-tabs button").all_inner_texts()]
     ok("Depth Chart" in tabs_pm and tabs_pm.index("Depth Chart") == tabs_pm.index("Practice Report") - 1, f"Player modal has a Depth Chart tab before Practice Report: {tabs_pm}")
-    pg.locator("#player-modal button", has_text="Depth Chart").first.click(); pg.wait_for_timeout(800)
+    pg.evaluate("() => document.querySelector('#player-modal [data-pp-tab=depth]').click()")   # under More in the drawer (H11); pg.wait_for_timeout(800)
     body = pg.inner_text("#player-modal")
     ok("2nd on the depth chart" in body and "Behind Backup Starter" in body, "Depth chart: his slot and who's ahead of him")
     ok(pg.locator("#player-modal .dc-me").count() == 1 and "Big Tackle" not in body and "Corner One" not in body, "Offense by default with him highlighted; line and defense hidden")

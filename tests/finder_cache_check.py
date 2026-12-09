@@ -28,7 +28,7 @@ def ok(cond, msg):
     print(("PASS " if cond else "FAIL ") + msg)
     if not cond: failures.append(msg)
 
-INIT = "window.__SPM_TEST_HOOKS = true; window.__SPM_TF_VERIFY = true;"
+INIT = "window.__SPM_TEST_HOOKS = true; window.__SPM_TF_VERIFY = true; window.__SPM_TF_OPEN = true;"   # TF_OPEN: filters unfolded (H9), the suite drives the controls directly
 # player photos are left out: an <img> removes itself when the photo host is blocked, as it is here
 HTML = "(document.getElementById('tf-lead').innerHTML + '\\n' + document.getElementById('tf-body').innerHTML).replace(/<img[^>]*>/g, '')"
 DRAWN = "() => " + HTML

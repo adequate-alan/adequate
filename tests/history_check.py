@@ -166,7 +166,7 @@ with sync_playwright() as p:
     def history_tab(name):
         pg.keyboard.press("Escape"); pg.wait_for_timeout(200)
         pg.locator("#rank-body tr.player .pl-name", has_text=name).first.click(); pg.wait_for_timeout(700)
-        pg.click("[data-pp-tab=history]"); pg.wait_for_timeout(500)
+        pg.evaluate("() => document.querySelector('#player-body [data-pp-tab=history]').click()"); pg.wait_for_timeout(500)
         return pg.locator("dialog.pm[open] .gl-table").first
     t = history_tab("CeeDee Lamb")
     ok("Rank changed: #7 → #8" in t.inner_text() and "Rank changed: #8 → #7" in t.inner_text(), "CeeDee's rows read 'Rank changed: #7 → #8' / '#8 → #7'")

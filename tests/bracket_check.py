@@ -225,7 +225,7 @@ with sync_playwright() as p:
         ok(B["title"] == "If the playoffs started today" and B["lede"].startswith("Hypothetical"), f"{spots} teams: labelled hypothetical ({B['lede']!r})")
         ok(B["rule"].endswith("seeded by record, ties by points for"), f"{spots} teams: rule without divisions ({B['rule']!r})")
         ok("Standard bracket" in B["src"], f"{spots} teams: source line names the standard bracket")
-        ok(pg.locator('.st-view [data-st-view]').all_text_contents() == ["Table", "Bracket", "Scenarios"], "no divisions: Table / Bracket toggle")
+        ok(pg.locator('.st-view [data-st-view]').all_text_contents() == ["Table", "Bracket", "Scenarios", "What-if"], "no divisions: Table / Bracket / Scenarios / What-if toggle")
         ok(B["huntCols"] == ["Team", "Record", "PF", "Path to a spot", "Playoff odds"] and len(B["hunt"]) == 12 - spots, f"{spots} teams: In the hunt without a Division column, {len(B['hunt'])} teams ({B['huntCols']})")
         if spots == 6:
             cards = dict(B["cards"])
@@ -255,7 +255,7 @@ with sync_playwright() as p:
     ok(not B2["third"] and not B2["place"], "switch: no placement games carried over from L1's Sleeper bracket")
     seeds2 = sorted(int(s["seed"]) for c in B2["cols"] for g in c["games"] for s in g if s["rid"])
     ok(seeds2 == [1, 2, 3, 4], f"switch: L2's four seeds only ({seeds2})")
-    ok(pg.locator('.st-view [data-st-view]').all_text_contents() == ["Table", "Bracket", "Scenarios"], "switch: no By division toggle in L2")
+    ok(pg.locator('.st-view [data-st-view]').all_text_contents() == ["Table", "Bracket", "Scenarios", "What-if"], "switch: no By division toggle in L2")
     ok("My Team L2-2" in dict(B2["cards"]).get("Your team", ""), "switch: your team is L2's")
     pg.close()
 
