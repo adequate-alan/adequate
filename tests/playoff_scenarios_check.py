@@ -144,6 +144,13 @@ L1_REC = {1: (8, 1, 1247.7, 2), 2: (7, 2, 1293.9, 3), 3: (5, 4, 1181.2, 3), 4: (
           11: (3, 6, 1123.3, 1), 12: (1, 8, 1067.5, 1)}
 # one week left (playoff_week_start 11): team 7 (4-5) plays team 8 (5-4, sixth) and trails it by 49.50 points for
 L3_REC = {i: (8, 1, 1400 - i, 0) if i <= 5 else (5, 4, 1200.0, 0) if i == 8 else (4, 5, 1150.5, 0) if i == 7 else (1, 8, 1000 - i, 0) for i in range(1, 13)}
+# a few ranked players' Sleeper ids from the board (different rows, so one team's bye can't empty the list)
+def _starters():
+    import csv, io
+    src = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
+    blk = re.search(r"(player,[^\n]*sleeper_id[^\n]*\n(?:[^\n]+\n){12})", src).group(1)
+    return [r["sleeper_id"] for r in csv.DictReader(io.StringIO(blk)) if r.get("sleeper_id")][:10]
+STARTERS = _starters()
 L2_REC = {i: (9 - (i + 1) // 2, (i + 1) // 2, 1300 - 10 * i, 0) for i in range(1, 13)}
 
 def league(lid, rec, divs=None, spots=6, start=12, me=11):
@@ -165,7 +172,7 @@ with sync_playwright() as p:
     kw = {"executable_path": os.environ["CHROMIUM"]} if os.environ.get("CHROMIUM") else {}
     br = p.chromium.launch(**kw); errs = []
 
-    def page(datas, theme="dark", width=1440):
+    def page(datas, theme="dark", width=1440, starters=()):
         all_ = {x[0]["league_id"]: x for x in datas}; lid = datas[0][0]["league_id"]
         SL = {"source": "sleeper", "username": "u1", "userId": "u1", "displayName": "u1", "season": "2026",
               "leagues": [{"id": k, "name": v[0]["name"], "season": "2026", "status": "in_season", "format": ""} for k, v in all_.items()],
@@ -180,7 +187,7 @@ with sync_playwright() as p:
                 w = int(mw.group(2)); ids = [r["roster_id"] for r in all_[mw.group(1)][2]]
                 rot = [ids[0]] + (ids[1:][-(w % (len(ids) - 1)):] + ids[1:][:-(w % (len(ids) - 1))] if w % (len(ids) - 1) else ids[1:])
                 half = len(rot) // 2
-                body = [{"roster_id": rid, "matchup_id": k + 1, "points": 0, "starters": []} for k in range(half) for rid in (rot[k], rot[-1 - k])]
+                body = [{"roster_id": rid, "matchup_id": k + 1, "points": 0, "starters": list(starters)} for k in range(half) for rid in (rot[k], rot[-1 - k])]
             elif m and m.group(2) == "/winners_bracket": return route.fulfill(status=404, body="null")
             elif m: body = all_[m.group(1)][{None: 0, "/users": 1, "/rosters": 2}[m.group(2)]]
             elif path == "/state/nfl": body = {"season": "2026", "week": 10, "display_week": 10, "season_type": "regular"}
@@ -345,6 +352,9 @@ with sync_playwright() as p:
             # or covered by a listed path that needs only some of the same results (and no other points condition)
             miss = pg.evaluate(PATHS_JS)
             ok(miss["n"] > 20 and not miss["missing"], f"{tag}: all {miss['n']} engine paths shown ({miss['listed']} listed, {miss['covered']} covered by a simpler listed path; missing {miss['missing'][:3]})")
+            # a path that needs no game result says so (it holds under every result, ties included); one that needs results never does
+            nr = pg.evaluate("""() => [...document.querySelectorAll('[data-ps-path]')].filter(e => !e.classList.contains('out')).map(e => [+e.dataset.psPath.split('|')[3], /Any results this week/.test(e.textContent) && /ties included/.test(e.textContent)])""")
+            ok(nr and all((care == 0) == said for care, said in nr), f"{tag}: paths with no required result are worded as such ({sum(1 for c, _ in nr if c == 0)} of {len(nr)})")
             # the other ways open in place, without moving the page
             mb = pg.locator(".ps-more[aria-expanded='false']").first
             if mb.count():
@@ -458,7 +468,28 @@ with sync_playwright() as p:
         ok(miss["n"] >= 2 and not miss["missing"], f"final week {theme} {width}: all {miss['n']} engine paths shown (missing {miss['missing'][:3]})")
         ok(pg.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth"), f"final week {theme} {width}: fits without sideways scroll")
         if SHOTS: mine.screenshot(path=f"{SHOTS}/final_week_mine_{theme}_{width}.png")
+        if theme == "dark":
+            # the league's own tiebreaker: no points-for requirement is presented as decisive, anywhere on the page
+            pg.click("[data-ps-rules]"); pg.click('[data-ps-tb="custom"]'); pg.wait_for_timeout(300)
+            pg.wait_for_function("!document.querySelector('.ps-busy') && document.querySelector('.ps-card')", timeout=20000)
+            g = " ".join(pg.inner_text(".ps-wrap").split()); t = " ".join(pg.locator(".ps-card.mine").inner_text().split())
+            labels = set(pg.eval_on_selector_all(".ps-path-k", "els => els.map(e => e.textContent)"))
+            ok(labels <= {"Guaranteed", "Depends on the tiebreaker"} and "Depends on the tiebreaker" in labels, f"custom tiebreaker: paths say Depends on the tiebreaker ({labels})")
+            ok(pg.locator(".ps-req-n, .ps-path.solo").count() == 0 and not re.search(r"points-for (deficit|lead|tiebreaker)|by at least|Outscore|Stay ahead of", g), f"custom tiebreaker: no points-for figure or requirement ({t[:260]!r})")
+            ok("You also need the league's own tiebreaker" in t and "Win the league's own tiebreaker" in t and "isn't worked out here" in g, f"custom tiebreaker: says the league's tiebreaker decides and isn't resolved ({t[:260]!r})")
+            miss = pg.evaluate(PATHS_JS)
+            ok(miss["n"] >= 2 and not miss["missing"], f"custom tiebreaker: all {miss['n']} engine paths shown (missing {miss['missing'][:3]})")
         pg.close()
+    # under way at 0-0: the starters' NFL games have kicked off (week 10 is long over on the schedule) but no points are in.
+    # The one-sentence form is for a matchup that hasn't started; here the rows stay separate and say the gap is live
+    pg = page([league("L3", L3_REC, None, start=11, me=7)], starters=STARTERS)
+    pg.click('.st-view [data-ps-mode="scen"]'); pg.wait_for_selector(".ps-card", timeout=20000)
+    st = pg.evaluate("(() => { const b = SPM.psState(); return b.inp.games.filter(g => !g.final).map(g => [g.started, g.pa, g.pb]); })()")
+    ok(st and all(x[0] is True and not x[1] and not x[2] for x in st), f"0-0 under way: games count as started with no points ({st[:2]})")
+    t = " ".join(pg.locator(".ps-card.mine").inner_text().split())
+    ok(pg.locator(".ps-card.mine .ps-path.solo").count() == 0 and "by at least" not in t, f"0-0 under way: no pre-kickoff sentence ({t[:200]!r})")
+    ok(re.search(r"Beat Team L3-8 .*Outscore Team L3-8 from here .*live scores included", t), f"0-0 under way: separate rows, gap marked live ({t[:260]!r})")
+    pg.close()
     ok(not errs, f"no page errors ({errs[:3]})")
     br.close()
 srv.shutdown()

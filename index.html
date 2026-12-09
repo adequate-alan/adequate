@@ -16058,11 +16058,14 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       // final only when every starter's NFL game is over (needs the NFL schedule; never assumed without it)
       const sids = [A, B].flatMap(m => (m.starters || []).map(String).filter(s => s && s !== "0"));
       const final = stats && (pa || pb) && sids.length && sids.every(s => { const k = nflGameState(rosterEntry(s, map).team, w).kind; return k === "final" || k === "bye"; });
+      // under way: a starter's NFL game has kicked off (by the schedule) or points are on the board. A matchup can be
+      // live at 0-0, so the score alone never says "not started" (Alan, Dec 9); display only, the engine doesn't read it
+      const started = !!(pa || pb) || sids.some(s => { const k = nflGameState(rosterEntry(s, map).team, w).kind; return k === "live" || k === "final"; });
       const key = `${w}:${A.roster_id}-${B.roster_id}`, pick = !final && picks ? picks[key] : null;
       const a = ix.get(A.roster_id), b = ix.get(B.roster_id);
       teams[a].pf += pa; teams[b].pf += pb;
       if (!final) { busy.add(a); busy.add(b); }
-      return { a, b, wk: w, mid, key, pa, pb, final: !!final, pick: pick || null, res: final ? (pa > pb ? "a" : pb > pa ? "b" : "t") : pick || null };
+      return { a, b, wk: w, mid, key, pa, pb, final: !!final, started, pick: pick || null, res: final ? (pa > pb ? "a" : pb > pa ? "b" : "t") : pick || null };
     });
     teams.forEach((t, i) => { t.done = !busy.has(i); });
     return { teams, games, rules: { spots: R.spots, divs: R.divs ? R.divs.map(x => x.id) : null, byes: R.byes, tb: R.tb }, budget: 1594323 };
@@ -16205,7 +16208,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     const T = inp.teams, nm = esc(LG.teams.find(t => t.rosterId === T[j].id).name), lead = Math.round((T[x].pf - T[j].pf) * 100) / 100;
     const left = i => inp.games.filter(g => !g.final && (g.a === i || g.b === i)), lx = left(x), lj = left(j);
     const one = new Set(lx.concat(lj).map(g => g.wk)).size <= 1, when = one ? "this week" : "over the games left";
-    const live = lx.concat(lj).some(g => g.pa || g.pb);
+    const live = lx.concat(lj).some(g => g.started || g.pa || g.pb);
     if (lead > 0) return { t: `Stay ahead of <b>${nm}</b> on total points`, n: psPts(lead), u: "pts ahead", sub: live ? "Current points-for lead, live scores included" : "Current points-for lead" };
     const need = psPts(-lead + 0.01), gap = lead ? `Current points-for deficit: ${psPts(-lead)}` : "Level on points for now";
     if (live) return { t: lj.length ? `Outscore <b>${nm}</b> from here` : `Score enough from here to pass <b>${nm}</b>`, n: need + "+", u: lj.length ? "pts margin" : "pts", sub: `${gap} (live scores included)` };
@@ -16215,7 +16218,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   }
   // one path as a short checklist. kind: "sure" (guaranteed), "pf" (depends on points), "out" (elimination)
   function psPathHtml(P, res, inp, x, o = {}) {
-    const cb = P.cb, nm = i => esc(LG.teams.find(t => t.rosterId === inp.teams[i].id).name), rows = [];
+    const cb = P.cb, nm = i => esc(LG.teams.find(t => t.rosterId === inp.teams[i].id).name), rows = [], custom = inp.rules.tb === "custom";
     res.wkGames.forEach((gi, p) => {
       if (!(cb.care >> p & 1)) return;
       const g = inp.games[gi], bW = cb.val >> p & 1, win = bW ? g.b : g.a, lose = bW ? g.a : g.b;
@@ -16223,8 +16226,12 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       else if (lose === x) rows.push({ g: 0, t: `Lose to <b>${nm(win)}</b>` });
       else rows.push({ g: 1, t: `<b>${nm(win)}</b> beats ${nm(lose)}` });
     });
+    // no game result needed: the engine's combination holds under every result of this week's games, ties included
+    if (!rows.length && P.kind !== "out") rows.push({ g: 1, k: "Results", t: `Any results this week`, sub: P.kind === "pf" ? `Whatever happens in this week's games, ties included, it comes down to ${custom ? "the tiebreaker" : "the points below"}` : "Holds whatever happens in this week's games, ties included" });
     if (P.kind === "pf") {
-      if (cb.vs && cb.vs.length) cb.vs.forEach(j => {
+      // the league's own tiebreaker isn't resolved here: never a points-for figure, only that the tiebreak decides
+      if (custom) rows.push({ g: 2, k: "Tiebreak", t: `Win the league's own tiebreaker`, sub: "This league is set to its own tiebreaker, which isn't worked out here, so points for may not decide it" });
+      else if (cb.vs && cb.vs.length) cb.vs.forEach(j => {
         const q = psGapReq(inp, x, j), own = q.h2h && rows.find(r => r.g === 0 && r.beat === j);
         // he plays the team he has to outscore: one sentence says both ("Beat X by at least 66.47 points this week")
         if (own) Object.assign(own, { t: `Beat <b>${q.h2h.nm}</b> by at least`, n: q.h2h.n, u: "points this week", sub: q.sub, h2h: 1 });
@@ -16232,13 +16239,12 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       });
       else rows.push({ g: 2, t: `Win the points-for tiebreaker`, sub: `Who ${o.mine ? "you need" : "it needs"} to outscore, and by how much, depends on the other results` });
     }
-    if (!rows.length) rows.push({ g: 1, t: `Any win or loss this week`, sub: "Only a tied game could stop it" });
     rows.sort((a, b) => a.g - b.g);
     const K = [o.mine ? "You" : "Own game", "Needs help", "Points"];
     const key = `${psRid(inp, x)}|${o.goal}|${P.kind}|${cb.care}|${cb.val}|${cb.vs ? cb.vs.join(".") : P.kind === "pf" ? "any" : ""}`;
-    const lab = P.kind === "out" ? "" : `<p class="ps-path-k ${P.kind === "sure" ? "g" : "p"}">${P.kind === "sure" ? "Guaranteed" : "Depends on points"}</p>`;
+    const lab = P.kind === "out" ? "" : `<p class="ps-path-k ${P.kind === "sure" ? "g" : "p"}">${P.kind === "sure" ? "Guaranteed" : custom ? "Depends on the tiebreaker" : "Depends on points"}</p>`;
     const solo = rows.length === 1 && rows[0].h2h;
-    return `<div class="ps-path ${P.kind}${solo ? " solo" : ""}" data-ps-path="${esc(key)}"${o.also ? ` data-ps-also="dv"` : ""}>${lab}<ul class="ps-reqs">${rows.map((r, i) => `<li class="ps-req g${r.g}"><span class="ps-req-k">${i && rows[i - 1].g === r.g ? `<span class="sr-only">${K[r.g]}</span>` : K[r.g]}</span><span class="ps-req-t">${r.t}${r.sub && !solo ? `<small>${r.sub}</small>` : ""}</span>${r.n ? `<span class="ps-req-n">${r.n}<small>${r.u}</small></span>` : ""}${r.sub && solo ? `<small class="ps-req-s">${r.sub}</small>` : ""}</li>`).join("")}</ul>${o.also ? `<p class="ps-also">${BR_CROWN}<span>Also clinches ${o.also}</span></p>` : ""}</div>`;
+    return `<div class="ps-path ${P.kind}${solo ? " solo" : ""}" data-ps-path="${esc(key)}"${o.also ? ` data-ps-also="dv"` : ""}>${lab}<ul class="ps-reqs">${rows.map((r, i) => `<li class="ps-req g${r.g}"><span class="ps-req-k">${i && rows[i - 1].g === r.g ? `<span class="sr-only">${r.k || K[r.g]}</span>` : r.k || K[r.g]}</span><span class="ps-req-t">${r.t}${r.sub && !solo ? `<small>${r.sub}</small>` : ""}</span>${r.n ? `<span class="ps-req-n">${r.n}<small>${r.u}</small></span>` : ""}${r.sub && solo ? `<small class="ps-req-s">${r.sub}</small>` : ""}</li>`).join("")}</ul>${o.also ? `<p class="ps-also">${BR_CROWN}<span>Also clinches ${o.also}</span></p>` : ""}</div>`;
   }
   // more paths behind one button; stays open across re-renders (PS.open), toggled in place (no re-render, no jump)
   function psMore(key, label, html) {
@@ -16261,7 +16267,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     if (s.po === "c") state = `<p class="ps-state in"><b>Clinched playoffs</b>${done.length > 1 ? `<span class="ps-chips">${done.filter(g => g !== "po").map(g => `<span class="ps-chip"><span class="sr-only">Clinched: </span><span aria-hidden="true">✓ </span>${g === "dv" ? `${esc(dvName || "Division")} title` : g === "bye" ? "First-round bye" : "#1 seed"}</span>`).join("")}</span>` : `<span>A playoff spot is secured, whatever happens from here.</span>`}</p>`;
     else {
       const v = s.destiny === "c" ? (me ? `${win === "win" ? "Win" : "Win out"} and you're in.` : `In with a ${win === "win" ? "win" : "clean finish"}.`)
-        : s.destiny === "pf" ? `A ${win === "win" ? "win" : "clean finish"} alone isn't enough. ${me ? "You also need" : "It also takes"} the points-for tiebreaker.`
+        : s.destiny === "pf" ? `A ${win === "win" ? "win" : "clean finish"} alone isn't enough. ${me ? "You also need" : "It also takes"} ${R.tb === "custom" ? "the league's own tiebreaker" : "the points-for tiebreaker"}.`
         : s.destiny === "o" ? `${me ? "You need" : "Needs"} help even with a ${win === "win" ? "win" : "clean finish"}.` : `No game left: it depends on other results.`;
       state = `<p class="ps-state alive"><b>${sd ? "In playoff position" : "Still alive"}</b><span>${sd ? `Currently the #${sd.seed} seed` : "Outside the playoff field, but a path remains"}. ${v}</span></p>`;
     }
@@ -16298,7 +16304,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       const cc = c && c[g], n = cc ? cc.sure.length + cc.pf.length : 0, ne = cc && (g === "po" || g === "dv") ? cc.elim.filter(cb => g === "po" || !poOut.has(psCubeKey(cb))).length : 0;
       const nNew = cc && g === "dv" ? psPaths(cc, res, inp, x).filter(P => !shownDv.has(P.kind + psCubeKey(P.cb))).length : n;
       if (n && !nNew && !ne) return `<p class="ps-rest-row" data-ps-same="${n}"><span class="ps-rest-n">${SHORT[g]}</span><span class="ps-rest-h">won by the playoff path${n === 1 ? "" : "s"} above</span></p>`;
-      const hint = o.bounds ? "still possible" : n && !nNew ? `same path${n === 1 ? "" : "s"} as the playoffs` : n ? `${n} way${n === 1 ? "" : "s"} this week${cc.sure.length ? "" : ", on points"}` : ne ? "can be lost this week" : "not settled this week";
+      const hint = o.bounds ? "still possible" : n && !nNew ? `same path${n === 1 ? "" : "s"} as the playoffs` : n ? `${n} way${n === 1 ? "" : "s"} this week${cc.sure.length ? "" : R.tb === "custom" ? ", on the tiebreaker" : ", on points"}` : ne ? "can be lost this week" : "not settled this week";
       return n || ne ? psMore(`${id}|${rid}|${g}|goal`, `<span class="ps-rest-n">${SHORT[g]}</span><span class="ps-rest-h">${hint}</span>`, goalHtml(g, false)) : `<p class="ps-rest-row"><span class="ps-rest-n">${SHORT[g]}</span><span class="ps-rest-h">${hint}</span></p>`;
     }).join("")}</div>`;
     // this week's games that matter to this team, with scores and which side helps
@@ -16327,7 +16333,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     const filt = `<div class="ps-filters chips" role="group" aria-label="Show">${chips.map(([v, l]) => `<button class="chip-btn" type="button" data-ps-filter="${v}" aria-pressed="${f === v}">${l}</button>`).join("")}</div>`;
     const cards = order.filter(x => relevant(x, res.st[x], res.cells && res.cells[x])).map(x => psCardHtml(ev, d, inp, res, R, x, { bounds, seedOf, k, mine }));
     const intro = bounds ? `<p class="method-note">With ${left} games left there are too many combinations to list every scenario, so only what the records already prove is shown. The full scenarios open once ${Math.max(1, Math.floor(Math.log(1594323) / Math.log(3)))} or fewer games remain (about the last two weeks).</p>`
-      : `<p class="method-note">Week ${wk} · ${k} game${k === 1 ? "" : "s"} this week${left - k ? `, ${left - k} after it` : ""}. Every path is exact. <b>Guaranteed</b> needs only the results listed; <b>Depends on points</b> also needs the points-for tiebreak, which isn't settled until the games end. Point gaps are Sleeper's scores to the hundredth, so a stat correction can move them.</p>`;
+      : `<p class="method-note">Week ${wk} · ${k} game${k === 1 ? "" : "s"} this week${left - k ? `, ${left - k} after it` : ""}. Every path is exact. <b>Guaranteed</b> needs only the results listed; ${R.tb === "custom" ? `<b>Depends on the tiebreaker</b> also needs this league's own tiebreaker, which isn't worked out here (Playoff rules), so no points requirement is shown as decisive.` : `<b>Depends on points</b> also needs the points-for tiebreak, which isn't settled until the games end. Point gaps are Sleeper's scores to the hundredth, so a stat correction can move them.`}</p>`;
     return note + intro + `<div class="ps-bar">${filt}</div>` + (cards.length ? `<div class="ps-grid">${cards.join("")}</div>` : `<p class="empty-note">No team matches this filter.</p>`);
   }
   // one game under a team's card: both teams, Sleeper's score or the live projection, and who to root for
