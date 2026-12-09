@@ -85,6 +85,33 @@ with sync_playwright() as pw:
             check(f"[{tag}] by mouse, focus is not moved to the toast", pg.evaluate("() => document.activeElement.className") != "toast-act")
             pg.click("#toast .toast-act"); pg.wait_for_timeout(800)
 
+        # an active trade survives Disconnect and Undo: players, the teams picked for each side and a third team (Alan, Dec 8)
+        TR = """() => ({ A: document.querySelectorAll('#roster-A li').length, B: document.querySelectorAll('#roster-B li').length, C: document.querySelectorAll('#roster-C li').length,
+              t: ['A', 'B', 'C'].map(k => document.getElementById('team-' + k).value), three: !document.getElementById('tc-teamC').hidden,
+              names: [...document.querySelectorAll('#roster-A li, #roster-B li, #roster-C li')].map(l => l.innerText.split('\\n').slice(0, 2).join(' ')), v: document.getElementById('verdict-title').textContent.trim() })"""
+        def add(side, name):
+            pg.fill(f"#search-{side}", name); pg.wait_for_timeout(350); pg.locator(f"#results-{side} button").first.click(); pg.wait_for_timeout(250)
+        pg.click("#tab-trade"); pg.wait_for_timeout(700)
+        pg.evaluate("() => { const s = document.getElementById('team-B'); s.value = [...s.options].filter(o => o.value && !o.disabled).slice(-1)[0].value; s.dispatchEvent(new Event('change', { bubbles: true })); }"); pg.wait_for_timeout(500)
+        add("A", "Jaxon Smith-Njigba"); add("B", "Jahmyr Gibbs"); add("B", "Dak Prescott")
+        t0 = pg.evaluate(TR)
+        pg.evaluate(ACT, "disconnect"); pg.wait_for_timeout(400)
+        t1 = pg.evaluate(TR)
+        check(f"[{tag}] Disconnect keeps the trade's players", (t1["A"], t1["B"], t1["names"]) == (t0["A"], t0["B"], t0["names"]) and t0["A"] == 1 and t0["B"] == 2, f"{t0} {t1}")
+        add("A", "Brock Bowers")   # the trade can be changed while disconnected
+        pg.click("#toast .toast-act") if pg.locator("#toast .toast-act").count() else pg.evaluate("() => window.__nope = 1"); pg.wait_for_timeout(1200)
+        t2 = pg.evaluate(TR)
+        check(f"[{tag}] Undo keeps the trade, changes made meanwhile included", t2["A"] == 2 and t2["B"] == 2 and t2["names"][-2:] == t0["names"][-2:], str(t2))
+        check(f"[{tag}] and gives each side its team back", t2["t"][:2] == t0["t"][:2] and pg.evaluate(TAB) == "tab-trade" and "reconnected" in pg.evaluate(TOAST) and "again" not in pg.evaluate(TOAST), f"{t0['t']} -> {t2['t']} · {pg.evaluate(TOAST)}")
+        if width >= 600:
+            pg.click("#add-third"); pg.wait_for_timeout(500)
+            pg.evaluate("() => { const s = document.getElementById('team-C'); const used = ['A', 'B'].map(k => document.getElementById('team-' + k).value); s.value = [...s.options].filter(o => o.value && !o.disabled && !used.includes(o.value))[3].value; s.dispatchEvent(new Event('change', { bubbles: true })); }"); pg.wait_for_timeout(500)
+            t3 = pg.evaluate(TR)
+            pg.evaluate(ACT, "disconnect"); pg.wait_for_timeout(400); pg.click("#toast .toast-act"); pg.wait_for_timeout(1200)
+            t4 = pg.evaluate(TR)
+            check(f"[{tag}] a three-team trade comes back with all three teams and its players", t3["three"] and t4["three"] and t4["t"] == t3["t"] and t4["names"] == t3["names"], f"{t3} -> {t4}")
+        pg.evaluate("() => document.getElementById('clear-btn') && document.getElementById('clear-btn').click()"); pg.wait_for_timeout(300)
+
         # never over a connection made since
         pg.evaluate(ACT, "disconnect"); pg.wait_for_timeout(200)
         pg.evaluate("() => { window.__undo = document.querySelector('#toast .toast-act'); }")

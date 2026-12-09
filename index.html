@@ -13814,6 +13814,9 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   function disconnect(byKey) {
     const d = activeData(), name = d && d.league && d.league.name ? d.league.name : "League";
     const kept = sl ? JSON.stringify(sl) : null, tab = currentTab, own = LG.ownerFilter;
+    // the calculator's team picks live in its selects, which empty with the league: remember them, so Undo gives an
+    // active trade its two (or three) teams back as well as its players (Alan, Dec 8)
+    const picks = ["A", "B", "C"].map(k => [k, $("team-" + k) ? $("team-" + k).value : ""]);
     sl = null; writeSl();
     if (FMT && !comps) loadStatic().then(renderLeagueAll);
     LG.ownerFilter = "all";
@@ -13823,8 +13826,12 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       if (sl) return;
       try { sl = JSON.parse(kept); } catch (e) { return; }
       writeSl(); LG.ownerFilter = own; renderLeagueAll(); syncFmtUrl();
+      let put = false, lost = false;
+      for (const [k, v] of picks) { const el = $("team-" + k); if (!el || !v || el.value === v) continue;
+        if ([...el.options].some(o => o.value === v && !o.disabled)) { el.value = v; put = true; } else lost = true; }
+      if (put) $("team-A").dispatchEvent(new Event("change", { bubbles: true }));
       showTab(tab); history.replaceState(null, "", "#" + tab);   // back where they were, league panel and all
-      toast(`${name} reconnected.`);
+      toast(`${name} reconnected.` + (lost ? " Pick the trade's teams again: one of them couldn't be restored." : ""));
     }, 8000, !!byKey);
     else toast(msg);
     syncFmtUrl();
