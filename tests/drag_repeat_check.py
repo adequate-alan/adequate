@@ -84,7 +84,7 @@ with sync_playwright() as p:
     pg.wait_for_timeout(400)
     pg.fill("#sd-username", "tester"); pg.press("#sd-username", "Enter")
     pg.wait_for_selector("#sd-leagues [data-league='L1']"); pg.locator("#sd-leagues [data-league='L1']").click(); pg.wait_for_timeout(2500)
-    pg.evaluate("() => { const s = JSON.parse(localStorage.getItem('spm_sleeper')); s.view = 'base'; localStorage.setItem('spm_sleeper', JSON.stringify(s)); }")
+    pg.evaluate("() => { const s = JSON.parse(localStorage.getItem('spm_sleeper')); s.view = 'base'; localStorage.setItem('spm_sleeper', JSON.stringify(s)); history.replaceState(null, '', '#rankings'); }")   # A9: the first connection opens My Team; this suite is about the board
     pg.reload(); pg.wait_for_selector("#rank-body tr.player .handle"); pg.wait_for_timeout(3000)
     pg.click("#pos-chips button:has-text('All')"); pg.wait_for_timeout(500)
     ok(pg.evaluate("() => document.getElementById('eb-who').textContent") == "@tester" and pg.locator("#rank-body .handle").count() > 200,
