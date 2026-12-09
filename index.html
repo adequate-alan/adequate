@@ -16577,7 +16577,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   }
   // Sleeper's current week (its NFL state), else the league's, else our schedule's
   const mxCurrentWeek = d => Math.max(1, Number((LT.nfl && LT.nfl !== "loading" && (LT.nfl.display_week || LT.nfl.week)) || (d.league.settings && d.league.settings.leg) || currentWeek() || 1));
-  const LIVE_PROJ_TIP = "Live proj = projected final score. Before kickoff it's the expected final score; during games it's points so far plus each player's projection for the part of his game that's left (an estimate from time since kickoff, not a real-time game model). Final games count their actual points.";
+  const LIVE_PROJ_TIP = "Projected (Live proj once a game is underway) = projected final score. Before kickoff it's the expected final score; during games it's points so far plus each player's projection for the part of his game that's left (an estimate from time since kickoff, not a real-time game model). Final games count their actual points.";
   // A starter's week for Matchups: the shared weekOutlook with Sleeper's live/final points; an empty slot is 0
   function starterProj(x, w) {
     if (x.empty) return { est: 0, kind: "empty" };
@@ -16640,12 +16640,14 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
             <span>${esc([s.team.manager !== s.team.name ? s.team.manager : "", recordText(s.team.roster.settings) || "0-0"].filter(Boolean).join(" · "))}</span></div></div>`;
       /* Before a matchup's first kickoff the large number is the projection, labelled, with no 0.0 score above it
          (Alan, Dec 8, audit M5: "0.0 vs 0.0" headlined a number with no information from Tuesday to Thursday). Once a
-         game starts, or either side has any points on the board, the live score takes over and Live proj moves under it, as before. */
+         game starts, or either side has any points on the board, the live score takes over and the projection moves under it, as before. */
+      // "Projected" before the matchup's first kickoff, "Live proj" only once a game is underway (Alan, Dec 8)
+      const projLabel = state === "upcoming" ? "Projected" : "Live proj";
       const pre = (s, which) => `<div class="mx-sc ${which} pre"><span class="mx-score proj${s.partial ? " partial" : ""}">${s.proj > 0 ? fp(s.proj) + (s.partial ? "*" : "") : "—"}</span>
-          <span class="mx-proj${s.partial ? " partial" : ""}" title="${s.partial ? "Partial: one or more starters could not be projected. " : ""}${esc(LIVE_PROJ_TIP)}">${s.proj > 0 ? "Live proj" : "No projection"}</span></div>`;
+          <span class="mx-proj${s.partial ? " partial" : ""}" title="${s.partial ? "Partial: one or more starters could not be projected. " : ""}${esc(LIVE_PROJ_TIP)}">${s.proj > 0 ? "Projected" : "No projection"}</span></div>`;
       const score = (s, which) => state === "upcoming" && !(A.pts > 0) && !(B.pts > 0) ? pre(s, which) : `<div class="mx-sc ${which}${win === which ? " win" : ""}"><span class="mx-score">${fp(s.pts)}</span>
           ${state === "final" ? (win === which ? `<span class="mx-res win">Win</span>` : win === "T" ? `<span class="mx-res">Tie</span>` : `<span class="mx-res">Final</span>`)
-            : `<span class="mx-proj${s.partial ? " partial" : ""}" title="${s.partial ? "Partial: one or more starters could not be projected. " : ""}${esc(LIVE_PROJ_TIP)}">Live proj <b>${fp(s.proj)}${s.partial ? "*" : ""}</b></span>`}</div>`;
+            : `<span class="mx-proj${s.partial ? " partial" : ""}" title="${s.partial ? "Partial: one or more starters could not be projected. " : ""}${esc(LIVE_PROJ_TIP)}">${projLabel} <b>${fp(s.proj)}${s.partial ? "*" : ""}</b></span>`}</div>`;
       const mid2 = `<span class="mx-mid"><span class="mx-state ${state}">${state === "final" ? "Final" : state === "live" ? "Live" : "Upcoming"}</span><span class="mx-vs">vs</span></span>`;
       // projected share of the two totals (Alan, Oct 10: shown even when a starter can't be projected, as a muted,
       // striped bar labelled "Partial projection · N starters missing", instead of hiding the comparison)
@@ -16668,7 +16670,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
         if (P.kind === "live") return `<td class="mx-pts live"${hc}><b>${fp(P.pts)}</b> <span class="mx-livetag">Live</span>${P.proj != null ? `<small>Live proj ${fp(P.est)}</small>` : `<small>No projection</small>`}</td>`;
         if (P.kind === "bye" || P.kind === "out") return `<td class="mx-pts off"${hc}>${esc(P.text)}</td>`;
         if (P.missing) return `<td class="mx-pts up"${hc}>No proj</td>`;
-        return `<td class="mx-pts up"${hc}><span>Live proj <b>${fp(P.proj)}</b></span>${P.fallback ? `<small>season PPG</small>` : ""}</td>`;
+        return `<td class="mx-pts up"${hc}><span>Projected <b>${fp(P.proj)}</b></span>${P.fallback ? `<small>season PPG</small>` : ""}</td>`;
       };
       const row = x => x.empty ? `<tr class="mx-empty"><td class="mx-slot">${esc(SLOT_LABEL[x.slot] || x.slot)}</td><td colspan="3" class="muted">Empty</td><td class="mx-pts">—</td></tr>`
         : `<tr class="${x.proj.kind === "out" ? "out" : x.g.kind}"><td class="mx-slot">${esc(SLOT_LABEL[x.slot] || x.slot)}</td>
@@ -16677,7 +16679,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
             <td class="mx-game">${x.g.oppTeam ? `<span class="mx-opp">${vsLine(x.e.team, x.g.oppTeam, x.g.home)}</span>` : ""}<small class="${x.proj.kind === "out" ? "out" : x.g.kind}">${esc(x.proj.kind === "out" ? "Out" : x.g.text || "")}</small></td>
             ${ptsCell(x)}</tr>`;
       const lineup = s => { const top = s.starters.filter(x => !x.empty && (x.g.kind === "final" || x.g.kind === "live")).sort((a, b) => b.pts - a.pts)[0];
-        return `<div class="mx-lineup"><h4>${teamFace(s.team, "xs")}${esc(s.team.name)}${top ? `<small>Top: ${esc(compactName(top.e.name))} ${fp(top.pts)}</small>` : ""}<span>${fp(s.pts)}${state !== "final" ? `<small class="mx-lu-proj" title="${esc(LIVE_PROJ_TIP)}">Live proj ${fp(s.proj)}${s.partial ? "*" : ""}</small>` : ""}</span></h4>
+        return `<div class="mx-lineup"><h4>${teamFace(s.team, "xs")}${esc(s.team.name)}${top ? `<small>Top: ${esc(compactName(top.e.name))} ${fp(top.pts)}</small>` : ""}<span>${fp(s.pts)}${state !== "final" ? `<small class="mx-lu-proj" title="${esc(LIVE_PROJ_TIP)}">${state === "upcoming" ? "Projected" : "Live proj"} ${fp(s.proj)}${s.partial ? "*" : ""}</small>` : ""}</span></h4>
           <table class="mx-table"><tbody>${s.starters.map(row).join("")}</tbody></table></div>`; };
       return `<article class="mx-card ${state}${open ? " open" : ""}${A.team.mine || B.team.mine ? " has-mine" : ""}">
         <div class="mx-row">${team(A, "A")}${score(A, "A")}${mid2}${score(B, "B")}${team(B, "B")}</div>
