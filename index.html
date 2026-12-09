@@ -22687,12 +22687,28 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     if (!t) return;
     if (t === HC.trig) { clearTimeout(HC.closeT); return; }
     if (t === HC.pend) return;   // moving between the trigger's own children
-    clearTimeout(HC.openT); HC.pend = t;
+    if (HC.trig && !HC.trig.isConnected && !HC.sheet) hcClose();   // its row was re-rendered away: the card doesn't stay up for a player who is gone
+    clearTimeout(HC.openT); HC.pend = t; HC.armed = false;
     const rich = t.hasAttribute("data-hc") || t.hasAttribute("data-tip") || t.hasAttribute("data-info");
     if (t.hasAttribute("title") && !rich) { t.dataset.hcT = t.getAttribute("title"); t.removeAttribute("title"); }   // keep the native one from appearing first
+    /* Nothing opens until the pointer really moves over the trigger (Alan, Dec 8, audit T1): a row re-rendered
+       under a still pointer (a filter, a refresh, a league switch) fires pointerover with no movement, and a card
+       used to open by itself. A real hover sends pointermove right behind pointerover, so the delay is unchanged. */
+  }, true);
+  function hcArm(t) {
+    HC.armed = true;
+    const rich = t.hasAttribute("data-hc") || t.hasAttribute("data-tip") || t.hasAttribute("data-info");
     if ((HC.trig && !HC.el.hidden) || Date.now() < HC.warmUntil) { hcOpen(t); return; }   // already reading: swap at once
     HC.openT = setTimeout(() => { HC.pend = null; if (t.isConnected && t.matches(":hover")) hcOpen(t); else if (t.dataset.hcT != null && t !== HC.trig) { t.setAttribute("title", t.dataset.hcT); delete t.dataset.hcT; } }, rich ? 300 : 320);
-  }, true);
+  }
+  document.addEventListener("pointermove", e => {
+    if (e.pointerType === "touch") return;
+    if (e.clientX === HC.x && e.clientY === HC.y) return;   // not a movement (some browsers repeat the last position after a layout change)
+    HC.x = e.clientX; HC.y = e.clientY;
+    const t = HC.pend; if (!t || HC.armed) return;
+    if (!t.isConnected || !t.contains(e.target) || DRAG_STATE.on) return;
+    hcArm(t);
+  }, { capture: true, passive: true });
   document.addEventListener("pointerout", e => {
     if (e.pointerType === "touch") return;
     const t = hcTrig(e.target), to = e.relatedTarget;
