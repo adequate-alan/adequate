@@ -316,6 +316,77 @@ with sync_playwright() as p:
     om = solve(many)
     ok(om["mode"] == "bounds" and "cells" not in om, "18 games left: proven bounds only, no scenario listing")
     ok(om["st"][4]["po"] in ("c", "o") and om["st"][3]["po"] in ("e", "o"), "bounds stay sound (a leader is never eliminated, a 2-win team never clinched)")
+    # 2b. which result helps (res.root), against an independent brute force: in the last week, for every other game,
+    # every result of the remaining games (ties included) and every way the points tiebreaks against x could fall,
+    # is x in under one winner and not under the other? 1 = first team's win better somewhere, 2 = second's, 3 = both
+    def root_brute(c):
+        T, G, R = c["teams"], c["games"], c["rules"]; n = len(T); k = len(G)
+        spots = min(R["spots"], n); divs = R["divs"] if R.get("divs") and len(R["divs"]) <= spots else None; byes = max(0, min(spots, R["byes"]))
+        def bits(W, x, L):
+            A = [j for j in range(n) if j != x and (W[j] > W[x] or (W[j] == W[x] and j in L))]
+            if divs:
+                dA = len({T[j]["div"] for j in A if T[j]["div"] in divs}); win = T[x]["div"] in divs and not any(T[j]["div"] == T[x]["div"] for j in A)
+                seed = dA if win else len(divs) + len(A) - dA
+            else: win = False; seed = len(A)
+            return (1 if seed < spots else 0) | (2 if win else 0) | (4 if seed < byes else 0) | (8 if seed == 0 else 0)
+        def rec(digs):
+            W = [t["w"] for t in T]
+            for g, v in zip(G, digs):
+                if v == 0: W[g["a"]] += 1
+                elif v == 1: W[g["b"]] += 1
+                else: W[g["a"]] += .5; W[g["b"]] += .5
+            return W
+        out = []
+        for x in range(n):
+            ownp = next((p for p, g in enumerate(G) if x in (g["a"], g["b"])), -1); ownwin = -1 if ownp < 0 else (0 if G[ownp]["a"] == x else 1)
+            others = [j for j in range(n) if j != x]
+            rx = {}
+            for b, tg in enumerate(("po", "dv", "bye", "one", "wc")):
+                rx[tg] = []
+                wcard = tg == "wc"; b = 0 if wcard else b   # wild card: a playoff spot, counted only where the division is won under neither result
+                if wcard and not divs: continue
+                for p in range(k):
+                    if p == ownp: rx[tg].append(None); continue
+                    code = [0, 0]
+                    for digs in itertools.product(*[(0,) if q == p else ((0, 1) if q == ownp else (0, 1, 2)) for q in range(k)]):
+                        ctx = 0 if ownp < 0 or digs[ownp] == ownwin else 1
+                        Wa = rec(digs); d2 = list(digs); d2[p] = 1; Wb = rec(d2)
+                        lv = [j for j in others if Wa[j] == Wa[x] or Wb[j] == Wb[x]]   # only teams level with x in either table can matter
+                        for L in (set(q) for r in range(len(lv) + 1) for q in itertools.combinations(lv, r)):
+                            fa = bits(Wa, x, L); fb = bits(Wb, x, L); qa = fa >> b & 1; qb = fb >> b & 1
+                            if wcard and (fa & 2 or fb & 2): continue
+                            if qa and not qb: code[ctx] |= 1
+                            elif qb and not qa: code[ctx] |= 2
+                    rx[tg].append(code)
+            out.append(rx)
+        return out
+    rng = random.Random(77); bad = []; nchk = 0
+    for it in range(30):
+        n = rng.choice([4, 6, 6, 6]); nd = rng.choice([0, 2, 2, 3]) if n >= 6 else rng.choice([0, 2]); order = list(range(n)); rng.shuffle(order)
+        c = {"teams": [{"id": i + 1, "div": (i % nd) + 1 if nd else 0, "w": rng.choice([4, 5, 5, 6, 6, 7]), "pf": 1000 + rng.choice([0, 20, 40, 60]) + i, "done": False} for i in range(n)],
+             "games": [{"a": order[a], "b": order[a + 1], "wk": 14, "res": None} for a in range(0, n, 2)],
+             "rules": {"spots": rng.choice([2, 3, 4]) if n <= 6 else rng.choice([4, 6]), "divs": list(range(1, nd + 1)) if nd else None, "byes": rng.choice([0, 1, 2]), "tb": "custom" if it % 5 == 4 else "pf"}}
+        o = solve(c); want = root_brute(c)
+        for x in range(n):
+            for tg, arr in (o["root"][x] or {}).items():   # the engine lists only the targets still open for x
+                nchk += 1
+                if arr != want[x][tg]: bad.append((it, x, tg, arr, want[x][tg]))
+    ok(nchk > 100 and not bad and o.get("rootExact") is True, f"which result helps: engine = brute force on {nchk} team-targets over 30 final-week leagues, tied games and 6 own-tiebreaker leagues included ({bad[:2]})")
+    # weeks left after this one: the comparison isn't exhaustive and says so (rootExact false, no wild-card reading)
+    c2 = rand_league(random.Random(5)); 
+    while len({g["wk"] for g in c2["games"] if not g["res"]}) < 2: c2 = rand_league(rng)
+    o2 = solve(c2)
+    ok(o2.get("rootExact") is False and all("wc" not in (r or {}) for r in o2["root"]), "which result helps, weeks left: flagged as not exhaustive, no wild-card reading")
+    # the case Alan reported (AFL shape, invented numbers): team 0 is 6-7, plays the 7-6 division rival it trails on points
+    c = afl([(1, 6, 1500, False), (3, 7, 1460, False), (2, 9, 1490, False), (1, 4, 1300, False), (2, 5, 1510, False), (1, 7, 1560, False),
+             (2, 7, 1300, False), (2, 6, 1330, False), (3, 6, 1480, False), (1, 5, 1290, False), (3, 9, 1640, False), (3, 7, 1570, False)],
+            [(0, 5, 14, None), (9, 3, 14, None), (8, 1, 14, None), (6, 2, 14, None), (11, 10, 14, None), (7, 4, 14, None)])
+    r0 = solve(c)["root"][0]
+    ok(all(v is None or v == [0, 0] for v in r0["dv"]), f"reported case: no other game matters for the division ({r0['dv']})")
+    ok([v and v[0] for v in r0["wc"]] == [None, 0, 3, 2, 2, 2] and all(v is None or v[1] == 0 for v in r0["wc"]), f"reported case: the wild-card reading is its own (not the division's), only with a win ({r0['wc']})")
+    ok([v and v[0] for v in r0["po"]] == [None, 0, 3, 2, 2, 2], f"reported case, with a win: the 7-6 teams losing helps the wild card (second team in games 4-6), and the game between two rivals can help either way ({r0['po']})")
+    rb = root_brute(c)[0]
+    ok(r0["po"] == rb["po"] and r0["wc"] == rb["wc"] and r0["dv"] == rb["dv"], "reported case: engine = brute force")
     pg.close()
 
     # 3. the page
@@ -373,8 +444,20 @@ with sync_playwright() as p:
             ok(0 < n_el < 12 and pg.locator(".ps-card").count() == 12, f"{tag}: Elimination and All filters ({n_el} / {pg.locator('.ps-card').count()})")
             sh = pg.locator("[data-ps-show]").first
             if sh.count():
-                sh.click(); pg.wait_for_timeout(200)
-                ok(pg.locator(".ps-mx-g").count() >= 1 and pg.locator(".ps-root").count() >= 1, f"{tag}: Show matchups lists the games with who to root for")
+                for i in range(pg.locator("[data-ps-show]").count()): pg.locator("[data-ps-show]").nth(i).click(); pg.wait_for_timeout(60)
+                pg.wait_for_timeout(200)
+                ok(pg.locator(".ps-mx-g").count() >= 1 and pg.locator(".ps-root").count() >= 1, f"{tag}: Show matchups lists the games with what each result means")
+                roots = pg.eval_on_selector_all(".ps-root", "els => els.map(e => e.textContent)")
+                ok(roots and "Root for" not in roots and all(re.match(r"(Must win( · clinches .+)?|Win clinches .+|Win needed, not enough alone|Win avoids elimination this week|Either result (can|could) help|((If you (win|lose)|With a (win|loss)): )?([Hh]elps|[Bb]etter this week for) .+)", t) for t in roots), f"{tag}: no blanket Root for; each label names what the result helps ({sorted(set(roots))[:5]})")
+                why = pg.locator(".ps-mx-g[data-ps-side] .ps-mx-why").count()
+                ok(why == pg.locator(".ps-mx-g[data-ps-side]").count(), f"{tag}: every labelled game says why ({why})")
+                # two weeks left: nothing is called a help outright, and the reason says the comparison isn't complete
+                gl = [t for t in roots if re.search(r"elps|etter", t)]; whys = pg.eval_on_selector_all(".ps-mx-why", "els => els.map(e => e.textContent)")
+                ok(not any("elps" in t for t in gl) and all("isn't a full comparison" in t for t in whys), f"{tag}: with weeks left the guidance is worded as this week's outlook ({gl[:2]}, {whys[:1]})")
+                # "clinches" only where the win alone does it: the card's own guaranteed path is that single result
+                cl = pg.evaluate("""() => [...document.querySelectorAll('.ps-card')].filter(c => [...c.querySelectorAll('.ps-root')].some(e => /clinches/.test(e.textContent)))
+                    .map(c => [...c.querySelectorAll('.ps-path.sure')].some(e => { const k = e.dataset.psPath.split('|'); const care = +k[3]; return care && !(care & (care - 1)); }))""")
+                ok(all(cl), f"{tag}: “Win clinches” only on cards whose guaranteed path is that one win ({len(cl)})")
             else: ok(False, f"{tag}: Show matchups button")
             ok(pg.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth"), f"{tag}: Scenarios fit without sideways scroll")
             if SHOTS: pg.screenshot(path=f"{SHOTS}/scenarios_{theme}_{width}.png", full_page=True)
@@ -468,6 +551,16 @@ with sync_playwright() as p:
         ok(miss["n"] >= 2 and not miss["missing"], f"final week {theme} {width}: all {miss['n']} engine paths shown (missing {miss['missing'][:3]})")
         ok(pg.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth"), f"final week {theme} {width}: fits without sideways scroll")
         if SHOTS: mine.screenshot(path=f"{SHOTS}/final_week_mine_{theme}_{width}.png")
+        if theme == "dark":
+            # a what-if pick decides the winner, not the score: level on record after the pick, both teams stay open
+            # (picking the 49.50-point underdog used to show its rival as clinched and it as eliminated)
+            pg.click('.st-view [data-ps-mode="sim"]'); pg.wait_for_selector(".ps-pick")
+            pg.locator('.ps-pick:has-text("My Team L3-7")').click()
+            pg.wait_for_function("!document.querySelector('.ps-busy') && document.querySelector('.ps-pick.on')", timeout=20000); pg.wait_for_timeout(300)
+            st7 = pg.inner_text('.ps-table tr[data-standing-team="7"] .ps-st'); st8 = pg.inner_text('.ps-table tr[data-standing-team="8"] .ps-st')
+            ok("Alive" in st7 and "Alive" in st8, f"what-if: a picked win leaves teams level on record open, points aren't final (7: {st7!r}, 8: {st8!r})")
+            pg.click("[data-ps-reset]"); pg.wait_for_function("!document.querySelector('.ps-busy') && !document.querySelector('.ps-pick.on')", timeout=20000)
+            pg.click('.st-view [data-ps-mode="scen"]'); pg.wait_for_selector(".ps-card", timeout=20000)
         if theme == "dark":
             # the league's own tiebreaker: no points-for requirement is presented as decisive, anywhere on the page
             pg.click("[data-ps-rules]"); pg.click('[data-ps-tb="custom"]'); pg.wait_for_timeout(300)
