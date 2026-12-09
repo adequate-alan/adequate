@@ -1261,7 +1261,7 @@ const TRADE_VERDICTS = [
   --accent: var(--accent-primary);
   --focus: var(--accent-primary);
   --side-a: var(--accent-primary);
-  --side-b: var(--accent-secondary);
+  --side-b: var(--text-muted);   /* neutral (Alan, Dec 8, audit M14): red marks side A, never the losing side; brick stays the failure color */
   --good: var(--text-strong);
   --font-display: "proxima-nova", "Proxima Nova", Arial, sans-serif;   /* AM typography (Alan, Oct 9): Proxima Nova site-wide */
   --font-body: "proxima-nova", "Proxima Nova", Arial, sans-serif;      /* from Alan's Adobe Fonts kit (use.typekit.net) */
@@ -1843,9 +1843,20 @@ body.editing #panel-rankings td.val { min-width: 330px; }
 #meter .ma, #meter .mb { position: absolute; inset: 0; }
 #meter .ma { z-index: 1; }
 #meter::after { z-index: 2; }
-.meter.idle .ma, .meter.idle .mb { opacity: 0.3; }
+.meter.idle .ma, .meter.idle .mb { opacity: 0; }   /* no trade yet: an empty track, not a dimmed 50 / 50 */
 .meter::after { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; background: var(--surface); transform: translateX(-1px); }
-.meter-labels { display: flex; justify-content: space-between; gap: 12px; font-size: 0.74rem; font-weight: 600; color: var(--muted); margin-top: 9px; font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
+.meter-labels { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; font-size: 0.74rem; font-weight: 600; color: var(--muted); margin-top: 9px; font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
+/* M14: each end says who receives the value; the middle names the reading the bar shows; raw sits beside it only when it differs */
+.meter-labels .ml-s { display: flex; flex-direction: column; gap: 1px; min-width: 0; text-align: left; }
+.meter-labels .ml-s.r { text-align: right; align-items: flex-end; }
+.meter-labels .ml-k { display: flex; align-items: center; gap: 5px; font-size: 0.6rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-muted); max-width: 100%; }
+.meter-labels .ml-k span { overflow-wrap: anywhere; }
+.meter-labels .ml-k::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 2px; background: var(--side-a); }
+.meter-labels .ml-s.r .ml-k::before { order: 2; background: var(--side-b); }
+.meter-labels .ml-v { font-size: 0.92rem; font-weight: 700; color: var(--text-strong); }
+.meter-labels .ml-raw { font-size: 0.72rem; font-weight: 500; color: var(--text-secondary); white-space: nowrap; }
+.meter-labels .ml-mid { flex: none; font-size: 0.6rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-muted); text-align: center; padding-bottom: 2px; }
+@media (max-width: 560px) { .meter-labels { flex-wrap: wrap; align-items: flex-start; } .meter-labels .ml-s { flex: 1 1 0; } .meter-labels .ml-mid { order: 3; flex-basis: 100%; } }
 
 .balance h3 { margin: 2px 0 10px; font-size: 0.64rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
 .balance-list { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -6162,7 +6173,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       </div>
       <div id="meter-wrap">
         <div class="meter idle" id="meter"><div class="ma" id="meter-a" style="transform:scaleX(.5)"></div><div class="mb"></div></div>
-        <div class="meter-labels"><span id="score-A">You</span><span id="score-B">They</span></div>
+        <div class="meter-labels"><span class="ml-s" id="score-A">You</span><span class="ml-mid" id="meter-read" hidden></span><span class="ml-s r" id="score-B">They</span></div>
       </div>
       <div class="ba" id="tc-ba" hidden></div>
       <div class="tc-mkt" id="tc-mkt" hidden></div>
@@ -9636,8 +9647,14 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     ["A", "B"].forEach(sideHead);
     tcTotal("A", fmt(res.rawA ?? res.a));
     tcTotal("B", fmt(res.rawB ?? res.b));
-    $("score-A").textContent = sideName("A") + " · " + fmt(res.a);
-    $("score-B").textContent = fmt(res.b) + " · " + sideName("B");
+    {   // the bar's labels (M14): who receives, the value the bar shows, and raw beside it only where the readings differ
+      const any = sides.A.length + sides.B.length > 0, rA = res.rawA ?? res.a, rB = res.rawB ?? res.b, same = Math.round(rA) === Math.round(res.a) && Math.round(rB) === Math.round(res.b);
+      const end = (s, adj, raw) => `<span class="ml-k"><span>${esc(getsLabel(s))}</span></span>${any ? `<span class="ml-v">${fmt(adj)}</span>${same ? "" : `<span class="ml-raw">raw ${fmt(raw)}</span>`}` : ""}`;
+      $("score-A").innerHTML = end("A", res.a, rA); $("score-B").innerHTML = end("B", res.b, rB);
+      const mid = $("meter-read"); mid.hidden = !any; mid.textContent = same ? "Bar shows total value" : "Bar shows package-adjusted value";
+      mid.title = same ? "Raw and package-adjusted value are the same for this trade." : "The bar's split is the package-adjusted value each side receives. Raw value (the players added up) is beside it.";
+      $("meter").setAttribute("role", "img"); $("meter").setAttribute("aria-label", !any ? "No trade yet" : `${getsLabel("A")} ${fmt(res.a)}, ${getsLabel("B")} ${fmt(res.b)}${same ? "" : " after the package adjustment"}`);
+    }
     renderTcMarket(res);
 
     const title = $("verdict-title"), sub = $("verdict-sub"), meter = $("meter"), gapLine = $("verdict-gap");
