@@ -69,12 +69,16 @@ with sync_playwright() as p:
         tab(pg, "All"); return pg.evaluate(BOARD)
     def row(pg, name): return pg.locator("#rank-body tr.player", has_text=name).first
     def spot(pg, name): return pg.evaluate("(n) => [...document.querySelectorAll('#rank-body tr.player')].findIndex(r => r.querySelector('.pl-name').textContent.trim() === n)", name)
-    def arrow(pg, name, d, n=1):   # returns how many steps moved: since Dec 2 a step with no whole number free is refused (and stops here)
+    def place(pg, name):   # his placement: the row he is on and the tier band above it (a press at a tier boundary changes only the band, Dec 9)
+        return pg.evaluate("""(n) => { let band = null, i = -1; for (const r of document.querySelectorAll('#rank-body tr')) {
+          if (!r.classList.contains('player')) { if (r.dataset.tier) band = r.dataset.tier; continue; }
+          i++; if (r.querySelector('.pl-name').textContent.trim() === n) return [i, band]; } return null; }""", name)
+    def arrow(pg, name, d, n=1):   # returns how many placements he moved (a press that changes nothing stops here)
         k = 0
         for _ in range(n):
             r = row(pg, name); r.evaluate("el => el.scrollIntoView({ block: 'center' })")   # clear of the sticky header
-            at = spot(pg, name); r.locator(f'.arrow[data-dir="{d}"]').click(force=True); pg.wait_for_timeout(150)
-            if spot(pg, name) == at: pg.evaluate("() => { const w = document.getElementById('ed-warn'); if (w) w.hidden = true; }"); break
+            at = place(pg, name); r.locator(f'.arrow[data-dir="{d}"]').click(force=True); pg.wait_for_timeout(150)
+            if place(pg, name) == at: pg.evaluate("() => { const w = document.getElementById('ed-warn'); if (w) w.hidden = true; }"); break
             k += 1
         return k
     def status(pg): return pg.inner_text("#eb-count").strip()
