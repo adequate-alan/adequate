@@ -18077,7 +18077,13 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   }
 
   /* Trade calculator: pick teams and click players from their rosters */
+  var RS_FIT = "ResizeObserver" in window ? new ResizeObserver(es => {
+    let again = false;
+    es.forEach(e => { const st = e.target; if (st.isConnected && st.clientHeight && st.scrollHeight > st.clientHeight + 2 && !TC_UI.rbig[st.dataset.side]) { TC_UI.rbig[st.dataset.side] = true; again = true; } });
+    if (again) renderTeamRosters();
+  }) : null;
   function renderTeamRosters() {
+    if (RS_FIT) RS_FIT.disconnect();
     const map = bySleeper();
     (TC3.on ? ["A", "B", "C"] : ["A", "B"]).forEach(s => {
       // 2-team: a card lists what its team gets, so it adds from the partner's roster. 3-team: its own roster, sent with buttons.
@@ -18119,6 +18125,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
         }).join("")}</div>`;
       const strip = box.querySelector(".rs-strip");
       if (!filt && strip.scrollHeight > strip.clientHeight + 2) { TC_UI.rbig[s] = true; queueMicrotask(renderTeamRosters); }   // doesn't fit: offer the position filters (once per team, so the grid never moves afterwards)
+      else if (!filt && RS_FIT) { strip.dataset.side = s; RS_FIT.observe(strip); }   // drawn while the tab was hidden (no size yet), or the window narrows later: decide when it has a size, not on the next add
       strip.scrollTop = top;
       if (focSel) { const f = box.querySelector(focSel); if (f) f.focus({ preventScroll: true }); }
     });

@@ -49,6 +49,15 @@ with sync_playwright() as pw:
         pg.wait_for_timeout(400); pg.fill("#sd-username", "tester"); pg.press("#sd-username", "Enter")
         pg.wait_for_selector("#sd-leagues [data-league='L1']"); pg.wait_for_timeout(200)
         pg.click("#sd-leagues [data-league='L1']"); pg.wait_for_function("() => !document.querySelector('dialog[open]')"); pg.wait_for_timeout(1500)
+        # opened straight on the calculator (the grid is drawn before the tab has a size): the position filters are
+        # decided before the first add, so the first add doesn't push the grid down (Dec 9, final regression pass)
+        pg.goto(f"http://127.0.0.1:{PORT}/#trade"); pg.wait_for_selector("#panel-trade .rs-strip"); pg.wait_for_timeout(2500)
+        FIRST = "() => { const g = document.querySelector('#panel-trade .rs-strip'); return { top: Math.round(g.getBoundingClientRect().top + scrollY), h: Math.round(g.getBoundingClientRect().height), filters: document.querySelectorAll('#panel-trade .rs-pos').length }; }"
+        f0 = pg.evaluate(FIRST)
+        pg.evaluate("() => document.querySelector('#panel-trade .rs-strip button.rs-card').click()"); pg.wait_for_timeout(500)
+        f1 = pg.evaluate(FIRST)
+        check(f"[{tag}] opened straight on the calculator, the first add doesn't move the grid", f1["top"] == f0["top"] and f1["h"] == f0["h"] and f1["filters"] == f0["filters"], str((f0, f1)))
+        pg.click("#clear-btn"); pg.wait_for_timeout(300)
         pg.click("#tab-trade"); pg.wait_for_timeout(600)
         t2 = pg.evaluate("() => [...document.getElementById('team-B').options].filter(o => o.value && !o.disabled && !o.hidden)[1].value"); setsel(pg, "team-B", t2); pg.wait_for_timeout(400)
 
