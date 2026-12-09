@@ -8006,6 +8006,9 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
           : `<span class="tier-tools">${tag ? "" : `${empty ? "" : edgeTools(t, up, down)}<button type="button" data-tier-act="above">+ Tier above</button><button type="button" data-tier-act="below">+ Tier below</button><button type="button" class="danger" data-tier-act="delete">Delete</button>`}</span>`}
       </div></td></tr>${empty ? `<tr class="tier-drop" data-tier="${esc(String(t))}"><td colspan="${cols}">Empty tier: drag players here</td></tr>` : ""}`;
     };
+    // an empty tier past the first or last player is still a placement for his arrow (one press, one placement; Dec 9)
+    const emptyNums = empties.map(e => Number(e.tier));
+    const emptyPast = (p, dir) => p.tier !== "" && !isTagTier(p.tier) && emptyNums.some(t => dir < 0 ? t < Number(p.tier) : t > Number(p.tier));
     let edgeAbove = null;   // the player right above the next tier header (none across an empty tier)
     const flushEmpties = upTo => { while (empties.length && empties[0].tier < upTo) { const e = empties.shift(); out.push(tierHead(e.tier, tierLabel(tkey, e.tier), true)); edgeAbove = null; } };
     list.forEach(p => {
@@ -8017,7 +8020,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       lastGroup = g;
       edgeAbove = p.tier !== "" && !isTagTier(p.tier) && p.posNum != null ? p : null;
       const editCol = !editing ? "" : `<td class="edit-col">${canReorder && numOf(p) != null ? `
-          <span class="ed-move"><button class="handle" type="button" aria-label="Drag to move ${esc(p.name)}"${query ? " disabled title=\"Clear the search to drag\"" : ""}>${GRIP_SVG}</button><span class="ed-arrows"><button class="arrow" type="button" data-dir="-1" aria-label="Move ${esc(p.name)} up"${numOf(p) <= 1 ? " disabled" : ""}>▲</button><button class="arrow" type="button" data-dir="1" aria-label="Move ${esc(p.name)} down"${numOf(p) >= lastNum ? " disabled" : ""}>▼</button></span></span>` : ""}</td>`;
+          <span class="ed-move"><button class="handle" type="button" aria-label="Drag to move ${esc(p.name)}"${query ? " disabled title=\"Clear the search to drag\"" : ""}>${GRIP_SVG}</button><span class="ed-arrows"><button class="arrow" type="button" data-dir="-1" aria-label="Move ${esc(p.name)} up"${numOf(p) <= 1 && !emptyPast(p, -1) ? " disabled" : ""}>▲</button><button class="arrow" type="button" data-dir="1" aria-label="Move ${esc(p.name)} down"${numOf(p) >= lastNum && !emptyPast(p, 1) ? " disabled" : ""}>▼</button></span></span>` : ""}</td>`;
       const own = LG.active && LG.ownerOf.get(p.id);
       const cmpA = CMP.on && p.sleeperId && String(p.sleeperId) === String(PP.sid);
       const shownRank = posFilter === "ALL" ? (leagueView() ? LG.adjRank.get(p.id) : p.rank) : (leagueView() ? LG.adjPos.get(p.id) : p.posNum);
@@ -10679,7 +10682,8 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       const oldPos = key === "ALL" ? overallOrder().filter(p => inTier(p, key)) : players.filter(p => p.pos === me.pos && p.posNum != null).sort((a, b) => a.posNum - b.posNum);
       const nb = (L, i) => [L[i - 1] ? L[i - 1].id : null, L[i + 1] ? L[i + 1].id : null];
       const stack = S.drops.get(me.id) || [], top = stack[stack.length - 1], [na, nz] = nb(newPos, newPos.indexOf(me));
-      if (top && top.above === na && top.below === nz) {
+      // a same-rank tier step always has the same neighbours: it is a step back only when the state he left gives the tier asked for
+      if (top && top.above === na && top.below === nz && (!(opts && opts.sameRankTier) || isTagTier(F) || at(top.base, top.pinned, top.pinned).get(me.id) === F)) {
         stack.pop(); S.base.set(me.id, top.base);
         if (top.pinned) S.pinned.add(me.id); else S.pinned.delete(me.id);
         forced = top.pinned;
@@ -11380,6 +11384,39 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     }
   });
 
+  /* One arrow press, one placement (Alan, Dec 9: "moving between tiers and changing rank within a tier should be
+     separate steps"). Where the tier bands are shown and edited (a position tab on a board with positional tiers, the
+     All view on a board with overall tiers; not League-adjusted, a search or an owner filter), the next placement
+     across a tier boundary is the edge of the next tier at the same rank: McBride TE2 leading Tier 5 under Bowers TE1
+     in Tier 4 goes ▲ to the bottom of Tier 4 (still TE2), ▲ again past Bowers (TE1); ▼ walks the same placements back.
+     The tier step is the header's same-rank tier move (rank kept, only his tier and value change); a tier he leaves
+     empty stays as an empty tier while editing, so the way back passes through it. Tag tiers (Out for season) and
+     views without bands keep the plain rank move. Returns the tier he steps into, or null for a rank move. */
+  function arrowTier(me, dir) {
+    const all = posFilter === "ALL";
+    if (leagueView() || query || (LG.active && LG.ownerFilter !== "all")) return null;
+    if (scopeAll() ? !(all && hasOverall()) : !EDIT_POS.includes(posFilter)) return null;
+    if (me.tier === "" || isTagTier(me.tier)) return null;
+    const key = tierKeyOf(me);
+    const L = all ? overallOrder() : players.filter(p => p.pos === me.pos && p.posNum != null).sort((a, b) => a.posNum - b.posNum);
+    const nb = L[L.indexOf(me) + dir];
+    const nbT = nb && inTier(nb, key) && nb.tier !== "" && !isTagTier(nb.tier) ? Number(nb.tier) : null;   // null: nobody on the tier ladder that way
+    if (nbT === Number(me.tier)) return null;
+    const T = tierNums(key), next = T[T.indexOf(Number(me.tier)) + dir];   // the next tier that way, an empty one included
+    if (next == null || (nbT != null && (dir < 0 ? next < nbT : next > nbT))) return null;
+    return { key, tier: String(next) };
+  }
+  function arrowStep(id, dir) {
+    const me = byId.get(id); if (!me) return;
+    const step = arrowTier(me, dir);
+    if (!step) { if (posFilter === "ALL") moveOverall(id, me.rank + dir); else movePlayer(id, me.posNum + dir); return; }
+    if (!players.some(p => p !== me && inTier(p, step.key) && String(p.tier) === String(me.tier))) {   // alone in his tier: it stays, empty, until Save
+      const L = TIER_EMPTY[step.key] = TIER_EMPTY[step.key] || [];
+      if (!L.some(e => String(e.tier) === String(me.tier))) L.push({ tier: Number(me.tier), name: me.tierName || "" });
+    }
+    if (posFilter === "ALL") moveOverall(id, me.rank, undefined, step.tier); else movePlayer(id, me.posNum, step.tier);
+  }
+
   /* Clicks: arrows, value editing, back-to-auto */
   $("rank-body").addEventListener("click", e => {
     if (!editor.on) return;
@@ -11388,8 +11425,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     const arrow = e.target.closest(".arrow");
     if (arrow && !arrow.disabled) {
       const id = Number(arrow.closest("tr").dataset.id), dir = Number(arrow.dataset.dir);
-      if (posFilter === "ALL") moveOverall(id, byId.get(id).rank + dir);
-      else movePlayer(id, byId.get(id).posNum + dir);
+      arrowStep(id, dir);
       requestAnimationFrame(() => {
         const again = $("rank-body").querySelector(`tr[data-id="${id}"] .arrow[data-dir="${dir}"]`);
         if (again && !again.disabled) again.focus();

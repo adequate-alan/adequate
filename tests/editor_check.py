@@ -40,6 +40,10 @@ with sync_playwright() as p:
     wr = pg.evaluate(TIERED)
     i = next(k for k in range(1, len(wr)) if wr[k]["tier"] != wr[k - 1]["tier"] and k > 8)
     mover, above, below = wr[i], wr[i - 2], wr[i - 1]   # after the move he sits between these two (both in the upper tier)
+    # two presses (Dec 9, one placement a press): the bottom of the tier above at the same rank, then past its last player
+    pg.locator(f'#rank-body tr.player[data-id="{mover["id"]}"] .arrow[data-dir="-1"]').click(force=True); pg.wait_for_timeout(700)
+    step = next(r for r in pg.evaluate(TIERED) if r["name"] == mover["name"])
+    ok(step["tier"] == below["tier"] and pg.evaluate(TIERED).index(step) == i, f"First ▲: {mover['name']} joins tier {below['tier']} at the same rank")
     pg.locator(f'#rank-body tr.player[data-id="{mover["id"]}"] .arrow[data-dir="-1"]').click(force=True); pg.wait_for_timeout(700)
     wr2 = pg.evaluate(TIERED); me = next(r for r in wr2 if r["name"] == mover["name"]); k = wr2.index(me)
     toast = pg.inner_text("#toast") if pg.locator("#toast").is_visible() else ""
