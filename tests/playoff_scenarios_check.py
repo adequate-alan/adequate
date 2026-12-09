@@ -316,6 +316,67 @@ with sync_playwright() as p:
     om = solve(many)
     ok(om["mode"] == "bounds" and "cells" not in om, "18 games left: proven bounds only, no scenario listing")
     ok(om["st"][4]["po"] in ("c", "o") and om["st"][3]["po"] in ("e", "o"), "bounds stay sound (a leader is never eliminated, a 2-win team never clinched)")
+    # 2b. which result helps (res.root), against an independent brute force: in the last week, for every other game,
+    # every result of the remaining games (ties included) and every way the points tiebreaks against x could fall,
+    # is x in under one winner and not under the other? 1 = first team's win better somewhere, 2 = second's, 3 = both
+    def root_brute(c):
+        T, G, R = c["teams"], c["games"], c["rules"]; n = len(T); k = len(G)
+        spots = min(R["spots"], n); divs = R["divs"] if R.get("divs") and len(R["divs"]) <= spots else None; byes = max(0, min(spots, R["byes"]))
+        def bits(W, x, L):
+            A = [j for j in range(n) if j != x and (W[j] > W[x] or (W[j] == W[x] and j in L))]
+            if divs:
+                dA = len({T[j]["div"] for j in A if T[j]["div"] in divs}); win = T[x]["div"] in divs and not any(T[j]["div"] == T[x]["div"] for j in A)
+                seed = dA if win else len(divs) + len(A) - dA
+            else: win = False; seed = len(A)
+            return (1 if seed < spots else 0) | (2 if win else 0) | (4 if seed < byes else 0) | (8 if seed == 0 else 0)
+        def rec(digs):
+            W = [t["w"] for t in T]
+            for g, v in zip(G, digs):
+                if v == 0: W[g["a"]] += 1
+                elif v == 1: W[g["b"]] += 1
+                else: W[g["a"]] += .5; W[g["b"]] += .5
+            return W
+        out = []
+        for x in range(n):
+            ownp = next((p for p, g in enumerate(G) if x in (g["a"], g["b"])), -1); ownwin = -1 if ownp < 0 else (0 if G[ownp]["a"] == x else 1)
+            others = [j for j in range(n) if j != x]
+            rx = {}
+            for b, tg in enumerate(("po", "dv", "bye", "one")):
+                rx[tg] = []
+                for p in range(k):
+                    if p == ownp: rx[tg].append(None); continue
+                    code = [0, 0]
+                    for digs in itertools.product(*[(0,) if q == p else ((0, 1) if q == ownp else (0, 1, 2)) for q in range(k)]):
+                        ctx = 0 if ownp < 0 or digs[ownp] == ownwin else 1
+                        Wa = rec(digs); d2 = list(digs); d2[p] = 1; Wb = rec(d2)
+                        lv = [j for j in others if Wa[j] == Wa[x] or Wb[j] == Wb[x]]   # only teams level with x in either table can matter
+                        for L in (set(q) for r in range(len(lv) + 1) for q in itertools.combinations(lv, r)):
+                            qa = bits(Wa, x, L) >> b & 1; qb = bits(Wb, x, L) >> b & 1
+                            if qa and not qb: code[ctx] |= 1
+                            elif qb and not qa: code[ctx] |= 2
+                    rx[tg].append(code)
+            out.append(rx)
+        return out
+    rng = random.Random(77); bad = []; nchk = 0
+    for it in range(30):
+        n = rng.choice([4, 6, 6, 6]); nd = rng.choice([0, 2, 2, 3]) if n >= 6 else rng.choice([0, 2]); order = list(range(n)); rng.shuffle(order)
+        c = {"teams": [{"id": i + 1, "div": (i % nd) + 1 if nd else 0, "w": rng.choice([4, 5, 5, 6, 6, 7]), "pf": 1000 + rng.choice([0, 20, 40, 60]) + i, "done": False} for i in range(n)],
+             "games": [{"a": order[a], "b": order[a + 1], "wk": 14, "res": None} for a in range(0, n, 2)],
+             "rules": {"spots": rng.choice([2, 3, 4]) if n <= 6 else rng.choice([4, 6]), "divs": list(range(1, nd + 1)) if nd else None, "byes": rng.choice([0, 1, 2]), "tb": "pf"}}
+        o = solve(c); want = root_brute(c)
+        for x in range(n):
+            for tg, arr in (o["root"][x] or {}).items():   # the engine lists only the targets still open for x
+                nchk += 1
+                if arr != want[x][tg]: bad.append((it, x, tg, arr, want[x][tg]))
+    ok(nchk > 100 and not bad and o.get("rootExact") is True, f"which result helps: engine = brute force on {nchk} team-targets over 30 final-week leagues ({bad[:2]})")
+    # the case Alan reported (AFL shape, invented numbers): team 0 is 6-7, plays the 7-6 division rival it trails on points
+    c = afl([(1, 6, 1500, False), (3, 7, 1460, False), (2, 9, 1490, False), (1, 4, 1300, False), (2, 5, 1510, False), (1, 7, 1560, False),
+             (2, 7, 1300, False), (2, 6, 1330, False), (3, 6, 1480, False), (1, 5, 1290, False), (3, 9, 1640, False), (3, 7, 1570, False)],
+            [(0, 5, 14, None), (9, 3, 14, None), (8, 1, 14, None), (6, 2, 14, None), (11, 10, 14, None), (7, 4, 14, None)])
+    r0 = solve(c)["root"][0]
+    ok(all(v is None or v == [0, 0] for v in r0["dv"]), f"reported case: no other game matters for the division ({r0['dv']})")
+    ok([v and v[0] for v in r0["po"]] == [None, 0, 3, 2, 2, 2], f"reported case, with a win: the 7-6 teams losing helps the wild card (second team in games 4-6), and the game between two rivals can help either way ({r0['po']})")
+    ok(r0["po"] == root_brute(c)[0]["po"], "reported case: engine = brute force")
     pg.close()
 
     # 3. the page
@@ -374,7 +435,11 @@ with sync_playwright() as p:
             sh = pg.locator("[data-ps-show]").first
             if sh.count():
                 sh.click(); pg.wait_for_timeout(200)
-                ok(pg.locator(".ps-mx-g").count() >= 1 and pg.locator(".ps-root").count() >= 1, f"{tag}: Show matchups lists the games with who to root for")
+                ok(pg.locator(".ps-mx-g").count() >= 1 and pg.locator(".ps-root").count() >= 1, f"{tag}: Show matchups lists the games with what each result means")
+                roots = pg.eval_on_selector_all(".ps-root", "els => els.map(e => e.textContent)")
+                ok(roots and "Root for" not in roots and all(re.match(r"(Must win|Win to clinch|Either result can help|(If you lose: |With a loss: )?[Hh]elps .+)", t) for t in roots), f"{tag}: no blanket Root for; each label names what the result helps ({sorted(set(roots))[:5]})")
+                why = pg.locator(".ps-mx-g[data-ps-side] .ps-mx-why").count()
+                ok(why == pg.locator(".ps-mx-g[data-ps-side]").count(), f"{tag}: every labelled game says why ({why})")
             else: ok(False, f"{tag}: Show matchups button")
             ok(pg.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth"), f"{tag}: Scenarios fit without sideways scroll")
             if SHOTS: pg.screenshot(path=f"{SHOTS}/scenarios_{theme}_{width}.png", full_page=True)

@@ -3544,6 +3544,10 @@ td.ro-num:last-child, th.ro-num:last-child { padding-right: 14px; }
 .ps-mx-t.self .ps-mx-n { font-weight: 700; color: var(--heading); }
 .ps-mx-n { grid-area: n; min-width: 0; display: flex; flex-direction: column; color: var(--text-secondary); overflow-wrap: break-word; line-height: 1.25; }
 .ps-root { font-size: 0.6rem; font-weight: 700; letter-spacing: var(--tag-ls-caps, .07em); text-transform: uppercase; color: var(--odds-1-text); }
+.ps-mx-why, .ps-mx-note { grid-column: 1 / -1; margin: 0; font-size: 0.74rem; line-height: 1.4; color: var(--text-secondary); }
+.ps-mx-why b { color: var(--heading); font-weight: 600; }
+.ps-mx-why { padding: 0 6px 2px; }
+.ps-root.either { color: var(--muted); margin-right: 4px; }
 .ps-mx-s { grid-area: s; display: flex; align-items: baseline; gap: 6px; font-variant-numeric: tabular-nums; }
 .ps-mx-s b { color: var(--heading); } .ps-mx-s small { font-size: 0.68rem; color: var(--muted); }
 .ps-hypo { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin: 0 0 14px; padding: 8px 12px; border: 1px dashed var(--line); border-radius: var(--radius-sm, 8px); font-size: 0.82rem; color: var(--text-secondary); }
@@ -15948,6 +15952,52 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
         if (all) { dW[x] &= wb; dB[x] &= bb; }
       }
     }
+    // which result of ANOTHER game helps x, per target (Alan, Dec 9: "a result can help one playoff path while hurting
+    // another"; the old rule marked a side because it appeared in a listed combination, which pointed at the results
+    // that close a route). Read-only over the verdicts above; no rule is changed. For game p, every pair of cells that
+    // differ only in p's winner is compared, apart for x winning (ctx 0, also teams with no game) and losing (ctx 1)
+    // its own game: bit 1 = the first team's win is better for x somewhere, bit 2 = the second's. One bit alone means
+    // that side never hurts and sometimes helps; both = either can help; 0 = the game makes no difference. In the last
+    // week the comparison is exact: for every way the points-for tiebreaks against x could fall (the same set of teams
+    // outscoring x under both results), does x make it under one result and not the other. With later weeks to play,
+    // only what each result guarantees / allows (cW, cB, cO) is compared.
+    const root = [], pw = []; for (let p = 0, t = 1; p <= k; p++, t *= 3) pw.push(t);
+    const fine = RV && !later.length, Wa = new Float64Array(n), Wb = new Float64Array(n);
+    const fill = (Wt, c) => { for (let i = 0; i < n; i++) Wt[i] = w0[i]; for (let p = 0; p < k; p++) { const g = G[wkGames[p]], v = Math.floor(c / pw[p]) % 3; if (v === 0) Wt[g.a] += 1; else if (v === 1) Wt[g.b] += 1; else { Wt[g.a] += 0.5; Wt[g.b] += 0.5; } } };
+    const level = (Wt, x) => { let lv = 0; const row = x * n; for (let j = 0; j < n; j++) if (j !== x && Wt[j] === Wt[x] && BW[row + j] !== BB[row + j]) lv |= 1 << j; return lv >>> 0; };
+    for (let x = 0; x < n; x++) {
+      const rx = {}, ownP = wkGames.findIndex(q => G[q].a === x || G[q].b === x), ownWin = ownP < 0 ? -1 : G[wkGames[ownP]].a === x ? 0 : 1, o = x * cells;
+      TG.forEach((tg, b) => {
+        const B = 1 << b;
+        if ((gW[x] & B) || !(gO[x] & B) || (tg === "dv" && !divIds)) return;
+        rx[tg] = wkGames.map((_, p) => {
+          if (p === ownP) return null;
+          const code = [0, 0];
+          for (let c = 0; c < cells; c++) {
+            if (Math.floor(c / pw[p]) % 3 !== 0) continue;
+            let ctx = 0;
+            if (ownP >= 0) { const v = Math.floor(c / pw[ownP]) % 3; if (v === 2) continue; ctx = v === ownWin ? 0 : 1; }
+            if (code[ctx] === 3) continue;
+            const c1 = c + pw[p];
+            let U = 0;
+            if (fine) { fill(Wa, c); fill(Wb, c1); U = (level(Wa, x) | level(Wb, x)) >>> 0; }
+            let bits = 0; for (let u = U; u; u &= u - 1) bits++;
+            if (fine && bits <= 14) {
+              for (let L = U; ; L = ((L - 1) & U) >>> 0) {
+                const qa = placeM(Wa, x, L) & B, qb = placeM(Wb, x, L) & B;
+                if (qa && !qb) code[ctx] |= 1; else if (qb && !qa) code[ctx] |= 2;
+                if (!L || code[ctx] === 3) break;
+              }
+            } else {
+              const rk = q => (cW[o + q] & B) ? 3 : (cB[o + q] & B) ? 2 : (cO[o + q] & B) ? 1 : 0, ra = rk(c), rb = rk(c1);
+              if (ra > rb) code[ctx] |= 1; else if (rb > ra) code[ctx] |= 2;
+            }
+          }
+          return code;
+        });
+      });
+      root.push(rx);
+    }
     // this week's results as scenarios: the shortest combinations of win / loss results that settle it whatever else
     // happens (a tied game anywhere, in or out of the combination, included); a tie is never shown as a path
     const st = [], sc = [];
@@ -15978,7 +16028,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       s.destinyDv = hasG[x] && divIds ? ((dW[x] & 2) ? "c" : (dB[x] & 2) ? "pf" : "o") : null;
       st.push(s); sc.push(cs);
     }
-    return Object.assign(out, { st, cells: sc });
+    return Object.assign(out, { st, cells: sc, root, rootExact: fine });
     // more games than we can enumerate: only what simple bounds prove (each other team's best and worst record on its own)
     function bounds() {
       const mx = w0.slice(), mn = w0.slice();
@@ -16138,14 +16188,68 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   }
   // points to the hundredth, as Sleeper scores them
   const psPts = v => (Math.round(v * 100) / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  // which side of each of this week's games helps team x: the side every clinching combination needs, else the side
-  // that avoids every eliminating one; null when the game doesn't matter or cuts both ways
-  function psRoot(cells, p) {
+  // the team's OWN game this week: the side every clinching combination needs, else the side that avoids every
+  // eliminating one (0 = first team, 1 = second); must = losing it ends the playoff chase outright
+  function psOwn(cells, p) {
     const pick = list => { let need = null; for (const c of list || []) if (c.care >> p & 1) { const v = c.val >> p & 1; if (need == null) need = v; else if (need !== v) return -1; } return need; };
     const tg = ["po", "dv", "bye", "one"].map(k => cells[k]).filter(Boolean);
-    for (const c of tg) { const v = pick(c.sure.concat(c.pf)); if (v === 0 || v === 1) return v; }
-    for (const c of tg) { const v = pick(c.elim); if (v === 0 || v === 1) return 1 - v; }
+    const lone = cells.po && cells.po.elim.find(c => c.care === 1 << p);
+    if (lone) return { side: 1 - (lone.val >> p & 1), must: true };
+    for (const c of tg) { const v = pick(c.sure.concat(c.pf)); if (v === 0 || v === 1) return { side: v, must: false }; }
+    for (const c of tg) { const v = pick(c.elim); if (v === 0 || v === 1) return { side: 1 - v, must: false }; }
     return null;
+  }
+  /* What another game means for team x, from the engine's own comparison (`res.root`, see psSolve): per objective still
+     open, which winner never hurts and sometimes helps, apart for x winning and losing its own game. Returns null when
+     the game makes no difference, else { side: 0 | 1 | -1 (either can help), tag, why }. Never a blanket "Root for":
+     the tag names the path a result helps (division, wild card, bye, #1 seed) and when it applies. */
+  function psGuide(res, inp, R, x, p, me) {
+    const rr = res.root && res.root[x]; if (!rr) return null;
+    const s = res.st[x], T = inp.teams, g = inp.games[res.wkGames[p]], nm = i => esc(LG.teams.find(t => t.rosterId === T[i].id).name);
+    const own = res.wkGames.some(gi => inp.games[gi].a === x || inp.games[gi].b === x);
+    const code = (k, ctx) => (rr[k] && rr[k][p] ? rr[k][p][ctx] : 0);
+    const items = [];   // { ctx, k, side }
+    [0, 1].forEach(ctx => ["dv", "po", "bye", "one"].forEach(k => { const c = code(k, ctx); if (!c) return;
+      // a playoff effect that is only the division effect again isn't listed twice
+      if (k === "po" && code("dv", ctx) === c && res.divs) return;
+      items.push({ ctx, k, side: c === 3 ? -1 : c - 1 }); }));
+    if (!items.length) return null;
+    const name = (k, ctx) => k === "dv" ? "division" : k === "bye" ? "bye" : k === "one" ? "#1 seed" : res.divs ? "wild card" : "playoff spot";
+    const sides = new Set(items.map(q => q.side)), side = sides.size === 1 ? items[0].side : -1;
+    const list = (qs, ctx) => [...new Set(qs.filter(q => q.ctx === ctx).map(q => name(q.k, ctx)))].join(" + ");
+    const when = ctx => (own && ctx === 1 ? (me ? "If you lose: " : "With a loss: ") : "");
+    const subj = me ? "you" : "this team", Subj = me ? "You" : "This team";
+    // why, from the records: what the result does to the team on the other side
+    const rec = i => T[i].w + inp.games.reduce((a, q) => a + (q.res && (q.a === i || q.b === i) ? (q.res === "t" ? 0.5 : (q.res === "a") === (q.a === i) ? 1 : 0) : 0), 0);
+    const lastWk = inp.games.filter(q => !q.res).every(q => q.wk === g.wk);
+    const why = (sd, ctx) => {
+      const lose = sd === 0 ? g.b : g.a, wx = rec(x) + (own && ctx === 0 ? 1 : 0), rL = rec(lose), rW = rL + 1;
+      if (!lastWk) return `Never hurts ${subj} and helps in at least one scenario; the weeks after this one still matter.`;
+      const gap = Math.round((T[x].pf - T[lose].pf) * 100) / 100, pts = R.tb === "custom" ? " The league's own tiebreaker decides between them." : gap > 0 ? ` ${Subj} lead${me ? "" : "s"} by ${psPts(gap)} on points.` : gap < 0 ? ` ${Subj} trail${me ? "" : "s"} by ${psPts(-gap)} on points.` : " Level on points.";
+      if (rL === wx && rW > wx) return `${nm(lose)} stays level with ${subj} on record, not a game ahead.${pts}`;
+      if (rL < wx && rW === wx) return `${nm(lose)} drops behind ${subj}, not level on record.`;
+      if (rL < wx && rW > wx) return `${nm(lose)} finishes behind ${subj}, not ahead.`;
+      return `Never hurts ${subj} and helps in at least one scenario.`;
+    };
+    if (side >= 0) {
+      const ctxs = [...new Set(items.map(q => q.ctx))];
+      const same = ctxs.length === 2 && list(items, 0) === list(items, 1);
+      const tag = same ? `helps ${list(items, 0)}` : ctxs.map(ctx => `${when(ctx)}helps ${list(items, ctx)}`).join(" · ");
+      return { side, tag: tag[0].toUpperCase() + tag.slice(1), why: why(side, ctxs[0]) };
+    }
+    const part = sd => { const qs = items.filter(q => q.side === sd); if (!qs.length) return ""; const ctxs = [...new Set(qs.map(q => q.ctx))];
+      return `<b>${nm(sd === 0 ? g.a : g.b)}</b> ${ctxs.map(ctx => `${when(ctx).toLowerCase()}helps the ${list(qs, ctx)}`).join(", ")}`; };
+    // either can help: in the last week, say what each result does to the two teams' records against this team's
+    if (lastWk) {
+      const ctx = items[0].ctx, wx = rec(x) + (own && ctx === 0 ? 1 : 0);
+      const gapT = i => { if (R.tb === "custom") return ""; const d2 = Math.round((T[x].pf - T[i].pf) * 100) / 100; return d2 > 0 ? ` (${me ? "you lead" : "leads"} by ${psPts(d2)} on points)` : d2 < 0 ? ` (${me ? "you trail" : "trails"} by ${psPts(-d2)} on points)` : " (level on points)"; };
+      const eff = (i, r) => r > wx ? `${nm(i)} finishes a game ahead` : r === wx ? `${nm(i)} is level with ${subj}${gapT(i)}` : `${nm(i)} finishes behind`;
+      const one = sd => { const w = sd === 0 ? g.a : g.b, l = sd === 0 ? g.b : g.a; return `If <b>${nm(w)}</b> wins: ${eff(w, rec(w) + 1)}, ${eff(l, rec(l))}`; };
+      return { side: -1, tag: "Either result can help", why: `${when(ctx)}${one(0)}. ${one(1)}. Which is better depends on ${R.tb === "custom" ? "the tiebreaker" : "the final points"}.` };
+    }
+    const both = items.filter(q => q.side === -1);
+    const txt = [part(0), part(1)].filter(Boolean).join("; ") + (both.length ? `${part(0) || part(1) ? "; " : ""}for the ${[...new Set(both.map(q => name(q.k, q.ctx)))].join(" + ")} it depends on the other results` : "");
+    return { side: -1, tag: "Either result can help", why: txt + "." };
   }
   function scenariosHtml(ev, d) {
     if (slSource() !== "sleeper") return `<p class="empty-note">Playoff scenarios need the league's schedule from Sleeper.</p>`;
@@ -16318,10 +16422,14 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     // this week's games that matter to this team, with scores and which side helps
     let mx = "";
     if (c && o.k) {
-      const rel = res.wkGames.map((gi, p) => ({ gi, p, root: psRoot(c, p) })).filter(q => q.root != null || inp.games[q.gi].a === x || inp.games[q.gi].b === x);
+      const isOwn = gi => inp.games[gi].a === x || inp.games[gi].b === x;
+      const rel = res.wkGames.map((gi, p) => ({ gi, p, own: isOwn(gi) ? psOwn(c, p) || {} : null, guide: isOwn(gi) ? null : psGuide(res, inp, R, x, p, me) })).filter(q => q.own || q.guide);
+      // the division is settled by the team's own game (and points) alone: say that the other games are about the wild card
+      const rr = res.root && res.root[x], dvFree = R.divs && s.dv === "o" && s.po === "o" && rr && rr.dv && rr.dv.every(v => !v || !(v[0] | v[1])) && rel.some(q => q.guide);
+      const note = dvFree ? `<p class="ps-mx-note">The division comes down to ${me ? "your" : "this team's"} own game${R.tb === "custom" ? " and the tiebreaker" : " and points"}. The other results here only matter for a wild card.</p>` : "";
       const key = `${id}|${rid}`, op = PS.show.has(key);
       if (rel.length) mx = `<button class="mx-show ps-show" type="button" data-ps-show="${esc(key)}" aria-expanded="${op}">${op ? "Hide matchups" : `Show matchups (${rel.length})`}<span class="mx-chev" aria-hidden="true"></span></button>`
-        + (op ? `<div class="ps-mx">${rel.map(q => psMxRow(ev, d, inp, q.gi, x, q.root)).join("")}</div>` : "");
+        + (op ? `<div class="ps-mx">${note}${rel.map(q => psMxRow(ev, d, inp, q.gi, x, q)).join("")}</div>` : "");
     }
     return `<article class="ps-card${me ? " mine" : ""}${s.po === "c" ? " in" : ""}">${head}${state}${body}${mx}</article>`;
   }
@@ -16344,14 +16452,18 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       : `<p class="method-note">Week ${wk} · ${k} game${k === 1 ? "" : "s"} this week${left - k ? `, ${left - k} after it` : ""}. Every path is exact. <b>Guaranteed</b> needs only the results listed; ${R.tb === "custom" ? `<b>Depends on the tiebreaker</b> also needs this league's own tiebreaker, which isn't worked out here (Playoff rules), so no points requirement is shown as decisive.` : `<b>Depends on points</b> also needs the points-for tiebreak, which isn't settled until the games end. Point gaps are Sleeper's scores to the hundredth, so a stat correction can move them.`}</p>`;
     return note + intro + `<div class="ps-bar">${filt}</div>` + (cards.length ? `<div class="ps-grid">${cards.join("")}</div>` : `<p class="empty-note">No team matches this filter.</p>`);
   }
-  // one game under a team's card: both teams, Sleeper's score or the live projection, and who to root for
-  function psMxRow(ev, d, inp, gi, x, root) {
-    const g = inp.games[gi], v = psGameView(ev, d, g, inp);
-    const side = (S, i, which) => { const helps = root != null && (root === 0 ? which === "a" : which === "b"), isX = i === x;
+  // one game under a team's card: both teams, Sleeper's score or the live projection, and what the result means for
+  // this team (its own game: must win / win to clinch; another game: which path a result helps, and why)
+  function psMxRow(ev, d, inp, gi, x, q) {
+    const g = inp.games[gi], v = psGameView(ev, d, g, inp), G_ = q.guide, O = q.own;
+    const hs = O ? O.side : G_ && G_.side >= 0 ? G_.side : null;
+    const side = (S, i, which) => { const helps = hs != null && (hs === 0 ? which === "a" : which === "b"), isX = i === x;
       const sc = S.s ? (v.state === "upcoming" ? `<small>Proj ${fp(S.s.proj)}</small>` : `<b>${fp(S.s.pts)}</b>${v.state === "live" ? `<small>Live proj ${fp(S.s.proj)}</small>` : ""}`) : "";
-      return `<div class="ps-mx-t${helps ? " helps" : ""}${isX ? " self" : ""}">${teamFace(S.t, "xs")}<span class="ps-mx-n">${esc(S.t.name)}${helps ? `<span class="ps-root">${isX ? "Needs this win" : "Root for"}</span>` : ""}</span><span class="ps-mx-s">${sc}</span></div>`; };
-    return `<div class="ps-mx-g"><span class="mx-state ${v.state}">${v.state === "final" ? "Final" : v.state === "live" ? "Live" : "Upcoming"}</span>${side(v.A, g.a, "a")}${side(v.B, g.b, "b")}</div>`;
+      return `<div class="ps-mx-t${helps ? " helps" : ""}${isX ? " self" : ""}">${teamFace(S.t, "xs")}<span class="ps-mx-n">${esc(S.t.name)}${helps ? `<span class="ps-root">${O ? (O.must ? "Must win" : "Win to clinch") : esc(G_.tag)}</span>` : ""}</span><span class="ps-mx-s">${sc}</span></div>`; };
+    const why = G_ ? `<p class="ps-mx-why">${G_.side < 0 ? `<span class="ps-root either">${esc(G_.tag)}</span> ` : ""}${G_.why}</p>` : "";
+    return `<div class="ps-mx-g" data-ps-game="${res_p(inp, gi)}"${G_ ? ` data-ps-side="${G_.side}"` : ""}><span class="mx-state ${v.state}">${v.state === "final" ? "Final" : v.state === "live" ? "Live" : "Upcoming"}</span>${side(v.A, g.a, "a")}${side(v.B, g.b, "b")}${why}</div>`;
   }
+  const res_p = (inp, gi) => esc(inp.games[gi].key);
   // the standings a set of results leads to: records with the final and picked results added, seeds by the shared rules
   function psRecs(inp) {
     const recs = new Map();
