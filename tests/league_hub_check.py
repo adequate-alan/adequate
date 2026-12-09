@@ -371,8 +371,16 @@ with sync_playwright() as p:
             return sc.classList.contains('pre') ? p.textContent.trim() + ' ' + s.textContent.trim() : p.textContent.replace(/\\s+/g, ' ').trim(); })""")
     projs = side_projs(card)
     ok(len(projs) == 2 and all(re.search(r"^LIVE PROJ\s+\d+\.\d", t.upper().strip()) for t in projs), f"Live proj for each side before kickoff: {projs}")
-    pre = pg.evaluate("""() => [...document.querySelectorAll('.mx-card.upcoming .mx-sc')].map(sc => [sc.classList.contains('pre'), sc.querySelector('.mx-score').textContent.trim(), sc.querySelectorAll('.mx-score').length])""")
-    ok(len(pre) >= 2 and all(p[0] and p[2] == 1 and p[1] not in ("0.0", "0") for p in pre), f"Upcoming matchups lead with the projection, never a 0.0 score ({pre[:2]})")
+    # week 5 hasn't started and nobody has a point: every card leads with the projection. (The mock's week 4 gives every
+    # team points, and a matchup with points on the board always shows its score, kicked off or not.)
+    SIDES = """() => [...document.querySelectorAll('.mx-card.upcoming .mx-sc')].map(sc => [sc.classList.contains('pre'), sc.querySelector('.mx-score').textContent.trim(), sc.querySelectorAll('.mx-score').length])"""
+    wk4 = pg.evaluate(SIDES)
+    pg.evaluate("() => { const s = document.getElementById('mx-week'); s.value = '5'; s.dispatchEvent(new Event('change', { bubbles: true })); }"); pg.wait_for_timeout(1500)
+    pre = pg.evaluate(SIDES)
+    ok(len(pre) == 12 and all(p[0] and p[2] == 1 and p[1] not in ("0.0", "0") for p in pre), f"Upcoming matchups with no points lead with the projection, never a 0.0 score ({pre[:2]})")
+    ok("0.0" not in [x for x in pg.locator(".mx-card.upcoming .mx-score").all_inner_texts()], "No 0.0 headline on an upcoming matchup")
+    pg.evaluate("() => { const s = document.getElementById('mx-week'); s.value = '4'; s.dispatchEvent(new Event('change', { bubbles: true })); }"); pg.wait_for_timeout(1500)
+    ok(len(wk4) >= 2 and not any(p[0] for p in wk4) and pg.evaluate(SIDES) == wk4, f"An upcoming matchup that already has points keeps its score ({wk4[:2]})")
     started = pg.evaluate("""() => [...document.querySelectorAll('.mx-card.live .mx-sc, .mx-card.final .mx-sc')].map(sc => sc.classList.contains('pre'))""")
     ok(not any(started), f"Started and final matchups keep the score as the large number ({len(started)} sides)")
     ok(all(t.upper().strip().startswith("LIVE PROJ") for t in pg.locator(".mx-proj").all_inner_texts()) and "APPROX" not in pg.inner_text("#league-body").upper(), "One label everywhere: Live proj")
