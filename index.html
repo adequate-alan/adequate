@@ -5381,6 +5381,16 @@ td.rk-ros.if b { color: var(--muted); }
   .rk-rail[hidden] { display: none !important; }
 }
 @media (max-width: 1279px) { .rk-rail, .rk-rail:not([hidden]) { display: none !important; } }
+/* Touch targets (Alan, Dec 8, audit L7; DESIGN.md: 44px on touch, "visible or an invisible hit margin", desktop density
+   unchanged). On coarse pointers the controls that render under 44px tall get an invisible hit margin: nothing moves
+   or grows, the tappable area does. Vertical only, so side-by-side buttons never overlap each other's area. */
+@media (pointer: coarse) {
+  .theme-toggle, .vt-btn, #league-chip, #rk-more, .fmt-note .btn.link { position: relative; }
+  .theme-toggle::before, .vt-btn::before, #league-chip::before, #rk-more::before, .fmt-note .btn.link::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 44px; transform: translateY(-50%); }
+  .theme-toggle::before { left: 50%; right: auto; width: 44px; transform: translate(-50%, -50%); }
+  .fmt-note .btn.link::before { top: auto; bottom: -6px; transform: none; }   /* grows upward over the note's own text: the position chips sit 8px under it and keep their whole area */
+}
+@media (pointer: coarse) and (max-width: 759px) { #panel-rankings .controls .fmt-note { overflow: visible; } }   /* it wraps here, so nothing needs clipping, and the Customize link's hit margin isn't cut off */
 @media (min-width: 1280px) { #panel-rankings .controls .fmt-note { display: none; } }   /* the rail's context card carries it */
 
 /* ---- buttons: one family, no glows ---- */
