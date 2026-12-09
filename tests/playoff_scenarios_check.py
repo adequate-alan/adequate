@@ -445,7 +445,7 @@ with sync_playwright() as p:
     # he plays the team he has to pass on points, in the only game either has left: one sentence carries both conditions
     for theme, width in (("dark", 1440), ("light", 390)):
         pg = page([league("L3", L3_REC, None, start=11, me=7)], theme, width)
-        pg.click(".ps-go"); pg.wait_for_selector(".ps-card", timeout=20000)
+        pg.click('.st-view [data-ps-mode="scen"]'); pg.wait_for_selector(".ps-card", timeout=20000)
         mine = pg.locator(".ps-card.mine"); t = " ".join(mine.inner_text().split())
         ok("Still alive" in t and "A win alone isn't enough" in t, f"final week {theme} {width}: outside the field, a win isn't enough ({t[:90]!r})")
         ok("Depends on points" in mine.locator(".ps-path-k").first.text_content() and re.search(r"Beat Team L3-8 by at least 49\.51 points this week Current points-for deficit: 49\.50", t), f"final week {theme} {width}: “Beat … by at least 49.51 points this week” with the deficit ({t[:200]!r})")
