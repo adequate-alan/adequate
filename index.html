@@ -3827,6 +3827,8 @@ th.mk-col, td.mk-col { text-align: left; min-width: 0; }
 .tf-disc-sw { margin-bottom: 8px; }
 .pm-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 8px; margin-top: 18px; }
 .pm-actions .pp-hint { margin-left: 6px; }
+.pm-added { flex: 0 0 100%; font-size: 0.78rem; color: var(--text-secondary); }
+.pm-added .btn.link { font-weight: 650; }
 .btn[aria-pressed="true"] { border-color: var(--am-red); color: var(--am-red-text); }
 .pm-pick { margin-top: 12px; max-width: 480px; }
 .pm-pick .search { width: 100%; margin: 0; }
@@ -18651,7 +18653,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   function closePlayer() { if (modalOpen()) modal.close(); }
   modal.addEventListener("close", () => {
     document.documentElement.classList.remove("modal-open");
-    PP.picking = false;
+    PP.picking = false; PP.justAdded = null;
     if (CMP.on) setCompareMode(false);
     markCurrent();
     const back = PP.opener;
@@ -18847,6 +18849,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
           <button class="btn secondary sm" type="button" data-find-trades="${esc(sid)}"${findHint ? ` aria-disabled="true" aria-describedby="pp-find-hint"` : ""}>${own && own !== "fa" && !own.mine && LG.teams.some(t => t.mine) ? "Target in Trade Finder" : "Find trades"}</button>
           <button class="btn sm" type="button" data-pm-compare aria-pressed="${PP.picking}">${PP.compare ? "Compare: change" : "Compare player"}</button>
           ${findHint ? `<span class="pp-hint" id="pp-find-hint">${esc(findHint)}</span>` : ""}
+          ${inTradeNow ? `<span class="pm-added" role="status">${PP.justAdded === sid ? "Added to" : "In"} “${esc(getsLabel(Object.keys(sides).find(k => sides[k].includes(p.id)) || "A"))}”. <button class="btn link inline" type="button" data-pm-calc>Open calculator →</button></span>` : ""}
         </div>
         </div>${loaded && info.team ? `<div class="pm-right">${thisWeekCard(info, true)}</div>` : ""}</div>
         ${PP.picking ? comparePicker() : ""}
@@ -20209,10 +20212,14 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     if (t.closest("[data-pm-add]")) {
       const info = playerInfo(PP.sid); if (!info.p || inTrade(info.p.id)) return;
       const side = tradeSideFor(PP.sid);
+      // M13 (Alan, Dec 8): the confirmation sits beside the button, with a way to the calculator. The page toast it
+      // replaces was centered on the page, so half of it was under the drawer.
       sides[side].push(info.p.id); renderTrade();
-      toast(`${info.name} added to "${getsLabel(side)}" in the trade calculator.`);
-      renderPlayer(); return;
+      PP.justAdded = String(PP.sid); renderPlayer();
+      const again = $("player-body").querySelector("[data-pm-add]"); if (again && !e.detail) again.focus({ preventScroll: true });
+      return;
     }
+    if (t.closest("[data-pm-calc]")) { closePlayer(); showTab("trade"); const h = $("verdict-title"); if (h) { h.setAttribute("tabindex", "-1"); h.focus({ preventScroll: true }); } window.scrollTo({ top: 0 }); return; }
     if (t.closest("[data-pm-compare]")) {
       PP.picking = !PP.picking; PP.pickQuery = "";
       setCompareMode(PP.picking && canBoardPick());
