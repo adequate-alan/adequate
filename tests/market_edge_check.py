@@ -77,7 +77,7 @@ with sync_playwright() as p:
     errs = []
     def page(market, debug=False, flock=None):
         pg = br.new_page(viewport={"width": 1440, "height": 1000})
-        pg.add_init_script("window.__SPM_TEST_HOOKS = true")   # read-only test hooks (SPM.marketReads …); they change nothing on the page
+        pg.add_init_script("window.__SPM_TEST_HOOKS = true; window.__SPM_TF_OPEN = true")   # read-only test hooks (SPM.marketReads …); they change nothing on the page
         pg.on("pageerror", lambda e: errs.append(str(e)))
         pg.on("dialog", lambda d: (errs.append("dialog: " + d.message), d.dismiss()))
         pg.route("https://api.sleeper.app/**", sleeper)
@@ -274,7 +274,7 @@ with sync_playwright() as p:
     # and a player without a market value makes the market read empty instead of borrowing his AM value
     pg = br.new_page(viewport={"width": 1440, "height": 1000})
     pg.on("pageerror", lambda e: errs.append(str(e)))
-    pg.add_init_script("window.__SPM_TEST_HOOKS = true")
+    pg.add_init_script("window.__SPM_TEST_HOOKS = true; window.__SPM_TF_OPEN = true")
     pg.route("https://api.sleeper.app/**", sleeper)
     pg.route(re.compile(r"https://(sleepercdn\.com|a\.espncdn\.com|api\.sleeper\.com|fonts\.(googleapis|gstatic)\.com)/.*"), lambda r: r.abort())
     no_mk = board[40]["sleeper_id"]   # left out of this market file
@@ -419,6 +419,7 @@ with sync_playwright() as p:
     pg.close()
     # the file can't be loaded in this browser at all
     pg = br.new_page(viewport={"width": 1440, "height": 1000}); pg.on("pageerror", lambda e: errs.append(str(e)))
+    pg.add_init_script("window.__SPM_TF_OPEN = true")   # Trade Finder filters unfolded (H9): this suite drives the controls directly
     pg.route("https://api.sleeper.app/**", sleeper)
     pg.route(re.compile(r"https://(sleepercdn\.com|a\.espncdn\.com|api\.sleeper\.com|fonts\.(googleapis|gstatic)\.com)/.*"), lambda r: r.abort())
     pg.route("**/data/market/redraft.json", lambda r: r.fulfill(status=500, body="down"))

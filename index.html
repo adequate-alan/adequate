@@ -4274,7 +4274,50 @@ th.mk-col, td.mk-col { text-align: left; min-width: 0; }
 .select:disabled { opacity: 0.55; cursor: default; }
 .tf-lead { margin: 0 0 14px; color: var(--ink-2); font-size: 0.9rem; }
 .tf-lead b { color: var(--cream); }
-.tf-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.tf-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }
+/* Filter summary line (audit H9): the folded controls, every active filter named, changed ones in stronger type */
+.tf-sum:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; padding: 9px 14px; margin-bottom: 12px; background: var(--surface); border: 1px solid var(--line-soft); border-radius: var(--radius); font-size: 0.82rem; color: var(--text-secondary); }
+.tf-sum-l { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 0; min-width: 0; }
+.tf-sum-i:not(:last-child)::after { content: "·"; margin: 0 8px; color: var(--text-muted); font-weight: 400; }
+.tf-sum-i { appearance: none; background: none; border: 0; padding: 0; margin: 0; font: inherit; color: inherit; cursor: pointer; text-align: left; min-height: 24px; }
+.tf-sum-i:hover, .tf-sum-i:focus-visible { color: var(--text-strong); text-decoration: underline; text-underline-offset: 3px; }
+.tf-sum-i:not(:last-child)::after { display: inline-block; text-decoration: none; }
+.tf-sum-i.on { color: var(--text-strong); font-weight: 650; }
+.tf-sum-a { display: flex; gap: 16px; margin-left: auto; }
+.tf-sum-a .btn.link { font-weight: 650; }
+.tf-controls[hidden] { display: none; }
+.tf-hide { margin-left: auto; align-self: center; }
+/* Compact idea card (audit H9) */
+#panel-finder .tf-cc { position: relative; gap: 6px; padding: 10px 14px 8px; }
+.tf-cc .tf-top { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-width: 0; }   /* a long verdict takes its own line: nothing is cut off */
+.tf-cc .tf-head { flex: 1 1 auto; min-width: 0; }
+#panel-finder .tf-cc .tf-head .face.team { width: 26px; height: 26px; }
+#panel-finder .tf-cc .tf-team b { font-size: 0.95rem; white-space: normal; overflow: visible; overflow-wrap: anywhere; }   /* a long name wraps, never an ellipsis */
+.tf-cc .tf-with { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+#panel-finder .tf-cc .tf-vline { flex: 0 1 auto; flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; min-width: 0; margin-left: auto; }
+#panel-finder .tf-cc .tf-verdict-big { font-size: 0.98rem; white-space: nowrap; }
+.tf-cc .tf-rest { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+#panel-finder .tf-cc .tf-sides { gap: 2px 16px; padding: 7px 0 0; }
+#panel-finder .tf-cc .tf-side h4 { margin-bottom: 2px; font-size: 0.58rem; }
+#panel-finder .tf-cc .tf-side ul { gap: 3px; }
+#panel-finder .tf-cc .tf-cpl { align-items: center; gap: 8px; }
+.tf-cc .tf-cpl .face { width: 24px; height: 24px; }
+.tf-cc .tf-cpl .tf-n { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 0 7px; }
+.tf-cc .tf-cpl .tf-name { white-space: normal; overflow: visible; }
+.tf-cc .tf-cpl .pl-head { min-width: 0; }
+#panel-finder .tf-cc .tf-cpl .tf-tag { margin-top: 0; white-space: nowrap; font-size: 0.7rem; }
+#panel-finder .tf-cc .tf-cpl .tf-v { align-self: center; padding-top: 0; font-size: 0.88rem; }
+.tf-cc .tf-full { margin-top: 4px; }
+.tf-cc .tf-read { margin: 0 0 6px; font-size: 0.78rem; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.tf-cc .tf-full .tf-why { margin-bottom: 8px; }
+#panel-finder .tf-cc .tf-foot { padding-top: 3px; }
+@media (max-width: 700px) {
+  .tf-cc .tf-head { flex-basis: 100%; }
+  #panel-finder .tf-cc .tf-vline { margin-left: 0; }
+  #panel-finder .tf-cc .tf-verdict-big { white-space: normal; }
+  #panel-finder .tf-cc .tf-sides { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .tf-sum-a { margin-left: 0; }
+}
 .tf-card { display: flex; flex-direction: column; gap: 14px; background: var(--surface); border: 1px solid var(--line-soft); border-radius: var(--radius); padding: 16px 18px; min-width: 0; }
 .tf-head { display: flex; align-items: center; gap: 12px; }
 .tf-team { display: flex; flex-direction: column; flex: 1; min-width: 0; }
@@ -5976,7 +6019,8 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
         <p class="panel-sub" id="tf-sub"></p>
       </div>
     </div>
-    <div class="tf-controls">
+    <div class="tf-sum" id="tf-sum" hidden></div>
+    <div class="tf-controls" id="tf-controls">
       <div class="tf-field tf-player"><span class="sr-only">Player</span>
         <div class="view-toggle tf-src" id="tf-src" role="group" aria-label="Trade Finder mode">
           <button class="vt-btn" type="button" data-src="mine" aria-pressed="true" title="What favorable trades can I make with someone I own?">Shop my players</button><button class="vt-btn" type="button" data-src="target" aria-pressed="false" title="I want this player: what realistic offers could get him while still giving me an edge?">Target a player</button><button class="vt-btn" type="button" data-src="discover" aria-pressed="false" title="Players around the league worth going after">Find targets</button><button class="vt-btn" type="button" data-src="team" aria-pressed="false" title="Any team's player, from that team's side">Any team</button>
@@ -6007,6 +6051,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
           <label class="tf-check"><input type="checkbox" id="tf-fair"> Fair trades only</label>
         </div>
       </details>
+      <button class="btn link inline tf-hide" id="tf-hide" type="button" hidden>Hide filters</button>
     </div>
     <div class="tf-results-head">
       <div class="tf-lead" id="tf-lead"></div>
@@ -20305,6 +20350,33 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
      2-team swap wouldn't work for the partner. */
   const TF = { goalSet: false, discPos: "", discFor: "", src: "mine", sid: null, sid2: "", srcTeam: "", from: "auto", against: "ANY", pos: "ANY", send: "any", recv: "any", three: false,
                gap: 10, fair: false, goal: "fair", sort: "best", disc: "buy", q: "", ideas: [], ideas3: [], openFull: new Set(), show: 10, showKey: "" };
+  /* Filters fold into one summary line once a player is chosen (Alan, Dec 8, audit H9: about 360px of filters on
+     desktop and 620 to 890px on phones stood between the visitor and the trade ideas). `fold` is the visitor's choice
+     for this page load: Edit filters opens the controls and they stay open until Hide filters; nothing folds on its
+     own while they are open. Suites that drive the filters set window.__SPM_TF_OPEN to start with them open. */
+  const TF_UI = { fold: !window.__SPM_TF_OPEN };
+  const TF_DEF = { from: "auto", against: "ANY", pos: "ANY", send: "any", recv: "any", three: false, gap: 10, fair: false };
+  // an idea's identity (partner + both sides), so an expanded card stays that card when the list is filtered or re-sorted
+  const tfKey = it => [it.team.rosterId, it.give.map(p => p.id).join("."), it.get.map(p => p.id).join(".")].join("|");
+  function tfFoldSync() {
+    const sum = $("tf-sum"), ctl = $("tf-controls"), d = activeData();
+    const can = !!d && TF.src !== "discover" && !!TF.sid, folded = can && TF_UI.fold;
+    ctl.hidden = folded; sum.hidden = !folded; $("tf-hide").hidden = !can;
+    if (!folded) { sum.innerHTML = ""; return; }
+    const txt = id => { const e = $(id), o = e && e.selectedOptions && e.selectedOptions[0]; return o ? o.textContent.trim() : ""; };
+    const srcBtn = document.querySelector('#tf-src [aria-pressed="true"]'), X = bySleeper().get(TF.sid), Y = TF.sid2 && bySleeper().get(TF.sid2);
+    const goalOn = !!GOAL_RANGE[TF.goal] || TF.goal === "market";
+    const parts = [[srcBtn ? srcBtn.textContent.trim() : "", false, "tf-src"], [X ? X.name + (Y ? " + " + Y.name : "") : "", true, "tf-pick"]];
+    if (TF.src !== "target") { if (TF.from !== TF_DEF.from) parts.push(["From " + txt("tf-from"), true, "tf-from"]); parts.push([TF.against === "ANY" ? "Every team" : "With " + txt("tf-against"), TF.against !== "ANY", "tf-against"]); }
+    parts.push([TF.pos === "ANY" ? "Any position" : ($("tf-pos-label").textContent.trim().replace(/^Position /, "") + " " + TF.pos).replace(/^./, c => c.toUpperCase()), TF.pos !== "ANY", "tf-pos"]);
+    parts.push(["Goal: " + txt("tf-goal"), TF.goalSet, "tf-goal"]);
+    parts.push([$("tf-pkg").textContent.trim(), TF.send !== "any" || TF.recv !== "any", "tf-pkg"]);
+    if (TF.fair && !goalOn) parts.push(["Fair trades only", true, "tf-fair"]); else if (!goalOn) parts.push(["Max gap " + TF.gap + "%", TF.gap !== TF_DEF.gap, "tf-gap"]);
+    if (TF.three) parts.push(["3-team trades", true, "tf-three"]);
+    const changed = Object.keys(TF_DEF).some(k => TF[k] !== TF_DEF[k]);
+    sum.innerHTML = `<span class="tf-sum-l" role="group" aria-label="Active filters">${parts.filter(x => x[0]).map(([t, on, at]) => `<button class="tf-sum-i${on ? " on" : ""}" type="button" data-tf-edit="${at}" title="Change this">${esc(t)}</button>`).join("")}</span>
+      <span class="tf-sum-a">${changed ? `<button class="btn link inline" type="button" data-tf-reset title="Back to every team, any position, any package and a 10% gap. The mode, the player and the trade goal stay.">Reset</button>` : ""}<button class="btn link inline" type="button" data-tf-edit="" aria-expanded="false" aria-controls="tf-controls">Edit filters</button></span>`;
+  }
   const TF_PAGE = 10;   // ideas shown at first; "Show more" adds this many
   // Trade types (Oct 4): 1-for-1, 1-for-2, 2-for-1 or All packages (incl. 2-for-2), counted from the starting team's side.
   // A 2-player package already fixes one side at 2: shopping it (give) allows 2-for-1, getting it allows 1-for-2.
@@ -20361,7 +20433,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
      you" has to say the +0.1% package-adjusted reading is the one that decides). rawDecides is valueRead's own choice; a split has no deciding reading. Returns { html, text, tip }. */
   function tfGapText(it, S, T) {
     const vr = it.vr, g = it.more.toFixed(1) + "%", f = v => Math.abs(v).toFixed(1) + "%";
-    const out = (lead, rest, tip) => ({ html: `<b class="tf-dec">${esc(lead)}</b>${rest ? " " + esc(rest) : ""}`, text: lead + (rest ? " " + rest : ""), tip });
+    const out = (lead, rest, tip) => ({ html: `<b class="tf-dec">${esc(lead)}</b>${rest ? `<span class="tf-rest"> ${esc(rest)}</span>` : ""}`, text: lead + (rest ? " " + rest : ""), tip });
     if (!vr || !(it.m && it.m.adj && it.m.adj.swing) || vr.kind === "plain")
       return out(`${g} value difference`, "", "Value difference: league-adjusted values added up (equal player counts, so no package adjustment applies).");
     const who = v => (v > 0 ? (S.mine ? "you" : S.name) : T.name);
@@ -22026,7 +22098,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   }
   // Market Leverage card (Alan, Oct 8): both perspectives side by side, then why each manager does it; detail stays collapsed
   function mlCard(it, i, K) {
-    const mk = it.mk, pm = powerMoves(it, K), full = TF.openFull.has(i), you = it.S.mine, sN = you ? "you" : it.S.name;
+    const mk = it.mk, pm = powerMoves(it, K), full = TF.openFull.has(tfKey(it)), you = it.S.mine, sN = you ? "you" : it.S.name;
     const recv = you ? "You receive" : `${it.S.name} receives`, send = you ? "You send" : `${it.S.name} sends`;
     const row = (p, note) => { const r = mkOf(p); return `<li class="tf-pl tf-cpl">${face(p.sleeperId, p.name, "sm")}<span class="tf-n"><span class="pl-head">${nameLink(p.sleeperId, p.name, "tf-name")}${tfProv(p)}${nflTag(p.team)}</span><span class="tf-tag"><b class="tf-pr" style="--c: var(--${p.pos.toLowerCase()})">AM ${esc(posLabel(p))}</b>${r ? ` · Market ${mkRankTxt(r)}` : ""}${note ? " · " + esc(note) : ""}</span></span><span class="tf-v">${fmt(dv(p))}</span></li>`; };
     const lvCls = ["l0", "l1", "l2", "l3"][mk.lvl], accCls = { High: "hi", Moderate: "mid", Low: "lo" };
@@ -22056,7 +22128,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       <p class="tf-why2"><b>Why they may do it:</b> ${esc(mlWhyThem(it, K))}</p>
       <div class="tf-impact"><div><span class="ctl-label">${you ? "Your team" : esc(it.S.name)}</span>${impactLine(it, it.S.rosterId, pm)}</div><div><span class="ctl-label">${esc(it.team.name)}</span>${impactLine(it, it.team.rosterId, pm)}</div></div>
       ${detail}
-      <div class="tf-foot"><button class="tf-act" type="button" data-tf-full="${i}" aria-expanded="${full}">${full ? "Hide analysis" : "Full analysis"}</button><button class="tf-act" type="button" data-tf-open="${i}">Open in calculator →</button></div>
+      <div class="tf-foot"><button class="tf-act" type="button" data-tf-full="${i}" data-tf-key="${esc(tfKey(it))}" aria-expanded="${full}">${full ? "Hide analysis" : "Full analysis"}</button><button class="tf-act" type="button" data-tf-open="${i}">Open in calculator →</button></div>
     </article>`;
   }
   function targetVerdict(it) {
@@ -22068,7 +22140,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     return { label: d < 7 ? "You pay a slight premium" : "You overpay", cls: "them" };
   }
   function targetCard(it, i, K, X) {
-    const pm = powerMoves(it, K), v = targetVerdict(it), full = TF.openFull.has(i), fw = fullWhy(it);
+    const pm = powerMoves(it, K), v = targetVerdict(it), full = TF.openFull.has(tfKey(it)), fw = fullWhy(it);
     const meW = shortWhy(it, v.cls === "fair") || (() => { const fe = it.fS.inc.find(e => e.p === X); return fe && fe.starts ? `${X.name} would start at ${fe.role} for you.` : `You add ${X.name} without weakening your starters.`; })();
     const row = (p, note) => `<li class="tf-pl tf-cpl">${face(p.sleeperId, p.name, "sm")}<span class="tf-n"><span class="pl-head">${nameLink(p.sleeperId, p.name, "tf-name")}${tfProv(p)}${nflTag(p.team)}</span><span class="tf-tag"><b class="tf-pr" style="--c: var(--${p.pos.toLowerCase()})">${esc(posLabel(p))}</b>${note ? " · " + esc(note) : ""}</span></span><span class="tf-v">${fmt(dv(p))}</span></li>`;
     const nums = [`<span title="Raw totals of base AM Board values, no package adjustment">AM raw ${signPct(it.amDiff)}</span>`, `<b title="League-adjusted values with the package adjustment: an extra piece counts less next to the best player in the deal. It can narrow the verdict, never create or reverse a winner on its own.">Package-adjusted ${signPct(it.adjDiff)}</b>`]
@@ -22090,7 +22162,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       ${full ? `<div class="tf-full"><ul>${fw.map(l => `<li>${esc(l)}</li>`).join("")}</ul>
         <dl class="tf-nums"><div><dt>Raw · send vs receive</dt><dd>${fmt(it.m.rawB ?? sumV(it.give))} <span>vs</span> ${fmt(it.m.rawA ?? sumV(it.get))}</dd></div>
         <div><dt>Adjusted · send vs receive</dt><dd>${fmt(it.m.b)} <span>vs</span> ${fmt(it.m.a)}</dd></div></dl></div>` : ""}
-      <div class="tf-foot"><button class="tf-act" type="button" data-tf-full="${i}" aria-expanded="${full}">${full ? "Hide analysis" : "Full analysis"}</button><button class="tf-act" type="button" data-tf-open="${i}">Open in calculator →</button></div>
+      <div class="tf-foot"><button class="tf-act" type="button" data-tf-full="${i}" data-tf-key="${esc(tfKey(it))}" aria-expanded="${full}">${full ? "Hide analysis" : "Full analysis"}</button><button class="tf-act" type="button" data-tf-open="${i}">Open in calculator →</button></div>
     </article>`;
   }
   // Find targets: players on other rosters worth going after, scored on fit, AM vs the market / expert consensus, and what their owner needs
@@ -22223,6 +22295,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   }
   function renderFinder() {
     const d = activeData(), body = $("tf-body");
+    queueMicrotask(tfFoldSync);   // after whichever path this render takes
     if (!d) { body.innerHTML = ""; return; }
     if ($("panel-finder").hidden) { TF.dirty = true; return; }
     TF.dirty = false;
@@ -22313,20 +22386,25 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       if (mlOn && it.mk) return mlCard(it, i, MK);
       if (tgt) return targetCard(it, i, TK, X);
       const sAhead = it.sAhead, v = it.vr && it.vr.kind === "split" ? { label: "Split verdict", fair: true } : it.vr && it.vr.kind === "sensitive" ? { label: "Package-sensitive", fair: true } : finderVerdict(it.more, sAhead, S, it.team);
-      const full = TF.openFull.has(i), fw = fullWhy(it), gt = tfGapText(it, S, it.team);
+      const key = tfKey(it), full = TF.openFull.has(key), fw = full ? fullWhy(it) : [], gt = tfGapText(it, S, it.team);
       const badFit = hurts(it.fS) || hurts(it.fT), goodFit = !badFit && helps(it.fS) && helps(it.fT);
-      return `<article class="tf-card${badFit ? " bad-fit" : goodFit ? " good-fit" : ""}">
-        <header class="tf-head">${teamFace(it.team)}<div class="tf-team"><span class="tf-with">Trade with</span><b>${esc(it.team.name)}</b></div><span class="tf-size" title="${esc(it.give.length + "-for-" + it.get.length)}">Send ${it.give.length} · Get ${it.get.length}</span></header>
-        <div class="tf-vline"><span class="tf-verdict-big${v.fair ? " fair" : sAhead ? " you" : " them"}" title="${esc(fitBadge0(it, v))}">${esc(fitBadge(it, v))}</span><span class="tf-diff" title="${esc(gt.tip + " Lineup: each team's best lineup score (starters + bench depth) before → after.")}">${gt.html} · ${esc(S.mine ? "your" : possOf(S))} lineup ${fmtNet(it.fS.u)} · their lineup ${fmtNet(it.fT.u)}</span></div>
+      const lineups = `${S.mine ? "your" : possOf(S)} lineup ${fmtNet(it.fS.u)} · their lineup ${fmtNet(it.fT.u)}`, why = shortWhy(it, v.fair);
+      /* Compact card (Alan, Dec 8, audit H9): one header line (partner, size, verdict, the reading that decides it)
+         and one line per player (photo, name, NFL team, position rank, value). Everything else is one tap away in
+         Details, in place: both value readings in words, each team's lineup change, the one-line reason, the
+         reasoning and the raw and adjusted totals. The full reading text stays in the header for screen readers and
+         the tooltip (.tf-rest, hidden visually). */
+      return `<article class="tf-card tf-cc${full ? " open" : ""}${badFit ? " bad-fit" : goodFit ? " good-fit" : ""}">
+        <div class="tf-top"><header class="tf-head">${teamFace(it.team)}<div class="tf-team"><span class="tf-with">Trade with</span><b>${esc(it.team.name)}</b></div><span class="tf-size" title="${esc(it.give.length + "-for-" + it.get.length)}">Send ${it.give.length} · Get ${it.get.length}</span></header>
+        <div class="tf-vline"><span class="tf-verdict-big${v.fair ? " fair" : sAhead ? " you" : " them"}" title="${esc(fitBadge0(it, v))}">${esc(fitBadge(it, v))}</span><span class="tf-diff" title="${esc(gt.tip + " Lineup: each team's best lineup score (starters + bench depth) before → after.")}">${gt.html}<span class="tf-rest"> · ${esc(lineups)}</span></span></div></div>
         <div class="tf-sides">
           <div class="tf-side"><h4>${esc(sLabel)} ${you ? "give" : "gives"}</h4><ul>${it.give.map(p => crow(p, "")).join("")}</ul></div>
-          <div class="tf-side"><h4>${esc(sLabel)} ${you ? "get" : "gets"}</h4><ul>${it.get.map(p => { const fe = it.fS.inc.find(e => e.p === p); return crow(p, fe && fe.starts ? "starts at " + fe.role : ""); }).join("")}</ul></div>
+          <div class="tf-side"><h4>${esc(sLabel)} ${you ? "get" : "gets"}</h4><ul>${it.get.map(p => crow(p, "")).join("")}</ul></div>
         </div>
-        ${(w => w ? `<p class="tf-why">${esc(w)}</p>` : "")(shortWhy(it, v.fair))}
-        ${full ? `<div class="tf-full"><ul>${fw.map(l => `<li>${esc(l)}</li>`).join("")}</ul>
+        ${full ? `<div class="tf-full" id="tf-full-${i}"><p class="tf-read">${esc(gt.text)} · ${esc(lineups)}</p>${why ? `<p class="tf-why">${esc(why)}</p>` : ""}<ul>${fw.map(l => `<li>${esc(l)}</li>`).join("")}</ul>
           <dl class="tf-nums"><div><dt>Raw · give vs get</dt><dd>${fmt(it.m.rawB ?? sumV(it.give))} <span>vs</span> ${fmt(it.m.rawA ?? sumV(it.get))}</dd></div>
           <div><dt>Adjusted · give vs get</dt><dd>${fmt(it.m.b)} <span>vs</span> ${fmt(it.m.a)}</dd></div></dl></div>` : ""}
-        <div class="tf-foot"><button class="tf-act" type="button" data-tf-full="${i}" aria-expanded="${full}">${full ? "Hide analysis" : "Full analysis"}</button><button class="tf-act" type="button" data-tf-open="${i}">Open in calculator →</button></div>
+        <div class="tf-foot"><button class="tf-act" type="button" data-tf-full="${i}" data-tf-key="${esc(key)}" aria-expanded="${full}"${full ? ` aria-controls="tf-full-${i}"` : ""}>${full ? "Hide details" : "Details"}</button><button class="tf-act" type="button" data-tf-open="${i}">Open in calculator →</button></div>
       </article>`;
     }).join("");
     const cards3 = TF.ideas3.map((f, i) => {
@@ -22351,6 +22429,18 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
         : `<p class="empty-note">No trades within ${TF.fair ? "the fair range" : TF.gap + "%"} for ${esc(pkg ? X.name + " + " + Y.name : X.name)}${TF.pos !== "ANY" ? " at " + TF.pos : ""}. Try a bigger value difference${shapes ? " or Any package" : ""}.</p>`) +
       (TF.three && !pkg ? `<h3 class="section-label">3-team ideas</h3>` + (cards3 ? `<div class="tf-list">${cards3}</div>` : `<p class="pp-note">No 3-team deal solves something a 2-team trade can't here.</p>`) : "");
   }
+  $("tf-sum").addEventListener("click", e => {
+    const ed = e.target.closest("[data-tf-edit]");
+    if (ed) {   // each item of the line opens the filters at its own control
+      TF_UI.fold = false; tfFoldSync();
+      const at = $(ed.dataset.tfEdit), more = at && at.closest("details"); if (more) more.open = true;
+      const vis = x => x && x.offsetWidth > 2 && !x.disabled;
+      const f = at && (vis(at) && at.matches("button, input, select") ? at : [...(at.closest(".tf-field, .tf-check") || at).querySelectorAll('button[aria-pressed="true"], button, input, select')].find(vis)) || document.querySelector('#tf-src [aria-pressed="true"]');
+      if (f) f.focus({ preventScroll: true }); return;
+    }
+    if (e.target.closest("[data-tf-reset]")) { Object.assign(TF, TF_DEF); renderFinder(); queueMicrotask(() => { const b = document.querySelector("#tf-sum .tf-sum-a [data-tf-edit]"); if (b) b.focus({ preventScroll: true }); }); toast("Filters reset."); }
+  });
+  $("tf-hide").addEventListener("click", () => { TF_UI.fold = true; tfFoldSync(); const b = document.querySelector("#tf-sum .tf-sum-a [data-tf-edit]"); if (b) b.focus({ preventScroll: true }); });
   $("tf-src").addEventListener("click", e => {
     const b = e.target.closest("button[data-src]"); if (!b) return;
     const prev = TF.src; TF.src = b.dataset.src; TF.discPos = ""; TF.discFor = ""; TF.sid2 = ""; TF.from = "auto"; TF.openFull = new Set();
@@ -22385,7 +22475,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   $("tf-goal").addEventListener("change", e => { TF.goal = e.target.value; TF.goalSet = true; TF.openFull = new Set(); renderFinder(); });
   $("tf-fair").addEventListener("change", e => { TF.fair = e.target.checked; renderFinder(); });
   $("tf-three").addEventListener("change", e => { TF.three = e.target.checked; renderFinder(); });
-  $("tf-sort").addEventListener("change", e => { TF.sort = e.target.value; TF.openFull = new Set(); renderFinder(); });
+  $("tf-sort").addEventListener("change", e => { TF.sort = e.target.value; renderFinder(); });   // expanded cards stay expanded: they are tracked by idea, not by position
   // Package popover: opens under its button; a choice applies at once and it stays open for the other side; Escape or a
   // click outside closes it
   const pkgPop = $("tf-pkg-pop"), pkgBtn = $("tf-pkg");
@@ -22420,7 +22510,11 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     const tg = e.target.closest("[data-tf-target]");
     if (tg) { TF.src = "target"; TF.sid = tg.dataset.tfTarget; TF.sid2 = ""; TF.from = "auto"; TF.openFull = new Set(); renderFinder(); window.scrollTo({ top: 0, behavior: "smooth" }); return; }
     const fb = e.target.closest("[data-tf-full]");
-    if (fb) { const i = Number(fb.dataset.tfFull); TF.openFull.has(i) ? TF.openFull.delete(i) : TF.openFull.add(i); renderFinder(); return; }
+    if (fb) { const k = fb.dataset.tfKey, y = fb.getBoundingClientRect().top; TF.openFull.has(k) ? TF.openFull.delete(k) : TF.openFull.add(k); renderFinder();
+      // the card that was tapped stays where it was on screen, and focus stays on its button
+      const nb = [...document.querySelectorAll("#tf-body [data-tf-key]")].find(b => b.dataset.tfKey === k);
+      if (nb) { nb.focus({ preventScroll: true }); if (!TF.openFull.has(k)) window.scrollBy(0, nb.getBoundingClientRect().top - y); }
+      return; }
     const b3 = e.target.closest("[data-tf-open3]");
     if (b3) { const f = TF.ideas3[Number(b3.dataset.tfOpen3)]; if (f) openThreeInCalc(f); return; }
     const b = e.target.closest("[data-tf-open]"); if (!b) return;
