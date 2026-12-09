@@ -10,7 +10,7 @@ what that must not change, plus the tab-switch fixes that went with it:
   - a strip that fits forces no layout read on a switch, and one that overflows still keeps the open tab in view;
   - the other tabs still open with their own content, and nothing throws.
   - a browser without content-visibility keeps the hidden board display: none (the @supports fallback);
-  - page scroll on a switch and on the way back is what it was with display: none.
+  - each section remembers its own page scroll, and a click on the open section's tab returns to its top (Dec 9).
 No timings are asserted (they depend on the machine); the before/after measurements are in the PR.
 Run from the repo root (Chromium by default; BROWSER=webkit or BROWSER=firefox once those are installed with
 `python3 -m playwright install webkit firefox`, plus `install-deps webkit` on Linux):
@@ -118,13 +118,24 @@ with sync_playwright() as p:
         ok(foc, f"{w}px: back on Rankings its controls take focus")
         snap = pg.locator("body").aria_snapshot()
         ok("Filter by position" in snap and any(l.strip().startswith(("- row", "- 'row")) and name_first in l for l in snap.splitlines()) and pg.evaluate("!document.getElementById('panel-rankings').hasAttribute('aria-hidden')"), f"{w}px: back on Rankings the board is in the accessibility tree again")
-        # scroll: a switch keeps the page where layout puts it, exactly as with display: none (checked against main in
-        # Chromium, WebKit and Firefox: a long board scrolled down, a short tab clamps, and coming back stays there)
+        # scroll (Alan, Dec 9, section memory): each section remembers where it was left. A first visit starts at the
+        # top, coming back returns to the same place, and a click on the open section's own tab returns to its top.
+        # (Until Dec 9 the sections shared one page scroll: a short tab clamped it and the board came back clamped.)
+        # The checks above already opened Trade and may have left it scrolled (the keyboard pass does on phones), so
+        # leave it at its top first: section memory would otherwise bring that place back, correctly.
+        pg.click("#tab-trade"); pg.wait_for_timeout(400); pg.evaluate("scrollTo(0, 0)"); pg.wait_for_timeout(200)
+        pg.click("#tab-rankings"); pg.wait_for_timeout(400)
         pg.evaluate("scrollTo(0, 2500)"); pg.wait_for_timeout(200)
         pg.click("#tab-trade"); pg.wait_for_timeout(400); y1 = pg.evaluate("scrollY")
-        short = pg.evaluate("document.documentElement.scrollHeight - innerHeight")
-        pg.click("#tab-rankings"); pg.wait_for_timeout(400); y2 = pg.evaluate("scrollY")
-        ok(abs(y1 - min(2500, short)) <= 2 and abs(y2 - y1) <= 2 and pg.evaluate(BOARD)["rowSeen"], f"{w}px: scroll on the way out and back is unchanged ({y1}, {y2}, short tab max {short})")
+        short = pg.evaluate("document.documentElement.scrollHeight - innerHeight"); part = min(300, short)
+        pg.evaluate(f"scrollTo(0, {part})"); pg.wait_for_timeout(200)
+        pg.click("#tab-rankings"); pg.wait_for_timeout(600); y2 = pg.evaluate("scrollY")
+        ok(y1 <= 2 and abs(y2 - 2500) <= 2 and pg.evaluate(BOARD)["rowSeen"], f"{w}px: Trade left at its top opens at the top (not at the board's 2,500) and Rankings comes back where it was left ({y1}, {y2}, short tab max {short})")
+        pg.click("#tab-trade"); pg.wait_for_timeout(600); y3 = pg.evaluate("scrollY")
+        ok(abs(y3 - part) <= 2, f"{w}px: Trade comes back where it was left ({y3} of {part})")
+        pg.click("#tab-trade"); pg.wait_for_timeout(1200); y4 = pg.evaluate("scrollY")
+        pg.click("#tab-rankings"); pg.wait_for_timeout(600); y5 = pg.evaluate("scrollY")
+        ok(y4 <= 2 and abs(y5 - 2500) <= 2, f"{w}px: a click on the open section's tab returns to its top, and the other section keeps its place ({y4}, {y5})")
         pg.evaluate("scrollTo(0, 0)")
         found = pg.evaluate("n => { getSelection().removeAllRanges(); return window.find(n, false, false, true); }", name) if name else False
         if FIND: ok(found, f"{w}px: back on Rankings find-in-page finds its rows ({name!r})")
