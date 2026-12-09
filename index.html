@@ -1377,6 +1377,15 @@ main { padding-block: 20px 72px; }
   opacity: 1; cursor: default; background: var(--disabled-bg); border-color: var(--disabled-border); color: var(--disabled-text);
 }
 .btn.link:disabled { background: none; border-color: transparent; color: var(--disabled-text); }
+/* A1 (Dec 8): a button that can't act right now and can say why. aria-disabled (never the disabled attribute), so it keeps
+   focus and a tap or Enter shows the reason in a line under it (whyOff / showWhy). The dashed border carries the state;
+   the label stays readable (muted text, AA) instead of the dimmed disabled color. */
+.btn[aria-disabled="true"]:not(.fb-btn), .btn[aria-disabled="true"]:not(.fb-btn):hover {
+  background: transparent !important; border: 1px dashed var(--text-muted) !important; color: var(--text-muted) !important; box-shadow: none !important; cursor: help; }
+.why-line { flex: 1 0 100%; width: 100%; margin: 6px 0 0; font-size: 0.74rem; line-height: 1.4; color: var(--text-secondary); text-align: left; }
+.why-line::before { content: "Why: "; color: var(--text-muted); }
+:is(.th-actions, .team-actions, .pm-actions):has(> .why-line) { flex-wrap: wrap; }
+.tf-why { font-size: 0.68rem; line-height: 1.3; color: var(--text-muted); }
 /* Outcome buttons (Dec 8): every state's label shares one grid cell, so the width is the widest label's and never changes;
    the states crossfade over --dur-pop. Green check = new data, neutral check = nothing new, brick × = failed. */
 .btn.fb-btn, .fb-stack { display: inline-grid; grid-template-areas: "fb"; place-items: center; }
@@ -5931,7 +5940,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
         <div class="tf-more-row">
           <label class="tf-check"><input type="checkbox" id="tf-three"> Include 3-team trades</label>
           <label class="tf-field"><span class="ctl-label">Max value difference</span><select class="select" id="tf-gap">
-            <option value="5">5%</option><option value="10" selected>10%</option><option value="15">15%</option><option value="20">20%</option><option value="25">25%</option><option value="30">30%</option><option value="35">35%</option><option value="40">40%</option></select></label>
+            <option value="5">5%</option><option value="10" selected>10%</option><option value="15">15%</option><option value="20">20%</option><option value="25">25%</option><option value="30">30%</option><option value="35">35%</option><option value="40">40%</option></select><small class="tf-why" id="tf-gap-why" hidden></small></label>
           <label class="tf-check"><input type="checkbox" id="tf-fair"> Fair trades only</label>
         </div>
       </details>
@@ -7468,6 +7477,20 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     return m ? `<span class="pl-team pl-tm" title="${esc(m.name)}"><img src="${m.logo}" alt="" loading="lazy" decoding="async" onerror="this.parentNode.classList.add('nologo')"><span class="tm-abbr">${esc(team)}</span></span>` : nflTag(team); };
   // Fantasy owner: a separate pill ("Owned by X" / "My team" / "Free agent"), never styled like an NFL team.
   // o = a league team, or "fa"/null for a free agent. cls: "" (its own line under the name) or "inline" (inside a second line).
+  /* A1 (Alan, Dec 8, UI/UX audit): a control that can't act says why. whyOff(reason) marks a button aria-disabled with its
+     reason (empty reason = an ordinary enabled button); a tap, click or Enter on it shows the reason in a line under it,
+     which screen readers announce (role=status) and the button points to (aria-describedby). Nothing else runs. */
+  const whyOff = reason => (reason ? ` aria-disabled="true" data-why="${esc(reason)}" title="${esc(reason)}"` : "");
+  let WHY_N = 0;
+  function showWhy(b) {
+    const host = b.parentNode; let n = [...host.children].find(c => c.classList.contains("why-line"));
+    if (!n) { n = document.createElement("p"); n.className = "why-line"; n.setAttribute("role", "status"); n.id = "why-" + (++WHY_N); host.append(n); }
+    n.textContent = b.dataset.why; b.setAttribute("aria-describedby", n.id);
+  }
+  document.addEventListener("click", e => {
+    const b = e.target.closest && e.target.closest('[aria-disabled="true"][data-why]'); if (!b) return;
+    e.preventDefault(); e.stopImmediatePropagation(); showWhy(b);
+  }, true);
   function ownPill(o, cls = "", nameOf = t => t.name, out = false) {
     const c = "own-tag" + (cls ? " " + cls : "");
     // M16 (Dec 8): green reads as an opportunity; a free agent who is Out for season gets the neutral owner color (display only)
@@ -16317,7 +16340,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       ${ages}
       <p class="th-note">${esc(tradeNote(r))}${anyPicks ? ` <span class="muted">Draft picks are listed but not valued.</span>` : ""}</p>
       <div class="th-actions"><button class="btn link" type="button" data-th-full="${esc(t.id)}" aria-expanded="${full}">${full ? "Hide trade history" : "View trade history"}</button>
-        <button class="btn" type="button" data-th-analyze="${esc(t.id)}"${P.length > 3 ? " disabled" : ""}>Analyze trade</button></div>
+        <button class="btn" type="button" data-th-analyze="${esc(t.id)}"${whyOff(P.length > 3 ? `The trade calculator compares up to three teams, and this trade has ${P.length}.` : "")}>Analyze trade</button></div>
       ${fullHtml}
     </article>`;
   }
@@ -18577,10 +18600,10 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
         ${(() => { const k = loaded ? rosLine(p, curT, true) : null;
           return `<div class="pm-key">${amKey(p)}${k && k.ros ? k.ros : ""}</div><div class="pm-sec">${k && k.season ? k.season : ""}${loaded ? prodRankLine(p, sid, pos, curT, false) : ""}</div>`; })()}
         <div class="pm-actions">
-          <button class="btn primary sm" type="button" data-pm-add${!p || inTradeNow ? " disabled" : ""}>${inTradeNow ? "In trade" : `Add to trade · ${esc(getsLabel(p ? tradeSideFor(sid) : "A"))}`}</button>
-          <button class="btn secondary sm" type="button" data-find-trades="${esc(sid)}"${findHint ? ` disabled title="${esc(findHint)}"` : ""}>${own && own !== "fa" && !own.mine && LG.teams.some(t => t.mine) ? "Target in Trade Finder" : "Find trades"}</button>
+          <button class="btn primary sm" type="button" data-pm-add${whyOff(!p ? "He isn't on the AM board yet, so he has no value to trade with." : inTradeNow ? "He is already in the trade calculator." : "")}>${inTradeNow ? "In trade" : `Add to trade · ${esc(getsLabel(p ? tradeSideFor(sid) : "A"))}`}</button>
+          <button class="btn secondary sm" type="button" data-find-trades="${esc(sid)}"${findHint ? ` aria-disabled="true" aria-describedby="pp-find-hint"` : ""}>${own && own !== "fa" && !own.mine && LG.teams.some(t => t.mine) ? "Target in Trade Finder" : "Find trades"}</button>
           <button class="btn sm" type="button" data-pm-compare aria-pressed="${PP.picking}">${PP.compare ? "Compare: change" : "Compare player"}</button>
-          ${findHint ? `<span class="pp-hint">${esc(findHint)}</span>` : ""}
+          ${findHint ? `<span class="pp-hint" id="pp-find-hint">${esc(findHint)}</span>` : ""}
         </div>
         </div>${loaded && info.team ? `<div class="pm-right">${thisWeekCard(info, true)}</div>` : ""}</div>
         ${PP.picking ? comparePicker() : ""}
@@ -19544,7 +19567,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
         ${tile("Recent value movement", before ? valueMove(p.value - before.value) : "–", before ? `Base value since ${esc(longDate(before.date))}` : "No earlier snapshot yet")}
         ${tile("Ranking movement", before ? moveTag(before.rank - p.rank) : "–", before ? `Overall rank #${before.rank} → #${p.rank ?? "–"}` : "No earlier snapshot yet")}
       </div>
-      <div class="team-actions tv-find"><button class="btn primary" type="button" data-find-trades="${esc(info.sid)}"${canFind ? "" : " disabled"}>Find trades for this player</button></div>
+      <div class="team-actions tv-find"><button class="btn primary" type="button" data-find-trades="${esc(info.sid)}"${whyOff(canFind ? "" : !LG.active ? "Connect a league to find trades." : "He is a free agent in your league, so there is no team to trade with.")}>Find trades for this player</button></div>
       ${table("Similar value", "within 8%", similar)}
       <div class="pp-two">
         <div>${table("Trade-up targets", "8–30% more" + (LG.active ? " · on other teams" : ""), up)}</div>
@@ -19957,7 +19980,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     const lz = t.closest("[data-cmp-lens]"); if (lz) { PP.cmpLens = lz.dataset.cmpLens; renderPlayer(); return; }
     if (t.closest("[data-pm-swap]")) { const a = PP.sid; PP.sid = PP.compare; PP.compare = a; renderPlayer(); return; }
     if (t.closest("[data-pm-uncompare]")) { PP.compare = null; PP.tab = "overview"; renderPlayer(); return; }
-    const ft = t.closest("[data-find-trades]"); if (ft && !ft.disabled) { closePlayer(); openFinder(ft.dataset.findTrades); return; }
+    const ft = t.closest("[data-find-trades]"); if (ft && ft.getAttribute("aria-disabled") !== "true") { closePlayer(); openFinder(ft.dataset.findTrades); return; }
     const hit = t.closest("[data-tip]"); if (hit && !HC_FINE.matches) { if (HC.trig === hit) hcClose(); else hcOpen(hit); }
   });
   $("player-body").addEventListener("input", e => {
@@ -21968,6 +21991,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     $("tf-goal").innerHTML = [["fair", "Fair"], ["edge", `Slight edge for ${me}`], ["value", `Strong value for ${me}`], ["market", "Market leverage"], ["any", "Any"]].map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join("");
     $("tf-goal").value = TF.goal;
     $("tf-gap").value = String(TF.gap); $("tf-gap").disabled = TF.fair || goalOn;
+    { const w = $("tf-gap-why"), why = goalOn ? "Set by the trade goal" : TF.fair ? "Set by Fair trades only" : ""; if (w) { w.textContent = why; w.hidden = !why; } }   // A1: the greyed field says what controls it
     $("tf-fair").disabled = goalOn;
     $("tf-fair").checked = TF.fair; $("tf-three").checked = TF.three;
     // Package: You send / You receive, from the starting team's side
