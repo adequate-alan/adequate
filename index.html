@@ -4440,6 +4440,9 @@ dialog.signin input:not([type="checkbox"]):not([type="radio"]):focus { outline: 
 }
 /* The toast rises in over --dur-pop and fades out over --dur-pop-out (Alan, Dec 7: it popped in and out). It hides
    at once like before; an inert copy (.toast-ghost, see toast()) does the fade, so nothing waits on it. */
+.toast-act { margin-left: 12px; padding: 6px 2px; border: 0; background: none; color: inherit; font: inherit; font-weight: 650; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.toast-act:hover { color: var(--text-strong); }
+.toast:has(.toast-act):not([hidden]) { display: flex; align-items: center; width: max-content; }   /* message and action on one line where they fit */
 .toast:not([hidden]) { animation: toast-in var(--dur-pop) var(--ease-out); }
 .toast-ghost { pointer-events: none; animation: none; }
 @keyframes toast-in { from { opacity: 0; transform: translate(-50%, 6px); } }
@@ -10927,6 +10930,22 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     clearTimeout(toast.timer);
     toast.timer = setTimeout(() => { toastFade(t); t.hidden = true; }, ms);
   }
+  /* A toast with one action (Alan, Dec 8, audit A6: Undo beats a confirmation). It stays `ms`, and for as long as
+     the pointer is on it or the action has focus, so it never leaves while someone is reaching for it. Any later
+     toast() replaces it, which ends the offer. `focus` moves focus to the action (keyboard use only). */
+  function toastAct(msg, label, fn, ms = 8000, focus = false) {
+    if (MIRRORING) return;
+    const t = $("toast"), b = document.createElement("button");
+    b.type = "button"; b.className = "toast-act"; b.textContent = label;
+    t.textContent = msg; t.append(b); t.hidden = false;
+    const arm = () => { clearTimeout(toast.timer); toast.timer = setTimeout(() => {
+      if (!b.isConnected) return;
+      if (t.matches(":hover") || document.activeElement === b) return arm();
+      toastFade(t); t.hidden = true; }, ms); };
+    b.addEventListener("click", () => { clearTimeout(toast.timer); t.hidden = true; fn(); });
+    arm();
+    if (focus) b.focus({ preventScroll: true });
+  }
   // the hidden toast leaves an inert copy that fades out over --dur-pop-out (none with reduced motion)
   function toastFade(t) {
     if (t.hidden || !t.animate || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -13850,12 +13869,32 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       });
     } finally { slBusy = false; }
   }
-  function disconnect() {
+  /* Disconnect, with a way back (Alan, Dec 8, audit A6): the connection as it was (account, leagues, rosters, the
+     tab and the roster filter) is kept in memory for the life of the toast, and Undo puts it back without another
+     Sleeper lookup. Never over a connection made since: a new league wins and the offer does nothing. */
+  function disconnect(byKey) {
+    const d = activeData(), name = d && d.league && d.league.name ? d.league.name : "League";
+    const kept = sl ? JSON.stringify(sl) : null, tab = currentTab, own = LG.ownerFilter;
+    // the calculator's team picks live in its selects, which empty with the league: remember them, so Undo gives an
+    // active trade its two (or three) teams back as well as its players (Alan, Dec 8)
+    const picks = ["A", "B", "C"].map(k => [k, $("team-" + k) ? $("team-" + k).value : ""]);
     sl = null; writeSl();
     if (FMT && !comps) loadStatic().then(renderLeagueAll);
     LG.ownerFilter = "all";
     renderLeagueAll();
-    toast("League disconnected." + (FMT ? " Values follow your League settings again." : ""));
+    const msg = `${name} disconnected.` + (FMT ? " Values follow your League settings again." : "");
+    if (kept) toastAct(msg, "Undo", () => {
+      if (sl) return;
+      try { sl = JSON.parse(kept); } catch (e) { return; }
+      writeSl(); LG.ownerFilter = own; renderLeagueAll(); syncFmtUrl();
+      let put = false, lost = false;
+      for (const [k, v] of picks) { const el = $("team-" + k); if (!el || !v || el.value === v) continue;
+        if ([...el.options].some(o => o.value === v && !o.disabled)) { el.value = v; put = true; } else lost = true; }
+      if (put) $("team-A").dispatchEvent(new Event("change", { bubbles: true }));
+      showTab(tab); history.replaceState(null, "", "#" + tab);   // back where they were, league panel and all
+      toast(`${name} reconnected.` + (lost ? " Pick the trade's teams again: one of them couldn't be restored." : ""));
+    }, 8000, !!byKey);
+    else toast(msg);
     syncFmtUrl();
   }
 
@@ -14410,7 +14449,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       else if (act.dataset.act === "settings") openFormat();
       else if (act.dataset.act === "other") openImport();
       else if (act.dataset.act === "mine") showMinePicker(activeData(), null);
-      else if (act.dataset.act === "disconnect") disconnect();
+      else if (act.dataset.act === "disconnect") disconnect(e.detail === 0);   // detail 0: pressed from the keyboard
     }
   });
   $("league-controls").addEventListener("click", e => {
