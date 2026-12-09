@@ -19031,7 +19031,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       <div class="tw-game"><span>${played ? `<b>${esc(g.text)}</b>${pts != null ? ` · ${fp(pts)} pts` : ""}` : esc(kickoffText(ng.date, ng.time)) + (bye ? ` · Week ${ng.week}` : g.kind === "live" ? " · Live" : "")}</span>${where ? `<span>${esc(where)}</span>` : ""}${statusChip(info)}</div>
       <div class="tw-stats">
         ${(() => { if (bye) return ""; const o = weekOutlook({ sid: info.sid, pos: info.pos, team: info.team, p: info.p }, wk);   // the shared weekly projection
-          return o.kind === "final" ? tile(`Wk ${wk} points`, o.pts != null ? fp(o.pts) : "–", o.dnp ? "Didn't play" : o.pending ? "Pending" : "Final")
+          return o.kind === "final" ? tile(`Wk ${wk} points`, o.pts != null ? fp(o.pts) : "–", o.dnp ? "Didn't play" : o.pending ? "Final · points aren't in yet" : "Final")
             : o.kind === "out" ? tile(`Wk ${wk} proj`, "Out", "Ruled out")
             : o.missing ? tile(`Wk ${wk} proj`, "–", "No projection")
             : o.kind === "live" ? tile(`Wk ${wk} proj`, fp(o.proj), "Game in progress")

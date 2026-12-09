@@ -198,6 +198,11 @@ with sync_playwright() as p:
     r = row(got, NAME["DNP"]); ok(r["gmSub"] == "Final · DNP", f"a finished game he didn't play in reads DNP ({r['gm']!r})")
     r = row(got, NAME["LIVE"]); ok(r["gmSub"] == "Live" and r["gmLive"], f"a game in progress reads Live ({r['gm']!r})")
     r = row(got, NAME["PENDING"]); ok(r["gmSub"] == "Final" and "aren't in yet" in r["gmTip"], f"a finished game without points yet reads Final, never a made-up number ({r['gm']!r})")
+    # audit L6 (Alan, Dec 8): his drawer says the same thing in one phrase, not "Final" beside a bare "Pending", and names no posting time
+    pg.locator("#rank-body tr.player", has_text=NAME["PENDING"]).first.locator(".pl-name").click(); pg.wait_for_selector(".tw-stat", state="attached"); pg.wait_for_timeout(400)
+    tw = " | ".join(pg.eval_on_selector_all(".tw-stat", "els => els.filter(e => /points/.test(e.querySelector('.tw-label').textContent)).map(e => [...e.children].map(c => c.textContent.trim()).join(' / '))"))
+    ok("Final · points aren't in yet" in tw and "Pending" not in tw and not re.search(r"(?i)tuesday|wednesday|\d ?(am|pm)", tw), f"the drawer's points tile explains a final game without points ({tw!r})")
+    pg.keyboard.press("Escape"); pg.wait_for_timeout(300)
     r = row(got, NAME["BYE"]); ok(r["gm"] == "Bye", f"a bye reads Bye ({r['gm']!r})")
     r = row(got, NAME["UPCOMING"]); ok(r["gmSub"] == "Sun · 4:25 PM" and OPP["UPCOMING"] in r["gm"], f"an upcoming game shows the opponent and kickoff ({r['gm']!r})")
     ok(all(row(got, n)["gm"] == "—" and row(got, n)["ros"] == "Out" for n in OUTS), "Out for season players show no game and no projection")
