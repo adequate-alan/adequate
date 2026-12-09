@@ -11,8 +11,13 @@ import csv, functools, http.server, io, json, os, re, socketserver, sys, threadi
 from playwright.sync_api import sync_playwright
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-src = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
-rows = list(csv.DictReader(io.StringIO(re.search(r"RANKINGS_CSV\s*=\s*`(.*?)`", src, re.S).group(1).strip())))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import fixture_board as FB
+# The frozen test board (CLAUDE.md 13): this suite tests how Balance behaves, and whether any add lands exactly on
+# "Fair trade" depends on the board's values (Dec 2 and Dec 9: the weekly rankings left the live board none on unchanged
+# code). The board and the games the league layer reads are fixed; the code under test is today's.
+STATS_WEEK = 13
+rows = FB.rows()
 sid = {r["player"]: r["sleeper_id"] for r in rows if r["sleeper_id"]}
 POS = {r["player"]: r["pos"] for r in rows}
 VAL = {r["player"]: float(r["value"] or 0) for r in rows}
@@ -67,6 +72,7 @@ def open_page(br, force):
     pg = br.new_page(viewport={"width": 1400, "height": 1100})
     pg.errs = []; pg.on("pageerror", lambda e: pg.errs.append(str(e)))
     pg.route("https://api.sleeper.app/**", sleeper)
+    FB.route(pg, f"http://127.0.0.1:{PORT}"); FB.freeze_stats(pg, STATS_WEEK)
     pg.route(re.compile(r"https://(sleepercdn\.com|a\.espncdn\.com|api\.sleeper\.com|api\.github\.com|fonts\..*|use\.typekit\.net)/.*"), lambda r: r.abort())
     pg.add_init_script(f"window.__SPM_TEST_HOOKS = true; if (!sessionStorage.getItem('t')) {{ sessionStorage.setItem('t', '1'); localStorage.clear(); localStorage.setItem('spm_sleeper', {json.dumps(json.dumps(SL))}); localStorage.setItem('spm_tc_mode', 'league'); }}")
     pg.goto(f"http://127.0.0.1:{PORT}/#trade"); pg.wait_for_function("typeof tradeModel === 'function'"); pg.wait_for_timeout(2500)
@@ -130,7 +136,11 @@ with sync_playwright() as p:
     p1 = near(VAL[star] * 0.48, skip=(star, a1, b1, a2, b2)); p2 = near(VAL[star] * 0.36, skip=(star, a1, b1, a2, b2, p1))
     a4 = near(1320, skip=(star, a1, b1, a2, b2, p1, p2)); b4 = near(1180, skip=(star, a1, b1, a2, b2, p1, p2, a4))
     TR = [(f"{a1} for {b1}", [a1], [b1]), (f"{a2} for {b2}", [a2], [b2]), (f"{star} for {p1} + {p2}", [star], [p1, p2]), (f"{a4} for {b4}", [a4], [b4])]
-    force = {0: [b1, b2, p1, p2, b4], 1: [a1, a2, star, a4]}
+    # a trade the frozen board is known to offer fair adds for (the four above follow value targets and may offer none)
+    a5, b5 = "Tyler Warren", "Sam Darnold"
+    ok(not {a5, b5} & {star, a1, b1, a2, b2, p1, p2, a4, b4}, "the fair-add example uses players of its own")
+    TR.append((f"{a5} for {b5}", [a5], [b5]))
+    force = {0: [b1, b2, p1, p2, b4, b5], 1: [a1, a2, star, a4, a5]}
     total, fair_seen = 0, {"league": 0, "none": 0}
     for mode in ("league", "none"):
         pg = open_page(br, force)
@@ -182,8 +192,8 @@ with sync_playwright() as p:
     # league mode adds from the giver's own roster, where the closest add can overshoot; No league searches every player, so
     # a closer non-flipping add always ranks first and the guard is a safety net there (same lists with and without it)
     ok(seen_flip["league"] > 0, f"the regression set contains league trades that flip without the guard ({seen_flip})")
-    # which mode offers a fair add depends on the live board (league mode adds only from the giver's 16-player roster:
-    # Dec 2, the Week 13 SF tier alignment left it none on unchanged code), so the count per mode is information
+    # which mode offers a fair add depends on the board (league mode adds only from the giver's 16-player roster), so the
+    # count per mode is information; on the frozen board at least one add is fair
     ok(fair_seen["league"] + fair_seen["none"] > 0, f"Some suggestions really make the trade fair ({fair_seen})")
     print(f"INFO Fair suggestions by mode: {fair_seen}")
     br.close()
