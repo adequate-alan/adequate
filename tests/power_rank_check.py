@@ -124,6 +124,10 @@ with sync_playwright() as p:
     mn = pg.locator("#league-body details.mn").first
     ok(not mn.evaluate("e => e.open") and mn.locator(".mn-line").inner_text().startswith("Ordered by total roster value") and not mn.locator(".mn-body").is_visible(),
        f"M3. The method note opens as one line with the rest closed ('{mn.locator('.mn-line').inner_text()}')")
+    # the one-line summary must describe the metric the list is really sorted by (Alan, Dec 8): the plain total roster
+    # value of the active roster, not the lineup-weighted strength score
+    ok(all(T[i]["total"] >= T[i + 1]["total"] for i in range(11)) and [i["rid"] for i in items] == [t["rid"] for t in T] and "lineup" not in mn.locator(".mn-line").inner_text().lower(),
+       "M3. The summary line names the real sort key: teams are in order of unweighted total roster value")
     ok(mn.evaluate("e => e.getBoundingClientRect().height") <= 40, f"M3. The closed note is at most two lines tall ({mn.evaluate('e => e.getBoundingClientRect().height'):.0f}px)")
     mn.locator("summary").focus(); pg.keyboard.press("Enter"); pg.wait_for_timeout(150)
     ok(mn.evaluate("e => e.open") and mn.locator(".mn-body").is_visible() and "every player on the active roster" in mn.locator(".mn-body").inner_text(),
