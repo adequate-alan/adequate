@@ -288,6 +288,7 @@ A button whose outcome is otherwise invisible (refresh, publish, copy, save, syn
 - **Error:** the brick `--accent-secondary` with a short reason, held 4s and announced (`aria-live`). The reason must also be reachable on touch, where a `title` tooltip alone never shows: show it in a visible line or through the shared hover card (`#hc`, a tap opens it). A shake is extra, never the only signal.
 - **Unavailable:** says why (`.pp-hint`, or `aria-disabled` with a tooltip, so tap and keyboard focus can show it).
 - **Motion:** the state changes at once; only the button's label and color ease between states, over 100–160ms, opacity and color only, never a delay before the result. Reduced motion removes the easing, never the state.
+- **Unavailable, with a reason (A1, Dec 8; `whyOff`, `showWhy`).** A button that can't act right now and can say why is `aria-disabled="true"`, never `disabled`: it keeps focus, and a click, tap or Enter shows the reason in a line under it (`.why-line`, `role="status"`, `aria-describedby`) and does nothing else. Dashed border, muted label at AA (no dimmed disabled color). Used by Find trades for this player, Add to trade / In trade, and Analyze trade on a four-team trade; the drawer header's Find trades points to the hint already beside it; a greyed select names what controls it in a small note (Trade Finder: "Set by the trade goal"). Controls that are disabled only while busy keep the `fbBtn` states. `tests/disabled_reason_check.py`.
 
 ## UI checklist exceptions
 
