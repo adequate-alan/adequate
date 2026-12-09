@@ -47,7 +47,7 @@ with sync_playwright() as pw:
     FB.route(ctx, BASE)   # the frozen test board, never the live rankings
     ctx.add_init_script("window.__SPM_APPLY_OFF = true;")   # the plain publish: no "both formats" prompt (tests/board_apply_check.py covers it)
     ctx.add_init_script("window.__SPM_TEST_HOOKS = true;")
-    pg = ctx.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
+    pg = ctx.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e))); pg.add_init_script("window.__SPM_EDITOR_WIDE = true")  # H1: keep the editor open like a signed-in desktop session
 
     def load():
         pg.goto(BASE + "/#rankings"); pg.wait_for_selector("#rank-body tr.player"); pg.wait_for_timeout(2500)

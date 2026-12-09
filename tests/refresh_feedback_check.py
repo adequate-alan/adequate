@@ -56,7 +56,7 @@ with sync_playwright() as p:
             ids = [r["roster_id"] for r in all_[lg_id][2]]
             rot = [ids[0]] + (ids[1:][-(w % (len(ids) - 1)):] + ids[1:][:-(w % (len(ids) - 1))] if w % (len(ids) - 1) else ids[1:])
             half = len(rot) // 2
-            return [{"roster_id": rid, "matchup_id": k + 1, "points": st["pts"] if w == 10 else 0, "starters": []} for k in range(half) for rid in (rot[k], rot[-1 - k])]
+            return [{"roster_id": rid, "matchup_id": k + 1, "points": st["pts"] if w == st.get("mxw", 10) else 0, "starters": []} for k in range(half) for rid in (rot[k], rot[-1 - k])]
         def answer(route, lg_id, w):
             if st["fail"]: return route.fulfill(status=500, body="oops")
             route.fulfill(status=200, content_type="application/json", body=json.dumps(body_for(lg_id, w)))
@@ -92,7 +92,7 @@ with sync_playwright() as p:
         pg.add_init_script(f"if (!sessionStorage.getItem('t')) {{ sessionStorage.setItem('t', '1'); localStorage.clear(); localStorage.setItem('spm_sleeper', {json.dumps(json.dumps(SL))}); localStorage.setItem('spm_theme', '{theme}'); }}")
         pg.goto(f"http://127.0.0.1:{srv.server_address[1]}/#league"); pg.wait_for_timeout(1500)
         pg.click('[data-lsub="standings"]'); pg.wait_for_function("document.querySelector('.ps-strip b')", timeout=20000)
-        pg.click(".ps-go"); pg.wait_for_selector(".ps-card", timeout=20000)
+        pg.click('.st-view [data-ps-mode="scen"]'); pg.wait_for_selector(".ps-card", timeout=20000)
         return pg, st
 
     hold = lambda pg: pg.evaluate("window.__hold = true; window.__mx = []")
@@ -183,6 +183,7 @@ with sync_playwright() as p:
         tag = f"Matchups {theme} {width}"
         pg, st = page([league("L1", REC, DIVS)], theme, width)
         pg.click('[data-lsub="matchups"]'); pg.wait_for_selector(MB, timeout=20000); pg.wait_for_timeout(500)
+        st["mxw"] = int(pg.evaluate("() => document.getElementById('mx-week').value"))   # the week Matchups opened on: the upcoming week once it is past the mock's week 10 (M12)
         mstate = lambda: pg.get_attribute(MB, "data-fb")
         mlabel = lambda: pg.evaluate("s => { const v = [...document.querySelector(s).querySelectorAll('.fb-st')].find(x => getComputedStyle(x).visibility === 'visible'); return v ? v.textContent : ''; }", MB)
         mgeom = lambda: pg.evaluate("s => { const b = document.querySelector(s).getBoundingClientRect(); return [Math.round(b.width * 10), Math.round(b.height * 10), Math.round(b.left * 10), Math.round((b.top + scrollY) * 10)]; }", MB)

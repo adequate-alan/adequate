@@ -1,6 +1,6 @@
 ## 6. Publishing (rankings) and deploying (code)
 
-**Rankings edits** (no code): in the site's editor (currently open to every visitor, temporarily), make changes → **Save changes**. If that browser has a GitHub token, Save publishes immediately; otherwise click **Publish to live site** once and paste a token:
+**Rankings edits** (no code): in the site's editor (Alan's opens straight away with his saved token; a visitor opens their own copy with Edit rankings), make changes → **Save changes**. If that browser has a GitHub token, Save publishes immediately; otherwise click **Publish to live site** once and paste a token:
 - Alan (repo owner): a *fine-grained* token for `adequate-alan/adequate` with **Contents: Read and write** (+ **Actions: Read and write** for the Refresh stats button), or a classic token with the `repo` scope. Tokens made for the shared `spamfantasy` repo don't work here (and shouldn't: this copy must never publish there; `SITE.repo` points here).
 - Tokens live only in that browser (`spm_editor_token`): by default in **sessionStorage, for that tab only**; in localStorage only when **Remember on this browser** is ticked at sign-in (Phase 1; tokens remembered before that stay remembered). Sign out clears both; a token GitHub rejects (401) is removed. Error messages and diagnostics redact tokens (`redact`). Least privilege: a fine-grained token for `adequate-alan/adequate` only, Contents: Read and write (Actions: Read and write only for Refresh stats). **Never put a token in the code or the repo.**
 

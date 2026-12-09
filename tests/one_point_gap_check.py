@@ -133,7 +133,7 @@ with sync_playwright() as p:
         return ctx
 
     def open_page(ctx):
-        pg = ctx.new_page(); pg.on("pageerror", lambda e: errs.append(str(e)))
+        pg = ctx.new_page(); pg.on("pageerror", lambda e: errs.append(str(e))); pg.add_init_script("window.__SPM_EDITOR_WIDE = true")  # H1: keep the editor open like a signed-in desktop session
         pg.goto(BASE + "/#rankings"); pg.wait_for_selector("#rank-body tr.player"); pg.wait_for_timeout(1800)
         return pg
 

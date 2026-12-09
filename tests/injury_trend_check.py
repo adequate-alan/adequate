@@ -213,7 +213,7 @@ with sync_playwright() as p:
 
     # ---------- Compare: an injury-shortened game must not hand the other player the 'recent scoring' edge ----------
     open_player("cut_short")
-    pg.locator("#player-modal .pp-tabs button", has_text=re.compile(r"^Compare$")).first.click(); pg.wait_for_timeout(600)
+    pg.evaluate("() => document.querySelector('#player-modal [data-pp-tab=compare]').click()")   # under More in the drawer (H11); pg.wait_for_timeout(600)
     pg.fill("#pm-pick", NAME["steady"]); pg.wait_for_timeout(500)
     pg.locator(f"#player-modal [data-pm-pick='{S['steady']['sleeper_id']}']").first.click(); pg.wait_for_timeout(1200)
     summ = pg.locator("#player-modal .cmp-sum").inner_text() if pg.locator("#player-modal .cmp-sum").count() else ""

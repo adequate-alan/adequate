@@ -79,7 +79,7 @@ with sync_playwright() as pw:
         ctx = ctx or br.new_context(viewport={"width": 1440, "height": 1000})
         ctx.add_init_script("window.__SPM_APPLY_OFF = true;")   # the plain publish: no "both formats" prompt (tests/board_apply_check.py covers it)
         ctx.add_init_script("window.__SPM_TEST_HOOKS = true;" + (" try { localStorage.setItem('spm_editor_token', 'test-token'); } catch (e) {}" if token else ""))
-        pg = ctx.new_page(); pg.on("pageerror", lambda e: errs.append(str(e)))
+        pg = ctx.new_page(); pg.on("pageerror", lambda e: errs.append(str(e))); pg.add_init_script("window.__SPM_EDITOR_WIDE = true")  # H1: keep the editor open like a signed-in desktop session
         pg.route("https://api.github.com/**", repo.handle)
         pg.route(re.compile(re.escape(BASE) + r"/(index\.html)?([?#].*)?$"), lambda r: r.fulfill(status=200, content_type="text/html; charset=utf-8", body=repo.read("index.html")))
         def data_file(r):

@@ -30,6 +30,7 @@ with sync_playwright() as p:
     br = p.chromium.launch(**({"executable_path": os.environ["CHROMIUM"]} if os.environ.get("CHROMIUM") else {}))
     errs = []
     pg = br.new_page(viewport={"width": 1440, "height": 1000})
+    pg.add_init_script("window.__SPM_TF_OPEN = true")   # Trade Finder filters unfolded (H9): this suite drives the controls directly
     pg.on("pageerror", lambda e: errs.append(str(e)))
     pg.route("https://api.sleeper.app/**", sleeper)
     pg.route(re.compile(r"https://(sleepercdn\.com|a\.espncdn\.com|fonts\.(googleapis|gstatic)\.com)/.*"), lambda r: r.abort())

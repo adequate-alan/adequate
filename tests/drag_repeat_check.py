@@ -59,7 +59,7 @@ STALE = """() => {
 port = serve()
 with sync_playwright() as p:
     br = p.chromium.launch(**({"executable_path": os.environ["CHROMIUM"]} if os.environ.get("CHROMIUM") else {}))
-    pg = br.new_page(viewport={"width": 1440, "height": 900})
+    pg = br.new_page(viewport={"width": 1440, "height": 900}); pg.add_init_script("window.__SPM_EDITOR_WIDE = true")  # H1: keep the editor open like a signed-in desktop session
     errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
     root = os.path.dirname(HERE)
     # The frozen test board (tests/fixture_board.py), not the live rankings: this suite saves and publishes after
@@ -84,7 +84,7 @@ with sync_playwright() as p:
     pg.wait_for_timeout(400)
     pg.fill("#sd-username", "tester"); pg.press("#sd-username", "Enter")
     pg.wait_for_selector("#sd-leagues [data-league='L1']"); pg.locator("#sd-leagues [data-league='L1']").click(); pg.wait_for_timeout(2500)
-    pg.evaluate("() => { const s = JSON.parse(localStorage.getItem('spm_sleeper')); s.view = 'base'; localStorage.setItem('spm_sleeper', JSON.stringify(s)); }")
+    pg.evaluate("() => { const s = JSON.parse(localStorage.getItem('spm_sleeper')); s.view = 'base'; localStorage.setItem('spm_sleeper', JSON.stringify(s)); history.replaceState(null, '', '#rankings'); }")   # A9: the first connection opens My Team; this suite is about the board
     pg.reload(); pg.wait_for_selector("#rank-body tr.player .handle"); pg.wait_for_timeout(3000)
     pg.click("#pos-chips button:has-text('All')"); pg.wait_for_timeout(500)
     ok(pg.evaluate("() => document.getElementById('eb-who').textContent") == "@tester" and pg.locator("#rank-body .handle").count() > 200,

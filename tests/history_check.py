@@ -68,7 +68,7 @@ with sync_playwright() as p:
     br = p.chromium.launch(**({"executable_path": os.environ["CHROMIUM"]} if os.environ.get("CHROMIUM") else {}))
     errs = []
     ctx = br.new_context(viewport={"width": 1440, "height": 1000})
-    pg = ctx.new_page(); pg.on("pageerror", lambda e: errs.append(str(e)))
+    pg = ctx.new_page(); pg.on("pageerror", lambda e: errs.append(str(e))); pg.add_init_script("window.__SPM_EDITOR_WIDE = true")  # H1: keep the editor open like a signed-in desktop session
     pg.route("https://api.github.com/**", repo.handle)
     pg.route(re.compile(r"https://(sleepercdn\.com|a\.espncdn\.com|api\.sleeper\.(app|com)|use\.typekit\.net|fonts\.(googleapis|gstatic)\.com)/.*"), lambda r: r.abort())
     pg.route(re.compile(re.escape(BASE) + r"/(index\.html)?([?#].*)?$"), lambda r: r.fulfill(status=200, content_type="text/html; charset=utf-8", body=repo.read("index.html")))
@@ -166,7 +166,7 @@ with sync_playwright() as p:
     def history_tab(name):
         pg.keyboard.press("Escape"); pg.wait_for_timeout(200)
         pg.locator("#rank-body tr.player .pl-name", has_text=name).first.click(); pg.wait_for_timeout(700)
-        pg.click("[data-pp-tab=history]"); pg.wait_for_timeout(500)
+        pg.evaluate("() => document.querySelector('#player-body [data-pp-tab=history]').click()"); pg.wait_for_timeout(500)
         return pg.locator("dialog.pm[open] .gl-table").first
     t = history_tab("CeeDee Lamb")
     ok("Rank changed: #7 → #8" in t.inner_text() and "Rank changed: #8 → #7" in t.inner_text(), "CeeDee's rows read 'Rank changed: #7 → #8' / '#8 → #7'")
