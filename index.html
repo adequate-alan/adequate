@@ -1376,6 +1376,10 @@ main { padding-block: 20px 72px; }
 .btn:disabled, .btn.primary:disabled, .btn.danger:disabled, .btn.publish:disabled {
   opacity: 1; cursor: default; background: var(--disabled-bg); border-color: var(--disabled-border); color: var(--disabled-text);
 }
+.tc-cleared { display: inline-flex; align-items: center; white-space: nowrap; font-size: 0.82rem; color: var(--text-muted); }
+.tc-cleared[hidden] { display: none; }
+.tc-cleared > span { margin-left: 6px; }
+.tc-cleared .btn.link { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 .btn.link:disabled { background: none; border-color: transparent; color: var(--disabled-text); }
 /* A1 (Dec 8): a button that can't act right now and can say why. aria-disabled (never the disabled attribute), so it keeps
    focus and a tap or Enter shows the reason in a line under it (whyOff / showWhy). The dashed border carries the state;
@@ -6034,6 +6038,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
           <button class="btn link" id="bal-undo" type="button" hidden>Undo</button>
           <button class="btn" id="swap-btn" type="button">Swap sides</button>
           <button class="btn" id="clear-btn" type="button">Clear</button>
+          <span class="tc-cleared" id="tc-cleared" role="status" hidden>Trade cleared<span aria-hidden="true"> · </span><button class="btn link" id="clear-undo" type="button">Undo</button></span>
         </div>
       </div>
       <div id="meter-wrap">
@@ -9485,6 +9490,8 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     if (!three) $("tc-why-sum").textContent = "Why?";
     if (three) $("tc-lens").hidden = true;
     $("bal-undo").hidden = !(TC_UI.undo && JSON.stringify([sides.A, sides.B, sides.C]) === TC_UI.undo.after);
+    if (TC_UI.cleared && (sides.A.length + sides.B.length + sides.C.length || TC_UI.cleared.shape !== tcShape())) TC_UI.cleared = null;   // a new trade has started
+    $("tc-cleared").hidden = !TC_UI.cleared;
     if (three) { $("tc-ba").hidden = true; $("tc-mkt").hidden = true; renderTrade3(); return; }
     autoPickTeams();
     renderTradeContext();
@@ -9624,7 +9631,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     const mine = LG.myRosterId != null ? String(LG.myRosterId) : null, own = id => { const o = LG.ownerOf.get(id); return o ? String(o.rosterId) : null; };
     sides.B = sides.B.filter(id => mine && own(id) === mine);
     sides.A = sides.A.filter(id => own(id) && own(id) !== mine);
-    origin.clear(); TC_UI.undo = null;
+    origin.clear(); TC_UI.undo = null; TC_UI.cleared = null;
     TC.dropped = n - sides.A.length - sides.B.length;
     if (currentTab === "trade") renderTrade(); else tradeStale = true;
   }
@@ -9930,7 +9937,22 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     const a = $("team-A").value; $("team-A").value = $("team-B").value; $("team-B").value = a;   // teams follow their players
     renderTrade();
   });
-  $("clear-btn").addEventListener("click", () => { sides.A = []; sides.B = []; sides.C = []; origin.clear(); renderTrade(); });
+  /* Clear, with a way back (Alan, Dec 8, audit A3): the whole trade is kept (every side, who sends whom, the
+     picked teams, the third team, a past trade's then-and-now view, Balance's own undo) and "Trade cleared · Undo" sits beside Clear for as long
+     as the calculator is still empty and untouched. Adding a player, picking another team, the third team or
+     another league starts a new trade and ends the offer (renderTrade), so Undo never overwrites one. */
+  const tcShape = () => JSON.stringify([$("team-A").value, $("team-B").value, $("team-C").value, TC3.on, TC.mode]);
+  $("clear-btn").addEventListener("click", () => {
+    const had = sides.A.length + sides.B.length + sides.C.length;
+    if (had) TC_UI.cleared = { sides: JSON.stringify([sides.A, sides.B, sides.C]), origin: [...origin], undo: TC_UI.undo, hist: histOn(), shape: tcShape() };
+    sides.A = []; sides.B = []; sides.C = []; origin.clear(); renderTrade();
+  });
+  $("clear-undo").addEventListener("click", () => {
+    const c = TC_UI.cleared; if (!c || sides.A.length + sides.B.length + sides.C.length || c.shape !== tcShape()) return;
+    [sides.A, sides.B, sides.C] = JSON.parse(c.sides); origin.clear(); c.origin.forEach(([k, v]) => origin.set(k, v));
+    TC_UI.undo = c.undo; TC.hist = c.hist && c.hist.key === histKey() ? c.hist : TC.hist; TC_UI.cleared = null;   // a past trade stays a past trade
+    renderTrade(); $("clear-btn").focus({ preventScroll: true });
+  });
   $("add-third").addEventListener("click", () => { setThree(true); renderTrade(); });
   $("remove-third").addEventListener("click", () => { setThree(false); renderTrade(); });
   ["A", "B", "C"].forEach(s => $("roster-" + s).addEventListener("change", e => {
