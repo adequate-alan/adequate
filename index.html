@@ -1293,6 +1293,14 @@ button { -webkit-tap-highlight-color: transparent; }
 /* Skip link (Dec 7, /ui-lint): hidden until keyboard focus, then a small chip over the header */
 .skip-link { position: absolute; left: 12px; top: -48px; z-index: 1000; padding: 8px 12px; border-radius: 4px; background: var(--surface); color: var(--text-primary); border: 1px solid var(--border-strong); font-weight: 600; text-decoration: none; }
 .skip-link:focus { top: 8px; outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+/* Rankings: jump past the board's rows to the summary rail (audit L4). Shown only while focused, over the layout's
+   top-left corner, so focusing it moves nothing. Hidden with the rail. */
+.rk-skip { top: auto; left: auto; }
+#rank-body .pl-link, #rank-body .valbar .num { scroll-margin-top: calc(var(--mast-h, 0px) + var(--ctl-h, 0px) + 56px); scroll-margin-bottom: 16px; }
+.rk-skip:not(:focus) { width: 1px; height: 1px; padding: 0; border: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.rk-skip:focus { top: auto; z-index: 30; }
+.rk-layout:has(#rk-rail[hidden]) .rk-skip { display: none; }
+@media (max-width: 1279px) { .rk-skip { display: none; } }   /* the rail only shows from 1280px */
 main:focus { outline: none; }
 .mono { font-variant-numeric: tabular-nums; font-weight: 600; color: var(--cream); }
 
@@ -5765,6 +5773,8 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
 
   <div class="fmt-override" id="fmt-override" role="status" hidden></div>
   <section id="panel-rankings" role="tabpanel" aria-labelledby="tab-rankings">
+    <h2 class="sr-only">Rankings</h2>
+    <p class="sr-only" id="rk-keys">Arrow keys move through the board: Up and Down between players, Right and Left between a player's name and value, Home and End to the first and last player.</p>
     <div class="editor-bar" id="editor-bar" hidden>
       <div class="eb-left">
         <strong>Editor</strong>
@@ -5891,11 +5901,12 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     </div>
     <div class="cmp-banner" id="cmp-banner" role="status" hidden></div>
     <div class="rk-layout">
+      <a class="skip-link rk-skip" id="rk-skip" href="#rk-rail">Skip to rankings summary</a>
       <div class="rk-main">
         <p class="ed-top" id="ed-top" hidden><button class="btn link inline" type="button" data-ed-reveal title="Your own copy: changes only affect the values you see in this browser, never the published rankings.">Edit rankings</button></p>
         <div class="mk-bar" id="mk-bar" hidden></div>
         <div class="table-scroll">
-          <table>
+          <table aria-describedby="rk-keys">
             <thead>
               <tr id="rk-head-row"><th scope="col" id="edit-head" hidden><span class="sr-only">Reorder</span></th><th scope="col" id="rk-head">Rk</th><th scope="col">Player</th><th scope="col" class="pos-col">Pos</th><th scope="col" class="rk-gm" id="rk-gm-head" hidden>This week</th><th scope="col" class="rk-ros" id="rk-ros-head" hidden><button class="wk-sort" type="button" data-rk-sort="ros" title="AM's projected points per game for the rest of the season. Click to sort the board by it.">ROS PPG<span class="rk-proj" aria-hidden="true">proj</span></button></th><th scope="col" class="val">Value</th></tr>
             </thead>
@@ -7509,7 +7520,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     if (!p.hasValue) return `<span class="num-empty">Value pending</span>`;
     const v = dv(p), pct = Math.max(2, (v / maxValue) * 100);
     return `<div class="valbar stack pos-${p.pos}" style="--c: var(--${p.pos.toLowerCase()}, var(--ink))">
-      <span class="num" tabindex="0">${fmt(v)}</span>
+      <span class="num" tabindex="-1">${fmt(v)}</span>
       <div class="track"><div class="fill" style="width:${pct.toFixed(1)}%"></div></div></div>`;
   }
 
@@ -10974,6 +10985,35 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     }
     tierAction(b.dataset.tierAct, tierKeyView(), row.dataset.tier);
   });
+  /* One tab stop per board row (Alan, Dec 8, audit L4: two stops a row put the summary rail about 550 Tabs away).
+     Tab lands on the player's name; the arrow keys do the rest: Right / Left between his name and his value (focus
+     opens the value's card, as before), Down / Up to the same cell of the next / previous player, Home / End to the
+     first / last. Only from those two cells, so the editor's inputs, arrows and handles keep their own keys. */
+  $("rank-body").addEventListener("keydown", e => {
+    if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    const t = e.target, col = t.matches && (t.matches(".pl-link") ? "name" : t.matches(".valbar .num") ? "val" : "");
+    if (!col || !["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
+    const tr = t.closest("tr.player"); if (!tr) return;
+    const cell = (row, c) => row && (c === "val" && row.querySelector(".valbar .num") || row.querySelector(".pl-link"));
+    let to = null;
+    if (e.key === "ArrowRight") to = col === "name" ? tr.querySelector(".valbar .num") : null;
+    else if (e.key === "ArrowLeft") to = col === "val" ? tr.querySelector(".pl-link") : null;
+    else { const rows = [...$("rank-body").querySelectorAll("tr.player")].filter(r => r.offsetParent), i = rows.indexOf(tr);
+      to = cell(e.key === "Home" ? rows[0] : e.key === "End" ? rows[rows.length - 1] : rows[i + (e.key === "ArrowDown" ? 1 : -1)], col); }
+    if (to && to !== t) { e.preventDefault(); to.focus(); to.scrollIntoView({ block: "nearest" }); }
+    else if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") e.preventDefault();
+  });
+  /* The arrow keys are announced, once per page load, the first time the keyboard brings focus onto a board row
+     (Alan, Dec 8: "make the new arrow-key navigation discoverable to keyboard users and screen readers"). The toast
+     is role="status", so a screen reader speaks it too; the table carries the same words as its description. Never
+     for a mouse click (:focus-visible), never over another toast. */
+  let rkKeysTold = false;
+  $("rank-body").addEventListener("focusin", e => {
+    if (rkKeysTold || !e.target.matches || !e.target.matches(".pl-link") || !e.target.matches(":focus-visible") || !$("toast").hidden) return;
+    rkKeysTold = true; toast($("rk-keys").textContent, 7000);
+  });
+  $("rk-skip").addEventListener("click", e => { e.preventDefault(); const r = $("rk-rail"); if (r.hidden) return;
+    const f = [...r.querySelectorAll("button:not(:disabled), a[href], [tabindex='0']")].find(x => x.offsetParent) || (r.tabIndex = -1, r); f.focus(); f.scrollIntoView({ block: "nearest" }); });
   $("rank-body").addEventListener("keydown", e => {
     const inp = e.target.closest(".tier-input"); if (!inp) return;
     if (e.key === "Enter") { e.preventDefault(); tierAction("rename", tierKeyView(), inp.closest("tr[data-tier]").dataset.tier, inp.value); }
