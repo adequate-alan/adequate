@@ -5721,6 +5721,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   <div class="fmt-override" id="fmt-override" role="status" hidden></div>
   <section id="panel-rankings" role="tabpanel" aria-labelledby="tab-rankings">
     <h2 class="sr-only">Rankings</h2>
+    <p class="sr-only" id="rk-keys">Arrow keys move through the board: Up and Down between players, Right and Left between a player's name and value, Home and End to the first and last player.</p>
     <div class="editor-bar" id="editor-bar" hidden>
       <div class="eb-left">
         <strong>Editor</strong>
@@ -5852,7 +5853,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
         <p class="ed-top" id="ed-top" hidden><button class="btn link inline" type="button" data-ed-reveal title="Your own copy: changes only affect the values you see in this browser, never the published rankings.">Edit rankings</button></p>
         <div class="mk-bar" id="mk-bar" hidden></div>
         <div class="table-scroll">
-          <table>
+          <table aria-describedby="rk-keys">
             <thead>
               <tr id="rk-head-row"><th scope="col" id="edit-head" hidden><span class="sr-only">Reorder</span></th><th scope="col" id="rk-head">Rk</th><th scope="col">Player</th><th scope="col" class="pos-col">Pos</th><th scope="col" class="rk-gm" id="rk-gm-head" hidden>This week</th><th scope="col" class="rk-ros" id="rk-ros-head" hidden><button class="wk-sort" type="button" data-rk-sort="ros" title="AM's projected points per game for the rest of the season. Click to sort the board by it.">ROS PPG<span class="rk-proj" aria-hidden="true">proj</span></button></th><th scope="col" class="val">Value</th></tr>
             </thead>
@@ -10884,6 +10885,15 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       to = cell(e.key === "Home" ? rows[0] : e.key === "End" ? rows[rows.length - 1] : rows[i + (e.key === "ArrowDown" ? 1 : -1)], col); }
     if (to && to !== t) { e.preventDefault(); to.focus(); to.scrollIntoView({ block: "nearest" }); }
     else if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") e.preventDefault();
+  });
+  /* The arrow keys are announced, once per page load, the first time the keyboard brings focus onto a board row
+     (Alan, Dec 8: "make the new arrow-key navigation discoverable to keyboard users and screen readers"). The toast
+     is role="status", so a screen reader speaks it too; the table carries the same words as its description. Never
+     for a mouse click (:focus-visible), never over another toast. */
+  let rkKeysTold = false;
+  $("rank-body").addEventListener("focusin", e => {
+    if (rkKeysTold || !e.target.matches || !e.target.matches(".pl-link") || !e.target.matches(":focus-visible") || !$("toast").hidden) return;
+    rkKeysTold = true; toast($("rk-keys").textContent, 7000);
   });
   $("rk-skip").addEventListener("click", e => { e.preventDefault(); const r = $("rk-rail"); if (r.hidden) return;
     const f = [...r.querySelectorAll("button:not(:disabled), a[href], [tabindex='0']")].find(x => x.offsetParent) || (r.tabIndex = -1, r); f.focus(); f.scrollIntoView({ block: "nearest" }); });
