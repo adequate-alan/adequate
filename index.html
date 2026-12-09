@@ -5461,6 +5461,7 @@ body.editing #panel-rankings table td.val { width: 220px; min-width: 0; }   /* r
 .rk-proj { margin-left: 5px; font-size: 0.58rem; font-weight: 600; letter-spacing: 0.06em; color: var(--muted); }
 .rk-g-top { font-size: 0.8rem; color: var(--muted); }
 .rk-g-top b { font-weight: 600; color: var(--ink); }
+.rk-g-top .tlogo.xs { margin: -2px 4px -2px 1px; vertical-align: -3px; }   /* negative block margins: the 16px logo never makes the line, or the row, taller */
 .rk-g-top, td.rk-gm .rk-g-sub, td.rk-ros b, .rk-r-sub { display: block; }
 td.rk-gm .rk-g-sub, .rk-r-sub { margin-top: 3px; }
 .rk-g-sub { font-size: 0.68rem; color: var(--muted); }
@@ -8099,13 +8100,14 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     }
     return o;
   }
-  // Lean cells (class and tooltip on the td, text only): the board redraws ~260 rows on every filter click, and a
-  // second logo per row plus wrapper spans cost more layout than the two columns are worth
+  // Lean cells (class and tooltip on the td, no wrapper spans): the board redraws ~260 rows on every filter click.
+  // The opponent's logo sits before his abbreviation (Alan, Dec 9); it is lazy-loaded at a fixed size and, when it
+  // can't load, hides itself so the cell reads "vs TEN" as before. Phones keep the text-only line under the value.
   function rkGameCell(p, D) {
     const g = rkGame(p, D);
     if (!g) return `<td class="rk-gm"></td>`;
     if (g.kind === "x" || g.kind === "bye") return `<td class="rk-gm rk-x" title="${esc(g.title)}">${g.kind === "bye" ? "Bye" : "—"}</td>`;
-    return `<td class="rk-gm" title="${esc(g.title)}"><span class="rk-g-top">${g.home ? "vs" : "@"} <b>${esc(g.opp)}</b></span><span class="rk-g-sub ${g.cls}">${esc(g.sub)}</span></td>`;
+    return `<td class="rk-gm" title="${esc(g.title)}"><span class="rk-g-top">${g.home ? "vs" : "@"} ${teamLogo(g.opp, "xs")}<b>${esc(g.opp)}</b></span><span class="rk-g-sub ${g.cls}">${esc(g.sub)}</span></td>`;
   }
   // ROS PPG: { text, sub, title, kind: "proj" | "if" | "out" | "none" }, null while the projections load
   function rkRos(p, D) {

@@ -206,6 +206,18 @@ with sync_playwright() as p:
     r = row(got, NAME["BYE"]); ok(r["gm"] == "Bye", f"a bye reads Bye ({r['gm']!r})")
     r = row(got, NAME["UPCOMING"]); ok(r["gmSub"] == "Sun · 4:25 PM" and OPP["UPCOMING"] in r["gm"], f"an upcoming game shows the opponent and kickoff ({r['gm']!r})")
     ok(all(row(got, n)["gm"] == "—" and row(got, n)["ros"] == "Out" for n in OUTS), "Out for season players show no game and no projection")
+    # the opponent's logo before his abbreviation (Alan, Dec 9). The logo host is blocked in this suite, so every logo
+    # fails: it must hide itself and leave the text as it was; a logo that does load must not make the row taller
+    lg = pg.evaluate("""async name => { const rows = [...document.querySelectorAll('#rank-body tr.player')], of = n => rows.find(tr => tr.querySelector('.pl-name').textContent.trim() === n);
+      const tr = of(name), img = tr.querySelector('td.rk-gm .rk-g-top img.tlogo'); if (!img) return null;
+      img.scrollIntoView({ block: 'center' }); for (let i = 0; i < 40 && !img.classList.contains('broken'); i++) await new Promise(r => setTimeout(r, 50));
+      const o = { src: img.getAttribute('src'), alt: img.alt, lazy: img.loading, hidden: getComputedStyle(img).display === 'none', text: tr.querySelector('.rk-g-top').textContent.replace(/\\s+/g, ' ').trim(), h0: tr.getBoundingClientRect().height };
+      img.classList.remove('broken'); img.removeAttribute('onerror'); img.src = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 9'%3E%3Ccircle cx='4' cy='4' r='4'/%3E%3C/svg%3E"; await img.decode().catch(() => {});
+      const b = img.getBoundingClientRect(); o.h1 = tr.getBoundingClientRect().height; o.w = b.width; o.h = b.height;
+      o.plain = rows.filter(r => r.querySelector('td.rk-gm.rk-x img')).length; o.all = rows.filter(r => r.querySelector('td.rk-gm .rk-g-top')).every(r => r.querySelectorAll('td.rk-gm img.tlogo').length === 1); return o; }""", NAME["UPCOMING"])
+    ok(lg and "espncdn.com/i/teamlogos/nfl" in lg["src"] and lg["alt"] and lg["lazy"] == "lazy" and lg["all"] and lg["plain"] == 0, f"every game shows the opponent's logo (lazy-loaded, named), Bye and no-game cells none ({lg})")
+    ok(lg and lg["hidden"] and re.fullmatch(r"(vs|@) " + re.escape(OPP["UPCOMING"]), lg["text"]), f"a logo that can't load hides itself and the cell reads as before ({lg and lg['text']!r})")
+    ok(lg and lg["h0"] == lg["h1"] and lg["w"] == 16 and lg["h"] == 16, f"a loaded logo is 16px and the row is no taller ({lg and (lg['h0'], lg['h1'], lg['w'], lg['h'])})")
     o = next(r for r in got if r["own"] and r["own"].lower().startswith("owned by"))
     ok(re.search(r"Synthetic Team \d+$", o["own"]) and "mgr" not in o["own"] and re.search(r"Manager: mgr\d+", o["ownTip"]), f"the owner line shows the fantasy team's name, the manager is in the tooltip ({o['own']!r} / {o['ownTip']!r})")
     ok(lay["cells"] == lay["heads"] == 6, f"rows and header agree on the column count ({lay})")
@@ -301,6 +313,7 @@ with sync_playwright() as p:
         ok(not lay["gm"] and not lay["ros"] and lay["lines"] > 200 and lay["over"] <= 0 and lay["doc"] <= 0, f"{w}px {theme}: no extra columns, the two reads sit in the row, no overflow ({lay})")
         r = row(ph, NAME["UPCOMING"]); e = exp[sid_of[NAME["UPCOMING"]]]
         ok(r["sr"] == f"ROS {f1(e['ros'])}" and OPP["UPCOMING"] in r["sg"] and re.search(r" (Sun|Mon|Thu|Sat|Fri|Tue|Wed)$", r["sg"]), f"{w}px: ROS PPG under the position, the opponent and the day under the value ({r['sr']!r} / {r['sg']!r})")
+        ok(pg.evaluate("() => document.querySelectorAll('#rank-body .rk-sub-gm img').length") == 0, f"{w}px: the game line under the value stays text only")
         ok(row(ph, NAME["BYE"])["sg"] == "Bye" and all(row(ph, n)["sr"] == "ROS Out" and not row(ph, n)["sg"] for n in OUTS) and row(ph, NAME["LIVE"])["sg"].endswith("Live"), f"{w}px: Bye, Out (with or without a projection) and Live read as on desktop")
         fl, dl = row(ph, NAME["FINAL"])["sg"], row(ph, NAME["DNP"])["sg"]
         ok(re.fullmatch(rf"(vs|@) {re.escape(OPP['FINAL'])} {'Final' if w > 350 else 'F'}", fl) and dl.endswith(f"{OPP['DNP']} DNP") and not re.search(r"\d+\.\d", fl + dl),
