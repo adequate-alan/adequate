@@ -1,6 +1,7 @@
 ## 9. Sleeper and league data are separate from AM data
 
 - Connected leagues (Sleeper username → leagues; ESPN direct or paste; Yahoo/other paste) are stored in the **visitor's browser** (`spm_sleeper`). Nothing about a visitor's league is committed to the repo.
+- **Connect dialog copy (Alan, Dec 8, audit M15).** Dialog titles are sentence case ("Connect your league", "Connect Sleeper", "Choose a league"; `dialog.signin h2` no longer uppercases, for every dialog), per DESIGN.md's Sentence Case Rule. The Sleeper option reads "No password" beside "Your username · all your leagues": it used to promise "One click" for a username, a lookup and a pick.
 - **Find my leagues shows it is looking (Alan, Dec 8, F8 of the outcome-feedback pass; `tests/find_leagues_button_check.py`).** While the account and its leagues are fetched the import dialog's button reads **Finding…** with the small spinner (shared `fbRun`, `aria-disabled`, one grid cell so the width holds); a second submit sends nothing. No result state: the league list or the error line under the field is the outcome.
 - Every import becomes a Sleeper-shaped object `{league, users, rosters}`, so all features work the same way.
 - Ownership: `LG.ownerOf` maps players to fantasy teams for owner tags, the "Show" filter, Free Agents, rosters.
