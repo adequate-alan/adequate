@@ -15963,9 +15963,13 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     // that side never hurts and sometimes helps; both = either can help; 0 = the game makes no difference. In the last
     // week the comparison is exact: for every way the points-for tiebreaks against x could fall (the same set of teams
     // outscoring x under both results), does x make it under one result and not the other. With later weeks to play,
-    // only what each result guarantees / allows (cW, cB, cO) is compared.
+    // only what each result guarantees / allows (cW, cB, cO) is compared, which is NOT proof that the other result
+    // never helps (rootExact false: the page words it as this week's outlook). In division leagues the exact pass also
+    // gives "wc": the same comparison for a playoff spot counted only where x wins its division under neither result,
+    // so wild-card guidance is its own reading and never the division effect under another name. A league's own
+    // tiebreaker is covered by the exact pass as well (every way a tie on record could be broken).
     const root = [], pw = []; for (let p = 0, t = 1; p <= k; p++, t *= 3) pw.push(t);
-    const fine = RV && !later.length, Wa = new Float64Array(n), Wb = new Float64Array(n);
+    const fine = !later.length && n <= 32, Wa = new Float64Array(n), Wb = new Float64Array(n);
     const fill = (Wt, c) => { for (let i = 0; i < n; i++) Wt[i] = w0[i]; for (let p = 0; p < k; p++) { const g = G[wkGames[p]], v = Math.floor(c / pw[p]) % 3; if (v === 0) Wt[g.a] += 1; else if (v === 1) Wt[g.b] += 1; else { Wt[g.a] += 0.5; Wt[g.b] += 0.5; } } };
     const level = (Wt, x) => { let lv = 0; const row = x * n; for (let j = 0; j < n; j++) if (j !== x && Wt[j] === Wt[x] && BW[row + j] !== BB[row + j]) lv |= 1 << j; return lv >>> 0; };
     for (let x = 0; x < n; x++) {
@@ -15973,23 +15977,25 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       TG.forEach((tg, b) => {
         const B = 1 << b;
         if ((gW[x] & B) || !(gO[x] & B) || (tg === "dv" && !divIds)) return;
+        const wcOn = tg === "po" && !!divIds && fine, wc = [];
         rx[tg] = wkGames.map((_, p) => {
-          if (p === ownP) return null;
-          const code = [0, 0];
+          if (p === ownP) { wc.push(null); return null; }
+          const code = [0, 0], cw = [0, 0]; wc.push(cw);
           for (let c = 0; c < cells; c++) {
             if (Math.floor(c / pw[p]) % 3 !== 0) continue;
             let ctx = 0;
             if (ownP >= 0) { const v = Math.floor(c / pw[ownP]) % 3; if (v === 2) continue; ctx = v === ownWin ? 0 : 1; }
-            if (code[ctx] === 3) continue;
+            if (code[ctx] === 3 && (!wcOn || cw[ctx] === 3)) continue;
             const c1 = c + pw[p];
             let U = 0;
             if (fine) { fill(Wa, c); fill(Wb, c1); U = (level(Wa, x) | level(Wb, x)) >>> 0; }
             let bits = 0; for (let u = U; u; u &= u - 1) bits++;
             if (fine && bits <= 14) {
               for (let L = U; ; L = ((L - 1) & U) >>> 0) {
-                const qa = placeM(Wa, x, L) & B, qb = placeM(Wb, x, L) & B;
+                const fa = placeM(Wa, x, L), fb = placeM(Wb, x, L), qa = fa & B, qb = fb & B;
                 if (qa && !qb) code[ctx] |= 1; else if (qb && !qa) code[ctx] |= 2;
-                if (!L || code[ctx] === 3) break;
+                if (wcOn && !(fa & 2) && !(fb & 2)) { if (qa && !qb) cw[ctx] |= 1; else if (qb && !qa) cw[ctx] |= 2; }
+                if (!L || (code[ctx] === 3 && (!wcOn || cw[ctx] === 3))) break;
               }
             } else {
               const rk = q => (cW[o + q] & B) ? 3 : (cB[o + q] & B) ? 2 : (cO[o + q] & B) ? 1 : 0, ra = rk(c), rb = rk(c1);
@@ -15998,6 +16004,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
           }
           return code;
         });
+        if (wcOn) rx.wc = wc;
       });
       root.push(rx);
     }
@@ -16195,11 +16202,14 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   // eliminating one (0 = first team, 1 = second); must = losing it ends the playoff chase outright
   function psOwn(cells, p) {
     const pick = list => { let need = null; for (const c of list || []) if (c.care >> p & 1) { const v = c.val >> p & 1; if (need == null) need = v; else if (need !== v) return -1; } return need; };
-    const tg = ["po", "dv", "bye", "one"].map(k => cells[k]).filter(Boolean);
+    const KS = ["po", "dv", "bye", "one"], NM = { po: "playoff spot", dv: "division", bye: "bye", one: "#1 seed" }, tg = KS.map(k => cells[k]).filter(Boolean);
+    // "clinches" only when the win ALONE does it: a guaranteed combination made of this one result (Alan, Dec 9)
+    const ck = KS.find(k => cells[k] && cells[k].sure.some(c => c.care === 1 << p)), cl = ck && cells[ck].sure.find(c => c.care === 1 << p);
     const lone = cells.po && cells.po.elim.find(c => c.care === 1 << p);
-    if (lone) return { side: 1 - (lone.val >> p & 1), must: true };
-    for (const c of tg) { const v = pick(c.sure.concat(c.pf)); if (v === 0 || v === 1) return { side: v, must: false }; }
-    for (const c of tg) { const v = pick(c.elim); if (v === 0 || v === 1) return { side: 1 - v, must: false }; }
+    if (lone) return { side: 1 - (lone.val >> p & 1), label: cl ? `Must win · clinches ${NM[ck]}` : "Must win" };
+    if (cl) return { side: cl.val >> p & 1, label: `Win clinches ${NM[ck]}` };
+    for (const c of tg) { const v = pick(c.sure.concat(c.pf)); if (v === 0 || v === 1) return { side: v, label: "Win needed, not enough alone" }; }
+    for (const c of tg) { const v = pick(c.elim); if (v === 0 || v === 1) return { side: 1 - v, label: "Win avoids elimination this week" }; }
     return null;
   }
   /* What another game means for team x, from the engine's own comparison (`res.root`, see psSolve): per objective still
@@ -16212,22 +16222,28 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     const own = res.wkGames.some(gi => inp.games[gi].a === x || inp.games[gi].b === x);
     const code = (k, ctx) => (rr[k] && rr[k][p] ? rr[k][p][ctx] : 0);
     const items = [];   // { ctx, k, side }
-    [0, 1].forEach(ctx => ["dv", "po", "bye", "one"].forEach(k => { const c = code(k, ctx); if (!c) return;
+    // exact pass in a division league: the wild card has its own reading ("wc": a playoff spot without the division);
+    // otherwise the playoff spot as a whole, never called a wild card
+    const exact = !!res.rootExact, useWc = exact && res.divs;
+    [0, 1].forEach(ctx => ["dv", useWc ? "wc" : "po", "bye", "one"].forEach(k => { const c = code(k, ctx); if (!c) return;
       // a playoff effect that is only the division effect again isn't listed twice
       if (k === "po" && code("dv", ctx) === c && res.divs) return;
       items.push({ ctx, k, side: c === 3 ? -1 : c - 1 }); }));
     if (!items.length) return null;
-    const name = (k, ctx) => k === "dv" ? "division" : k === "bye" ? "bye" : k === "one" ? "#1 seed" : res.divs ? "wild card" : "playoff spot";
+    const name = k => k === "dv" ? "division" : k === "bye" ? "bye" : k === "one" ? "#1 seed" : k === "wc" ? "wild card" : "playoff spot";
     const sides = new Set(items.map(q => q.side)), side = sides.size === 1 ? items[0].side : -1;
-    const list = (qs, ctx) => [...new Set(qs.filter(q => q.ctx === ctx).map(q => name(q.k, ctx)))].join(" + ");
-    const when = ctx => (own && ctx === 1 ? (me ? "If you lose: " : "With a loss: ") : "");
+    const list = (qs, ctx) => [...new Set(qs.filter(q => q.ctx === ctx).map(q => name(q.k)))].join(" + ");
+    // the guidance always says which result of the team's own game it assumes (Alan, Dec 9)
+    const when = ctx => (!own ? "" : ctx === 1 ? (me ? "If you lose: " : "With a loss: ") : (me ? "If you win: " : "With a win: "));
+    // with weeks left after this one the comparison isn't exhaustive, so nothing is called a help outright
+    const verb = exact ? "helps" : "better this week for", CAVEAT = "Compares what each result guarantees or still allows after this week. With games left after it, that isn't a full comparison: the other result could still turn out better.";
     const subj = me ? "you" : "this team", Subj = me ? "You" : "This team";
     // why, from the records: what the result does to the team on the other side
     const rec = i => T[i].w + inp.games.reduce((a, q) => a + (q.res && (q.a === i || q.b === i) ? (q.res === "t" ? 0.5 : (q.res === "a") === (q.a === i) ? 1 : 0) : 0), 0);
     const lastWk = inp.games.filter(q => !q.res).every(q => q.wk === g.wk);
     const why = (sd, ctx) => {
       const lose = sd === 0 ? g.b : g.a, wx = rec(x) + (own && ctx === 0 ? 1 : 0), rL = rec(lose), rW = rL + 1;
-      if (!lastWk) return `Never hurts ${subj} and helps in at least one scenario; the weeks after this one still matter.`;
+      if (!exact || !lastWk) return CAVEAT;
       const gap = Math.round((T[x].pf - T[lose].pf) * 100) / 100, pts = R.tb === "custom" ? " The league's own tiebreaker decides between them." : gap > 0 ? ` ${Subj} lead${me ? "" : "s"} by ${psPts(gap)} on points.` : gap < 0 ? ` ${Subj} trail${me ? "" : "s"} by ${psPts(-gap)} on points.` : " Level on points.";
       if (rL === wx && rW > wx) return `${nm(lose)} stays level with ${subj} on record, not a game ahead.${pts}`;
       if (rL < wx && rW === wx) return `${nm(lose)} drops behind ${subj}, not level on record.`;
@@ -16237,22 +16253,22 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     if (side >= 0) {
       const ctxs = [...new Set(items.map(q => q.ctx))];
       const same = ctxs.length === 2 && list(items, 0) === list(items, 1);
-      const tag = same ? `helps ${list(items, 0)}` : ctxs.map(ctx => `${when(ctx)}helps ${list(items, ctx)}`).join(" · ");
+      const tag = same ? `${verb} ${list(items, 0)}${own ? ", win or lose" : ""}` : ctxs.map(ctx => `${when(ctx)}${verb} ${list(items, ctx)}`).join(" · ");
       return { side, tag: tag[0].toUpperCase() + tag.slice(1), why: why(side, ctxs[0]) };
     }
     const part = sd => { const qs = items.filter(q => q.side === sd); if (!qs.length) return ""; const ctxs = [...new Set(qs.map(q => q.ctx))];
-      return `<b>${nm(sd === 0 ? g.a : g.b)}</b> ${ctxs.map(ctx => `${when(ctx).toLowerCase()}helps the ${list(qs, ctx)}`).join(", ")}`; };
+      return `<b>${nm(sd === 0 ? g.a : g.b)}</b>: ${ctxs.map(ctx => `${when(ctx).toLowerCase()}${verb} the ${list(qs, ctx)}`).join(", ")}`; };
     // either can help: in the last week, say what each result does to the two teams' records against this team's
-    if (lastWk) {
+    if (exact && lastWk && new Set(items.map(q => q.ctx)).size === 1) {
       const ctx = items[0].ctx, wx = rec(x) + (own && ctx === 0 ? 1 : 0);
-      const gapT = i => { if (R.tb === "custom") return ""; const d2 = Math.round((T[x].pf - T[i].pf) * 100) / 100; return d2 > 0 ? ` (${me ? "you lead" : "leads"} by ${psPts(d2)} on points)` : d2 < 0 ? ` (${me ? "you trail" : "trails"} by ${psPts(-d2)} on points)` : " (level on points)"; };
+      const gapT = i => { if (R.tb === "custom") return ""; const d2 = Math.round((T[x].pf - T[i].pf) * 100) / 100; return d2 > 0 ? ` (${me ? "you lead" : "this team leads"} by ${psPts(d2)} on points)` : d2 < 0 ? ` (${me ? "you trail" : "this team trails"} by ${psPts(-d2)} on points)` : " (level on points)"; };
       const eff = (i, r) => r > wx ? `${nm(i)} finishes a game ahead` : r === wx ? `${nm(i)} is level with ${subj}${gapT(i)}` : `${nm(i)} finishes behind`;
       const one = sd => { const w = sd === 0 ? g.a : g.b, l = sd === 0 ? g.b : g.a; return `If <b>${nm(w)}</b> wins: ${eff(w, rec(w) + 1)}, ${eff(l, rec(l))}`; };
-      return { side: -1, tag: "Either result can help", why: `${when(ctx)}${one(0)}. ${one(1)}. Which is better depends on ${R.tb === "custom" ? "the tiebreaker" : "the final points"}.` };
+      return { side: -1, tag: "Either result can help", why: `${!own ? "" : ctx === 0 ? (me ? "Assuming you win. " : "Assuming a win. ") : (me ? "Assuming you lose. " : "Assuming a loss. ")}${one(0)}. ${one(1)}. Which is better depends on ${R.tb === "custom" ? "the tiebreaker" : "the final points"}.` };
     }
     const both = items.filter(q => q.side === -1);
-    const txt = [part(0), part(1)].filter(Boolean).join("; ") + (both.length ? `${part(0) || part(1) ? "; " : ""}for the ${[...new Set(both.map(q => name(q.k, q.ctx)))].join(" + ")} it depends on the other results` : "");
-    return { side: -1, tag: "Either result can help", why: txt + "." };
+    const txt = [part(0), part(1)].filter(Boolean).join("; ") + (both.length ? `${part(0) || part(1) ? "; " : ""}for the ${[...new Set(both.map(q => name(q.k)))].join(" + ")} it depends on the other results` : "");
+    return { side: -1, tag: exact ? "Either result can help" : "Either result could help", why: txt + "." + (exact ? "" : " " + CAVEAT) };
   }
   function scenariosHtml(ev, d) {
     if (slSource() !== "sleeper") return `<p class="empty-note">Playoff scenarios need the league's schedule from Sleeper.</p>`;
@@ -16462,7 +16478,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     const hs = O ? O.side : G_ && G_.side >= 0 ? G_.side : null;
     const side = (S, i, which) => { const helps = hs != null && (hs === 0 ? which === "a" : which === "b"), isX = i === x;
       const sc = S.s ? (v.state === "upcoming" ? `<small>Proj ${fp(S.s.proj)}</small>` : `<b>${fp(S.s.pts)}</b>${v.state === "live" ? `<small>Live proj ${fp(S.s.proj)}</small>` : ""}`) : "";
-      return `<div class="ps-mx-t${helps ? " helps" : ""}${isX ? " self" : ""}">${teamFace(S.t, "xs")}<span class="ps-mx-n">${esc(S.t.name)}${helps ? `<span class="ps-root">${O ? (O.must ? "Must win" : "Win to clinch") : esc(G_.tag)}</span>` : ""}</span><span class="ps-mx-s">${sc}</span></div>`; };
+      return `<div class="ps-mx-t${helps ? " helps" : ""}${isX ? " self" : ""}">${teamFace(S.t, "xs")}<span class="ps-mx-n">${esc(S.t.name)}${helps ? `<span class="ps-root">${esc(O ? O.label : G_.tag)}</span>` : ""}</span><span class="ps-mx-s">${sc}</span></div>`; };
     const why = G_ ? `<p class="ps-mx-why">${G_.side < 0 ? `<span class="ps-root either">${esc(G_.tag)}</span> ` : ""}${G_.why}</p>` : "";
     return `<div class="ps-mx-g" data-ps-game="${res_p(inp, gi)}"${G_ ? ` data-ps-side="${G_.side}"` : ""}><span class="mx-state ${v.state}">${v.state === "final" ? "Final" : v.state === "live" ? "Live" : "Upcoming"}</span>${side(v.A, g.a, "a")}${side(v.B, g.b, "b")}${why}</div>`;
   }
