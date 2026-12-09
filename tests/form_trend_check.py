@@ -187,7 +187,7 @@ with sync_playwright() as p:
     r0 = pg.locator(".mt-table tr.mt-row:has(.mt-act)").first; nm = r0.locator(".pl-name").text_content()
     r0.locator("td.pos-col").hover(); r0.locator("[data-mt-cmp]").click(); pg.wait_for_timeout(1200)
     st = pg.evaluate("""() => { const m = document.getElementById('player-modal'); return { open: m.open, drawer: m.classList.contains('drawer'),
-      name: (document.getElementById('pm-name') || {}).textContent, tab: (document.querySelector('.pp-tabs [aria-pressed=true]') || {}).dataset?.ppTab,
+      name: (document.getElementById('pm-name') || {}).textContent, tab: (document.querySelector('.pp-tabs [data-pp-tab][aria-pressed=true], .pp-sheet [data-pp-tab][aria-current=true]') || {}).dataset?.ppTab,
       pick: !!document.querySelector('#pm-pick'), focused: document.activeElement && document.activeElement.id === 'pm-pick',
       note: (document.querySelector('.pm-body .empty-note') || {}).textContent || '', banner: !document.getElementById('cmp-banner').hidden }; }""")
     ok(st["open"] and st["drawer"] and st["name"] == nm, f"My Team → Compare opens {nm} in the drawer")
@@ -197,13 +197,13 @@ with sync_playwright() as p:
     pg.fill("#pm-pick", other.split()[-1]); pg.wait_for_timeout(500)
     pg.locator(f".pm-pick-list button:has-text('{other}')").first.click(); pg.wait_for_timeout(1000)
     cm = pg.evaluate("""() => ({ rows: document.querySelectorAll('.cmp-table tr').length, names: [...document.querySelectorAll('.cmp-head .cmp-name')].map(e => e.textContent.trim()),
-      sum: (document.querySelector('.cmp-sum') || {}).textContent || '', tab: (document.querySelector('.pp-tabs [aria-pressed=true]') || {}).dataset?.ppTab })""")
+      sum: (document.querySelector('.cmp-sum') || {}).textContent || '', tab: (document.querySelector('.pp-tabs [data-pp-tab][aria-pressed=true], .pp-sheet [data-pp-tab][aria-current=true]') || {}).dataset?.ppTab })""")
     ok(cm["tab"] == "compare" and cm["rows"] > 8 and cm["names"] == [nm, other] and cm["sum"], f"Picking {other} shows the Compare table ({cm['rows']} rows, {cm['names']})")
     pg.click("[data-pm-swap]"); pg.wait_for_timeout(600)
     cm2 = pg.evaluate("() => [...document.querySelectorAll('.cmp-head .cmp-name')].map(e => e.textContent.trim())")
     ok(cm2 == [other, nm], f"Swap exchanges the two players ({cm2})")
     pg.click("[data-pm-uncompare]"); pg.wait_for_timeout(600)
-    ok(pg.evaluate("() => (document.querySelector('.pp-tabs [aria-pressed=true]') || {}).dataset?.ppTab") == "overview" and not pg.evaluate("() => !!document.querySelector('.cmp-table')"), "Stop comparing returns to the Overview")
+    ok(pg.evaluate("() => (document.querySelector('.pp-tabs [data-pp-tab][aria-pressed=true], .pp-sheet [data-pp-tab][aria-current=true]') || {}).dataset?.ppTab") == "overview" and not pg.evaluate("() => !!document.querySelector('.cmp-table')"), "Stop comparing returns to the Overview")
     pg.keyboard.press("Escape"); pg.wait_for_timeout(400)
 
     # From the Rankings board: the Compare tab with no Player B opens the search and board pick mode; a board click picks B
@@ -216,7 +216,7 @@ with sync_playwright() as p:
     b_name = pg.evaluate("i => document.querySelectorAll('#rank-body [data-player]')[i].closest('tr').querySelector('.pl-name').textContent", 9)
     pg.evaluate("i => document.querySelectorAll('#rank-body [data-player]')[i].click()", 9); pg.wait_for_timeout(1200)
     cm = pg.evaluate("""() => ({ names: [...document.querySelectorAll('.cmp-head .cmp-name')].map(e => e.textContent.trim()), banner: !document.getElementById('cmp-banner').hidden,
-      tab: (document.querySelector('.pp-tabs [aria-pressed=true]') || {}).dataset?.ppTab })""")
+      tab: (document.querySelector('.pp-tabs [data-pp-tab][aria-pressed=true], .pp-sheet [data-pp-tab][aria-current=true]') || {}).dataset?.ppTab })""")
     ok(cm["tab"] == "compare" and cm["names"] == [a_name, b_name] and not cm["banner"], f"Clicking {b_name} on the board makes him Player B and leaves pick mode ({cm})")
     if SHOTS: pg.screenshot(path=f"{SHOTS}/form_compare.png", full_page=False)
     ok(not errs, f"No page errors ({errs[:3]})")
