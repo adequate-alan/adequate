@@ -164,15 +164,18 @@ with sync_playwright() as pw:
     a, b = both_orders(pg, "WR"); ok(a == b, "After arrow and drag: both views list the WRs in the same order")
 
     # 5. the reverse: an AM Board move shows in League-adjusted
-    view(pg, "base"); tab(pg, "RB"); r6 = at(pg, 6)
+    view(pg, "base"); tab(pg, "RB")
+    # a rank move: an RB with a tiermate right below him (at a tier boundary the first press is a tier step, tests/arrow_tier_step_check.py)
+    n6 = pg.evaluate("() => { const L = SPM.edit.board().filter(p => p.pos === 'RB' && p.posNum != null).sort((a, b) => a.posNum - b.posNum); for (let i = 5; i < L.length - 1; i++) if (String(L[i].tier) === String(L[i + 1].tier)) return i + 1; }")
+    r6 = at(pg, n6)
     r6row = rowof(pg, r6); r6row.evaluate("el => el.scrollIntoView({ block: 'center' })"); r6row.hover(); r6row.locator(".arrow[data-dir='1']").click(); pg.wait_for_timeout(500)
     view(pg, "league"); tab(pg, "RB")
-    ok(at(pg, 7) == r6, "AM Board RB6 ▼ -> League-adjusted RB tab shows him RB7")
+    ok(at(pg, n6 + 1) == r6, f"AM Board RB{n6} ▼ -> League-adjusted RB tab shows him RB{n6 + 1}")
     a, b = both_orders(pg, "RB"); ok(a == b, "Both views list the RBs in the same order")
     ok(pg.locator(f'#rank-body tr.player[data-id="{r6}"] .val .num-btn').count() == 0, "League-adjusted still shows his league value (not editable)")
 
     # 6. undo everything, in League-adjusted
-    tab(pg, "RB"); move_to(pg, r6, 6)
+    tab(pg, "RB"); move_to(pg, r6, n6)
     tab(pg, "WR"); move_to(pg, w15, 15); move_to(pg, w12, 12); move_to(pg, w8, 8)
     ok(same(state(pg), s0), "Every move undone from League-adjusted: the board is exactly the starting board, nothing unsaved")
     ok(not errs, f"No page errors ({errs[:2]})")

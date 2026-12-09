@@ -8,7 +8,8 @@ him QB6, now first in Tier 4 ahead of Goff (QB7); promoting Goff into Tier 3 kee
      action restores the board exactly (CSV, values, touched set, nothing unsaved)
   3. real mouse drags: Burrow onto the Tier 4 header, Goff just above it, and back; the chip says it's a tier move;
      picking a player up and putting him down where he was changes nothing (also Lamar, alone in his tier)
-  4. the arrows stay rank moves: Burrow down swaps him with Goff, up restores the board exactly
+  4. the arrows step one placement at a time: Burrow down is the header's tier move, down again swaps him with Goff,
+     up twice restores the board exactly
   5. Save, reload, reverse; a tier move then Cancel goes back to the saved board
   6. every tier boundary at QB, RB, WR and TE, both directions, applied and reversed
 Nothing is published (GitHub is blocked; no token).
@@ -150,13 +151,19 @@ with sync_playwright() as pw:
     pg.evaluate("SPM.edit.cancel()"); pg.wait_for_timeout(400)
     ok(same(ref, state()), "Cancel: back to the board as it was")
 
-    # 4. the arrows stay rank moves
+    # 4. the arrows step one placement at a time (Dec 9; tests/arrow_tier_step_check.py): at the boundary the first press is
+    #    the same tier move as the header action, the second the rank move
     bid = qb()["Joe Burrow"]["id"]
     pg.locator(f'#rank-body tr.player[data-id="{bid}"] .arrow[data-dir="1"]').evaluate("b => b.click()"); pg.wait_for_timeout(500)
+    by_arrow = state(); pg.locator(f'#rank-body tr.player[data-id="{bid}"] .arrow[data-dir="-1"]').evaluate("b => b.click()"); pg.wait_for_timeout(500)
+    ok(same(ref, state()), "Burrow ▼ then ▲: the board is exactly as before")
+    click_edge("Burrow", "4"); ok(same(by_arrow, state()), "Burrow ▼ at the boundary equals the header's Burrow → Tier 4 exactly (QB6 kept)")
+    pg.locator(f'#rank-body tr.player[data-id="{bid}"] .arrow[data-dir="1"]').evaluate("b => b.click()"); pg.wait_for_timeout(500)
     q = qb()
-    ok(q["Joe Burrow"]["posNum"] == 7 and q["Jared Goff"]["posNum"] == 6 and q["Jared Goff"]["tier"] == "4", "Burrow ▼: swaps ranks with Goff (Burrow QB7, Goff QB6)")
+    ok(q["Joe Burrow"]["posNum"] == 7 and q["Jared Goff"]["posNum"] == 6 and q["Jared Goff"]["tier"] == "4", "Burrow ▼ again: swaps ranks with Goff (Burrow QB7, Goff QB6)")
     pg.locator(f'#rank-body tr.player[data-id="{bid}"] .arrow[data-dir="-1"]').evaluate("b => b.click()"); pg.wait_for_timeout(500)
-    ok(same(ref, state()), "Burrow ▲: the board is exactly as before")
+    pg.locator(f'#rank-body tr.player[data-id="{bid}"] .arrow[data-dir="-1"]').evaluate("b => b.click()"); pg.wait_for_timeout(500)
+    ok(same(ref, state()), "Burrow ▲ twice: the board is exactly as before")
 
     # 5. Save, reload, reverse; Cancel after a tier move
     click_edge("Burrow", "4"); demoted = state()
