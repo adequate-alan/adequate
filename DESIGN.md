@@ -140,7 +140,7 @@ These colors are one palette shared by badges, value meters and lineup slots: QB
 
 ### Named rules
 - **The One Red Rule.** Red means selection, your team, or the main action. Ordinary statistics, borders, labels and bars are never red.
-- **The AA Floor Rule.** Muted text stays at 4.5:1 or above on every surface it sits on.
+- **The AA Floor Rule.** Muted text stays at 4.5:1 or above on every surface it sits on. No opacity or `color-mix(… transparent)` on text that is already muted or tinted (Dec 8, audit H12: that is where every miss came from). A position or grade color used as text goes through its text token (`--rb-text`, `--qb-text`, `--st-dnp-text`) or is mixed toward `--text-strong` (the Rosters slot chips, 84%); the pure color stays on edges, fills and tints. `tests/contrast_check.py` measures the audited cases on the rendered pages. A free agent who is Out for season carries the neutral owner color, not the green (M16).
 
 ## Typography
 
@@ -215,7 +215,7 @@ These are the shared primitives (the "Shared components" block at the end of the
   - Nothing essential lives only in a tooltip.
 - **Focus:** a visible neutral 2px ring (`--focus-ring`), never red.
 - **Movement glyphs:** ▲ / ▼ always mean movement over time (since the last update, or a change between two dates). A comparison between two boards, such as League-adjusted vs the AM Board, is a labelled reference ("AM #12"), never an arrow. The same goes for market edge ("AM +3" / "Mkt +2"), Standings ("+2 roster ahead"), the Compare leader (a neutral ●) and trending adds ("+4.2k adds").
-- **Verdict headline (Trade Calculator):** neutral type; the words carry the result. A small neutral dot marks that one side is ahead, a hollow ring that it is even or split. Never a side color.
+- **Verdict headline (Trade Calculator):** neutral type; the words carry the result. A small neutral dot marks that one side is ahead, a hollow ring that it is even or split. Never a side color. The Trade Finder's idea headlines follow the same rule (Dec 8, H10): neutral type, no side color; only the lineup-warning state (`.bad-fit`) is tinted.
 - **Player drawer key figures:** two equal blocks, AM rank + value and ROS PPG. Season numbers and production ranks sit on one quieter line beneath them.
 
 ## Do's and Don'ts
@@ -288,6 +288,7 @@ A button whose outcome is otherwise invisible (refresh, publish, copy, save, syn
 - **Error:** the brick `--accent-secondary` with a short reason, held 4s and announced (`aria-live`). The reason must also be reachable on touch, where a `title` tooltip alone never shows: show it in a visible line or through the shared hover card (`#hc`, a tap opens it). A shake is extra, never the only signal.
 - **Unavailable:** says why (`.pp-hint`, or `aria-disabled` with a tooltip, so tap and keyboard focus can show it).
 - **Motion:** the state changes at once; only the button's label and color ease between states, over 100–160ms, opacity and color only, never a delay before the result. Reduced motion removes the easing, never the state.
+- **Unavailable, with a reason (A1, Dec 8; `whyOff`, `showWhy`).** A button that can't act right now and can say why is `aria-disabled="true"`, never `disabled`: it keeps focus, and a click, tap or Enter shows the reason in a line under it (`.why-line`, `role="status"`, `aria-describedby`) and does nothing else. Dashed border, muted label at AA (no dimmed disabled color). Used by Find trades for this player, Add to trade / In trade, and Analyze trade on a four-team trade; the drawer header's Find trades points to the hint already beside it; a greyed select names what controls it in a small note (Trade Finder: "Set by the trade goal"). Controls that are disabled only while busy keep the `fbBtn` states. `tests/disabled_reason_check.py`.
 
 ## UI checklist exceptions
 

@@ -1293,6 +1293,14 @@ button { -webkit-tap-highlight-color: transparent; }
 /* Skip link (Dec 7, /ui-lint): hidden until keyboard focus, then a small chip over the header */
 .skip-link { position: absolute; left: 12px; top: -48px; z-index: 1000; padding: 8px 12px; border-radius: 4px; background: var(--surface); color: var(--text-primary); border: 1px solid var(--border-strong); font-weight: 600; text-decoration: none; }
 .skip-link:focus { top: 8px; outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+/* Rankings: jump past the board's rows to the summary rail (audit L4). Shown only while focused, over the layout's
+   top-left corner, so focusing it moves nothing. Hidden with the rail. */
+.rk-skip { top: auto; left: auto; }
+#rank-body .pl-link, #rank-body .valbar .num { scroll-margin-top: calc(var(--mast-h, 0px) + var(--ctl-h, 0px) + 56px); scroll-margin-bottom: 16px; }
+.rk-skip:not(:focus) { width: 1px; height: 1px; padding: 0; border: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.rk-skip:focus { top: auto; z-index: 30; }
+.rk-layout:has(#rk-rail[hidden]) .rk-skip { display: none; }
+@media (max-width: 1279px) { .rk-skip { display: none; } }   /* the rail only shows from 1280px */
 main:focus { outline: none; }
 .mono { font-variant-numeric: tabular-nums; font-weight: 600; color: var(--cream); }
 
@@ -1376,7 +1384,20 @@ main { padding-block: 20px 72px; }
 .btn:disabled, .btn.primary:disabled, .btn.danger:disabled, .btn.publish:disabled {
   opacity: 1; cursor: default; background: var(--disabled-bg); border-color: var(--disabled-border); color: var(--disabled-text);
 }
+.tc-cleared { display: inline-flex; align-items: center; white-space: nowrap; font-size: 0.82rem; color: var(--text-muted); }
+.tc-cleared[hidden] { display: none; }
+.tc-cleared > span { margin-left: 6px; }
+.tc-cleared .btn.link { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 .btn.link:disabled { background: none; border-color: transparent; color: var(--disabled-text); }
+/* A1 (Dec 8): a button that can't act right now and can say why. aria-disabled (never the disabled attribute), so it keeps
+   focus and a tap or Enter shows the reason in a line under it (whyOff / showWhy). The dashed border carries the state;
+   the label stays readable (muted text, AA) instead of the dimmed disabled color. */
+.btn[aria-disabled="true"]:not(.fb-btn), .btn[aria-disabled="true"]:not(.fb-btn):hover {
+  background: transparent !important; border: 1px dashed var(--text-muted) !important; color: var(--text-muted) !important; box-shadow: none !important; cursor: help; }
+.why-line { flex: 1 0 100%; width: 100%; margin: 6px 0 0; font-size: 0.74rem; line-height: 1.4; color: var(--text-secondary); text-align: left; }
+.why-line::before { content: "Why: "; color: var(--text-muted); }
+:is(.th-actions, .team-actions, .pm-actions):has(> .why-line) { flex-wrap: wrap; }
+.tf-why { font-size: 0.68rem; line-height: 1.3; color: var(--text-muted); }
 /* Outcome buttons (Dec 8): every state's label shares one grid cell, so the width is the widest label's and never changes;
    the states crossfade over --dur-pop. Green check = new data, neutral check = nothing new, brick × = failed. */
 .btn.fb-btn, .fb-stack { display: inline-grid; grid-template-areas: "fb"; place-items: center; }
@@ -1788,6 +1809,27 @@ body.editing #panel-rankings td.val { min-width: 330px; }
 .verdict h2.win-A::before, .verdict h2.win-B::before { background: var(--text-secondary); }
 .verdict h2.fair::before { box-shadow: inset 0 0 0 2px var(--text-muted); }
 .verdict-main { min-width: 0; }
+.tc-sticky { display: none; }
+@media (max-width: 560px) {
+  .tc-sticky:not([hidden]) {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 10px; row-gap: 1px; position: fixed; left: 8px; right: 8px; bottom: max(8px, env(safe-area-inset-bottom)); z-index: 29;
+    min-height: 48px; padding: 8px 14px; border-radius: var(--radius); border: 1px solid var(--border-strong); background: var(--surface-2); color: var(--cream);
+    font: inherit; text-align: left; cursor: pointer; box-shadow: 0 16px 36px -14px var(--shadow-color);
+  }
+  .tcs-t { grid-column: 1; font-weight: 780; font-size: 0.92rem; line-height: 1.2; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  .tcs-g { grid-column: 1; font-size: 0.78rem; color: var(--ink-2); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tcs-g:empty { display: none; }
+  .tcs-go { grid-column: 2; grid-row: 1 / span 2; font-size: 0.72rem; font-weight: 650; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-muted); white-space: nowrap; }
+  #panel-trade:has(.tc-sticky:not([hidden])) { padding-bottom: 84px; }
+  /* The toast sits above the bar, but only while the bar is really on screen: not on another tab, and not under an
+     open dialog (the player drawer covers the bar, so the toast keeps its usual place there). (Alan, Dec 8) */
+  body:has(#panel-trade:not([hidden]) .tc-sticky:not([hidden])):not(:has(dialog[open])) .toast { bottom: calc(max(8px, env(safe-area-inset-bottom, 0px)) + var(--tcs-h, 54px) + 8px); }
+  /* It never covers what you're typing into: gone while a search's results are open, and on a screen the on-screen
+     keyboard has shortened (Android resizes the page; iOS draws the keyboard over a fixed bar). */
+  #panel-trade:has(.results:not([hidden])) .tc-sticky { display: none; }
+  #tc-verdict { scroll-margin-top: 110px; }
+}
+@media (max-width: 560px) and (max-height: 430px) { .tc-sticky:not([hidden]) { display: none; } }
 .verdict-gap { color: var(--ink-2); margin: 6px 0 0; font-size: 0.98rem; font-variant-numeric: tabular-nums; }
 .verdict-gap b { color: var(--cream); font-weight: 750; }
 .verdict-sub { color: var(--muted); margin: 4px 0 0; font-size: 0.86rem; max-width: 70ch; }
@@ -2118,7 +2160,7 @@ button.rs-card:focus-visible { outline: 2px solid var(--focus-ring); outline-off
 #league-body .pr-item.mine > .pr-row:hover, #league-body .pr-item.mine.open > .pr-row { background: color-mix(in srgb, var(--mine-accent) 10%, var(--row-hover)); }
 #league-body .pr-item.mine .pr-name .owner.mine { color: var(--mine-text); }
 #league-body .pr-stars .face[data-player]:hover { position: relative; z-index: 1; }
-#league-body .lg-toolbar .method-note { font-size: 0.74rem; color: color-mix(in srgb, var(--muted) 85%, transparent); }
+#league-body .lg-toolbar .method-note { font-size: 0.74rem; color: var(--text-muted); }   /* H12 (Dec 8): no alpha on muted text (3.66:1 in light) */
 
 .tf-second { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
 .tf-second .select { flex: 1 1 auto; min-width: 0; }
@@ -2301,6 +2343,7 @@ input[type="checkbox"]:disabled:checked { background-color: var(--disabled-borde
 .own-tag .own-by { font-weight: 500; margin-right: 4px; opacity: 0.8; }
 .own-tag.mine { color: var(--mine-text); font-weight: 750; }
 .own-tag.fa { color: color-mix(in srgb, var(--rb) 60%, var(--muted)); }
+.own-tag.fa.out, #rank-body .own-tag.fa.out { color: var(--text-muted); opacity: 1; }
 .own-tag.inline { display: inline; margin-top: 0; }
 #rank-body .own-tag { font-size: 0.57rem; margin-top: 2px; }
 #rank-body .own-tag:not(.mine):not(.fa) { opacity: 0.6; }
@@ -2315,7 +2358,7 @@ input[type="checkbox"]:disabled:checked { background-color: var(--disabled-borde
 .rr-jump:hover { text-decoration: underline; text-underline-offset: 2px; }
 .rr-jump:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; border-radius: 2px; }
 @keyframes rowFlash { 0%, 30% { background: color-mix(in srgb, var(--am-red) 22%, var(--surface)); } 100% { background: transparent; } }
-#rank-body tr.flash td { animation: rowFlash 1.8s ease-out; }
+#rank-body tr.flash td, .ps-table tr.flash td { animation: rowFlash 1.8s ease-out; }
 .rk-else-line { display: block; margin-top: 6px; color: var(--ink-2); }
 .rk-else { appearance: none; border: 0; background: none; padding: 6px 2px; margin: -6px 0; font: inherit; font-weight: 650; color: var(--text-strong); text-decoration: underline; text-decoration-color: var(--line-strong, currentColor); text-underline-offset: 3px; cursor: pointer; border-radius: 4px; }
 .rk-else:hover { text-decoration-color: currentColor; }
@@ -2383,6 +2426,10 @@ button.tr-player:hover:not(:disabled) { background: var(--surface-2); }
 .league-option:hover:not(:disabled) { border-color: var(--focus-line); background: var(--hover-bg); }
 .league-option:disabled { opacity: 0.5; cursor: default; }
 .league-option.loading { opacity: 1; border-color: var(--focus-line); }
+/* A9 (Dec 8): the row you picked shows it is working while Sleeper answers (a real state: it lasts as long as the load) */
+.lo-busy { grid-row: 1 / span 2; grid-column: 2; align-self: center; display: inline-flex; align-items: center; gap: 7px; font-size: 0.72rem; font-weight: 600; color: var(--text-secondary); }
+.lo-busy svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+@media (prefers-reduced-motion: reduce) { .lo-busy .fb-spin { animation: none; } }
 .lo-name { font-weight: 700; font-size: 0.92rem; }
 .lo-format { grid-column: 1; font-size: 0.66rem; font-weight: 600; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); }
 .lo-status { grid-row: 1 / span 2; grid-column: 2; align-self: center; font-size: 0.68rem; font-weight: 650; letter-spacing: 0.06em; color: var(--ink-2); }
@@ -2656,6 +2703,15 @@ th.mt-wk { text-align: right; }
 .lg-eyebrow { display: block; margin-bottom: 4px; font-size: 0.64rem; font-weight: 600; letter-spacing: 0.09em; text-transform: uppercase; color: var(--muted); }
 .tx-filters { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin-bottom: 14px; }
 .tx-filters .method-note { margin: 0; flex-basis: 100%; }
+/* one-line method note with the full text behind "How this works" (audit M3) */
+details.mn > summary { list-style: none; cursor: pointer; }
+details.mn > summary::-webkit-details-marker { display: none; }
+.mn-how { white-space: nowrap; font-weight: 600; color: var(--text-secondary); text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
+.mn-how::after { content: "›"; display: inline-block; margin-left: 4px; text-decoration: none; }
+details.mn[open] .mn-how::after { content: "⌄"; }
+.lg-toolbar:has(details.mn[open]) { align-items: flex-start; }
+details.mn > summary:hover .mn-how { color: var(--ink); }
+.mn-body { margin-top: 4px; }
 .tx-selects { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .st-table td.st-mgr { color: var(--muted); font-size: 0.84rem; white-space: nowrap; }
 .st-table .bm small { font-size: 0.66rem; font-weight: 600; color: var(--muted); letter-spacing: 0; }
@@ -2665,7 +2721,6 @@ th.mt-wk { text-align: right; }
 .mv-tag.waiver { color: var(--tx-gold-text); border-color: color-mix(in srgb, var(--tx-gold) 45%, transparent); background: color-mix(in srgb, var(--tx-gold) 8%, transparent); }
 .mv-tag.free_agent { color: var(--rb-text); border-color: color-mix(in srgb, var(--rb) 45%, transparent); background: color-mix(in srgb, var(--rb) 8%, transparent); }
 .mv-tag.drop { color: var(--st-dnp-text); border-color: color-mix(in srgb, var(--st-dnp, var(--accent-primary)) 45%, transparent); background: color-mix(in srgb, var(--st-dnp, var(--accent-primary)) 7%, transparent); }
-.tx-feed, .tx-older, .tx-feed ~ .count { max-width: 960px; }
 .tx-feed { display: flex; flex-direction: column; gap: 22px; }
 .tx-week { display: flex; flex-direction: column; gap: 10px; }
 .tx-week-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
@@ -2699,9 +2754,8 @@ th.mt-wk { text-align: right; }
 }
 .tx-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px 28px; align-items: start; }
 @media (min-width: 1320px) {
-  /* feed + rail as one balanced block, centered in the page */
-  .tx-wrap { max-width: 1326px; margin-inline: auto; }
-  .tx-layout { grid-template-columns: minmax(0, 960px) 330px; gap: 20px 36px; }
+  /* feed + rail fill the hub's width (Alan, Dec 8, audit M4: every League sub-tab shares one content width) */
+  .tx-layout { grid-template-columns: minmax(0, 1fr) 330px; gap: 20px 36px; }
   .tx-rail { position: sticky; top: calc(var(--mast-h, 120px) + 12px); max-height: calc(100vh - var(--mast-h, 120px) - 24px); overflow-y: auto; scrollbar-width: thin; }
 }
 @media (max-width: 1319px) { .tx-rail { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; max-width: 960px; } }
@@ -2752,7 +2806,8 @@ dialog.bids-dialog::backdrop { background: var(--backdrop); }
 .bids-note { margin: 10px 0 0; font-size: 0.72rem; line-height: 1.45; color: var(--muted); }
 .mv-team { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .mv-name { font-weight: 650; font-size: 0.86rem; color: var(--cream); }
-/* Matchups use the desktop width (Alan, Oct 4): one centered 1200px column; the source line sits beside the week controls */
+/* Matchups use the desktop width (Alan, Oct 4): one centered 1200px column; the source line sits beside the week controls.
+   It is the one League sub-tab narrower than the hub: the others fill the hub's width (Dec 8, audit M4). */
 .mx-wrap { max-width: 1200px; margin-inline: auto; }
 .mx-list { display: flex; flex-direction: column; gap: 14px; }
 .mx-filters { justify-content: flex-start; }
@@ -2828,7 +2883,6 @@ dialog.bids-dialog::backdrop { background: var(--backdrop); }
 .mx-livetag { font-size: 0.56rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--rb-text); }
 .mx-table :is(tr.bye, tr.out) :is(.face, img) { opacity: 0.65; }   /* dimmed, still readable: photos and badges fade, text goes muted */
 .mx-table :is(tr.bye, tr.out) :is(.mx-name, .mx-pts:not(.off), .mx-pts:not(.off) b) { color: var(--text-muted); }
-#fa-wrap { max-width: 1180px; margin-inline: auto; }
 /* Waiver upgrades (Oct 22): a compact discovery card above the Waiver Wire's filters */
 .lg-cnt { display: inline-block; margin-left: 6px; min-width: 16px; padding: 0 5px; border-radius: 8px; background: var(--fill-2, rgba(127,127,127,.14)); color: var(--ink-2); font-size: 0.66rem; font-weight: 600; line-height: 16px; text-align: center; font-variant-numeric: tabular-nums; vertical-align: 1px; }
 #fa-upg:empty { display: none; }
@@ -2995,7 +3049,6 @@ th.fa-proj { text-align: right; }
   .mx-pts.up b { font-size: 0.86rem; }
 }
 /* League → Rosters: team picker, team header with week nav, dense roster table + season schedule */
-.ro-wrap { max-width: 1326px; margin-inline: auto; }
 .ro-picker { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: thin; padding: 2px 2px 8px; margin-bottom: 12px; border-bottom: 1px solid var(--line-soft); }
 .ro-pick { all: unset; box-sizing: border-box; flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; gap: 4px; width: 92px; padding: 7px 4px 6px; border-radius: var(--radius-sm); cursor: pointer; border: 1px solid transparent; }
 .ro-pick span:last-child { max-width: 100%; font-size: 0.66rem; line-height: 1.2; font-weight: 600; text-align: center; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
@@ -3040,7 +3093,7 @@ th.fa-proj { text-align: right; }
 .ro-row.inactive td.ro-num { color: var(--text-muted); }
 .ro-slot { width: 52px; padding-left: 10px !important; }
 .ro-sl { display: inline-flex; align-items: center; justify-content: center; min-width: 40px; height: 22px; padding: 0 5px; border-radius: 4px; font-size: 0.62rem; font-weight: 800; letter-spacing: 0.06em;
-  color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); box-shadow: inset 2px 0 0 var(--c); }
+  color: color-mix(in srgb, var(--c) 84%, var(--text-strong)); background: color-mix(in srgb, var(--c) 14%, transparent); box-shadow: inset 2px 0 0 var(--c); }   /* H12: the slot color as text reached 3.87:1 (FLEX, light); mixed toward the strong text color it clears 4.5:1, the edge and tint keep the pure color */
 .ro-row.bn .ro-sl, .ro-row.inactive .ro-sl { --c: var(--muted) !important; box-shadow: none; background: color-mix(in srgb, var(--muted) 10%, transparent); }
 .ro-pl .pl-cell { gap: 10px; }
 .ro-pl .face.sm { width: 30px; height: 30px; }
@@ -3367,7 +3420,6 @@ td.ro-num:last-child, th.ro-num:last-child { padding-right: 14px; }
 .ps-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 0; margin: 10px 0 0; font-size: 0.74rem; color: var(--muted); }
 .ps-legend > span { margin: 0 2px 0 8px; } .ps-legend > span:first-child { margin-left: 0; }
 .ps-legend .ps-tag { margin-left: 6px; }
-.ps-wrap { max-width: 1240px; }
 .ps-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px 20px; flex-wrap: wrap; margin-bottom: 12px; }
 .ps-head > div:first-child { flex: 1 1 420px; }
 .ps-head .br-lede { max-width: 72ch; }
@@ -3436,6 +3488,8 @@ td.ro-num:last-child, th.ro-num:last-child { padding-right: 14px; }
 .ps-pick-n { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 0.78rem; font-weight: 600; color: var(--heading); line-height: 1.2; overflow-wrap: anywhere; }
 .ps-pick-n small { font-size: 0.66rem; font-weight: 500; color: var(--muted); }
 .ps-pick-s { font-size: 0.68rem; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ps-table tr.flash td { animation-delay: var(--ps-fl, 0ms); }
+.ps-was { display: block; font-size: 0.68rem; font-weight: 600; color: var(--text-secondary); white-space: nowrap; }
 .ps-pick-w { font-weight: 700; letter-spacing: var(--tag-ls-caps, .07em); text-transform: uppercase; color: var(--heading); }
 .ps-sim-r .br-hunt-sub { max-width: 70ch; }
 .ps-sim-br { margin-top: 24px; }
@@ -3575,7 +3629,7 @@ td.ro-num:last-child, th.ro-num:last-child { padding-right: 14px; }
 .pr-pos-label { width: 58px; font-size: 0.6rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
 .pr-pos .pos { min-width: 34px; height: 19px; font-size: 0.64rem; }
 .pr-place { font-size: 0.8rem; font-weight: 750; color: var(--text-strong); font-variant-numeric: tabular-nums; }
-.pr-pos-label { color: color-mix(in srgb, var(--muted) 85%, transparent); }
+.pr-pos-label { color: var(--text-muted); }   /* H12: was muted at 85% (3.84 light / 4.14 dark) */
 .pr-stars { display: flex; justify-content: flex-end; min-width: 0; }
 .pr-star-faces { display: flex; flex: none; }
 .pr-star-names { display: none; }
@@ -3917,6 +3971,7 @@ th.mk-col, td.mk-col { text-align: left; min-width: 0; }
 .tw-eyebrow { font-size: 0.6rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
 .tw-grade { font-size: 0.68rem; font-weight: 700; letter-spacing: 0.02em; padding: 2px 9px; border-radius: 999px; color: var(--tw); background: color-mix(in srgb, var(--tw) 12%, transparent); }
 .tw-card.neutral .tw-grade { color: var(--text-secondary); }
+.tw-card.good .tw-grade { color: var(--rb-text); } .tw-card.tough .tw-grade { color: var(--qb-text); }   /* H12: the 75% / 70% edge color as text was 2.96:1 (light); the text tokens at full strength, tint and edge unchanged */
 .tw-game { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin: 6px 0 12px; font-size: 0.84rem; color: var(--ink-2); }
 .tw-game b { font-size: 1.15rem; font-weight: 780; color: var(--cream); letter-spacing: -0.01em; }
 .tw-stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px 16px; padding-top: 12px; border-top: 1px solid var(--line-soft); }
@@ -4136,7 +4191,7 @@ th.mk-col, td.mk-col { text-align: left; min-width: 0; }
 .inj-ov { all: unset; cursor: pointer; margin-left: 6px; padding: 1px 6px; border: 1px dashed var(--line); border-radius: 4px; font-size: 0.58rem; font-weight: 650; letter-spacing: 0.04em; color: var(--muted); white-space: nowrap; }
 .inj-ov:hover { color: var(--ink); border-color: var(--focus-line); }
 .inj-ov:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
-.inj-star { color: color-mix(in srgb, var(--st-dnp) 75%, var(--muted)); font-weight: 800; margin-left: 1px; cursor: help; }
+.inj-star { color: var(--st-dnp-text); font-weight: 800; margin-left: 1px; cursor: help; }
 .inj-note { display: block; margin-top: 2px; font-size: 0.68rem; color: var(--muted); white-space: normal; }
 .wk-sum .inj-note { text-align: right; }
 .inj-tag { display: inline-block; padding: 1px 5px; border-radius: 4px; font-size: 0.6rem; font-weight: 750; letter-spacing: 0.04em; text-transform: uppercase;
@@ -4316,7 +4371,8 @@ th.mk-col, td.mk-col { text-align: left; min-width: 0; }
 .tf-size { flex: none; font-size: 0.64rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
 .tf-vline { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
 .tf-verdict-big { font-weight: 820; font-stretch: 106%; font-size: 1.2rem; line-height: 1.15; letter-spacing: -0.01em; color: var(--cream); }
-.tf-verdict-big.you { color: var(--am-red-text); } .tf-verdict-big.them { color: var(--rose); }
+/* neutral, like the calculator's headline (DESIGN.md, Verdict headline; Alan, Dec 8, audit H10): the words carry the
+   result, never a side color (brand red read as "bad trade" when it only meant "your side"). .you / .them stay as hooks. */
 .tf-verdict-big.sm { font-size: 0.95rem; }
 .tf-diff { font-size: 0.8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 .tf-full { border-top: 1px solid var(--line-soft); padding-top: 10px; }
@@ -4402,7 +4458,7 @@ dialog.apply-dialog > .ap-toggle { align-self: flex-start; }
   .ap-box th, .ap-box td { padding: 6px 7px; }
   .ap-box table { font-size: 0.76rem; }
 }
-dialog.signin h2 { margin: 0 0 10px; font-weight: 850; font-stretch: 110%; font-size: 1.2rem; letter-spacing: 0; text-transform: uppercase; color: var(--heading); }
+dialog.signin h2 { margin: 0 0 10px; font-weight: 850; font-stretch: 110%; font-size: 1.2rem; letter-spacing: 0; color: var(--heading); }   /* sentence case: uppercase is for small labels only (DESIGN.md; audit M15) */
 dialog.signin p { margin: 0 0 10px; font-size: 0.88rem; color: var(--ink-2); }
 dialog.signin .hint { color: var(--muted); font-size: 0.82rem; }
 dialog.signin label { display: block; font-weight: 600; font-size: 0.64rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); margin: 16px 0 6px; }
@@ -4421,6 +4477,9 @@ dialog.signin input:not([type="checkbox"]):not([type="radio"]):focus { outline: 
 }
 /* The toast rises in over --dur-pop and fades out over --dur-pop-out (Alan, Dec 7: it popped in and out). It hides
    at once like before; an inert copy (.toast-ghost, see toast()) does the fade, so nothing waits on it. */
+.toast-act { margin-left: 12px; padding: 6px 2px; border: 0; background: none; color: inherit; font: inherit; font-weight: 650; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.toast-act:hover { color: var(--text-strong); }
+.toast:has(.toast-act):not([hidden]) { display: flex; align-items: center; width: max-content; }   /* message and action on one line where they fit */
 .toast:not([hidden]) { animation: toast-in var(--dur-pop) var(--ease-out); }
 .toast-ghost { pointer-events: none; animation: none; }
 @keyframes toast-in { from { opacity: 0; transform: translate(-50%, 6px); } }
@@ -4617,6 +4676,8 @@ dialog.signin input:not([type="checkbox"]):not([type="radio"]):focus { outline: 
 }
 /* focus and hover borders: navy, never red */
 .search:focus, .select:focus, .import-dialog textarea:focus, dialog.signin input:not([type="checkbox"]):not([type="radio"]):focus { border-color: var(--focus-line); }
+/* a value the lookup refused: brick, also while focused, until it is edited (A5) */
+dialog.signin input#sd-username[aria-invalid="true"], dialog.signin input#sd-username[aria-invalid="true"]:focus { border-color: var(--accent-secondary); box-shadow: 0 0 0 1px var(--accent-secondary); }
 .info:hover, .info:focus-visible, .league-option:hover:not(:disabled), .pm-close:hover, .inj-ov:hover,
 .tr-send:hover:not(:disabled), .roster-toggle.main:hover, .pr-item.open .pr-caret { border-color: var(--focus-line); }
 /* nav: quiet inactive tabs, active tab with the red underline */
@@ -5381,6 +5442,16 @@ td.rk-ros.if b { color: var(--muted); }
   .rk-rail[hidden] { display: none !important; }
 }
 @media (max-width: 1279px) { .rk-rail, .rk-rail:not([hidden]) { display: none !important; } }
+/* Touch targets (Alan, Dec 8, audit L7; DESIGN.md: 44px on touch, "visible or an invisible hit margin", desktop density
+   unchanged). On coarse pointers the controls that render under 44px tall get an invisible hit margin: nothing moves
+   or grows, the tappable area does. Vertical only, so side-by-side buttons never overlap each other's area. */
+@media (pointer: coarse) {
+  .theme-toggle, .vt-btn, #league-chip, #rk-more, .fmt-note .btn.link { position: relative; }
+  .theme-toggle::before, .vt-btn::before, #league-chip::before, #rk-more::before, .fmt-note .btn.link::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 44px; transform: translateY(-50%); }
+  .theme-toggle::before { left: 50%; right: auto; width: 44px; transform: translate(-50%, -50%); }
+  .fmt-note .btn.link::before { top: auto; bottom: -6px; transform: none; }   /* grows upward over the note's own text: the position chips sit 8px under it and keep their whole area */
+}
+@media (pointer: coarse) and (max-width: 759px) { #panel-rankings .controls .fmt-note { overflow: visible; } }   /* it wraps here, so nothing needs clipping, and the Customize link's hit margin isn't cut off */
 @media (min-width: 1280px) { #panel-rankings .controls .fmt-note { display: none; } }   /* the rail's context card carries it */
 
 /* ---- buttons: one family, no glows ---- */
@@ -5712,6 +5783,8 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
 
   <div class="fmt-override" id="fmt-override" role="status" hidden></div>
   <section id="panel-rankings" role="tabpanel" aria-labelledby="tab-rankings">
+    <h2 class="sr-only">Rankings</h2>
+    <p class="sr-only" id="rk-keys">Arrow keys move through the board: Up and Down between players, Right and Left between a player's name and value, Home and End to the first and last player.</p>
     <div class="editor-bar" id="editor-bar" hidden>
       <div class="eb-left">
         <strong>Editor</strong>
@@ -5838,11 +5911,12 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     </div>
     <div class="cmp-banner" id="cmp-banner" role="status" hidden></div>
     <div class="rk-layout">
+      <a class="skip-link rk-skip" id="rk-skip" href="#rk-rail">Skip to rankings summary</a>
       <div class="rk-main">
         <p class="ed-top" id="ed-top" hidden><button class="btn link inline" type="button" data-ed-reveal title="Your own copy: changes only affect the values you see in this browser, never the published rankings.">Edit rankings</button></p>
         <div class="mk-bar" id="mk-bar" hidden></div>
         <div class="table-scroll">
-          <table>
+          <table aria-describedby="rk-keys">
             <thead>
               <tr id="rk-head-row"><th scope="col" id="edit-head" hidden><span class="sr-only">Reorder</span></th><th scope="col" id="rk-head">Rk</th><th scope="col">Player</th><th scope="col" class="pos-col">Pos</th><th scope="col" class="rk-gm" id="rk-gm-head" hidden>This week</th><th scope="col" class="rk-ros" id="rk-ros-head" hidden><button class="wk-sort" type="button" data-rk-sort="ros" title="AM's projected points per game for the rest of the season. Click to sort the board by it.">ROS PPG<span class="rk-proj" aria-hidden="true">proj</span></button></th><th scope="col" class="val">Value</th></tr>
             </thead>
@@ -5929,7 +6003,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
         <div class="tf-more-row">
           <label class="tf-check"><input type="checkbox" id="tf-three"> Include 3-team trades</label>
           <label class="tf-field"><span class="ctl-label">Max value difference</span><select class="select" id="tf-gap">
-            <option value="5">5%</option><option value="10" selected>10%</option><option value="15">15%</option><option value="20">20%</option><option value="25">25%</option><option value="30">30%</option><option value="35">35%</option><option value="40">40%</option></select></label>
+            <option value="5">5%</option><option value="10" selected>10%</option><option value="15">15%</option><option value="20">20%</option><option value="25">25%</option><option value="30">30%</option><option value="35">35%</option><option value="40">40%</option></select><small class="tf-why" id="tf-gap-why" hidden></small></label>
           <label class="tf-check"><input type="checkbox" id="tf-fair"> Fair trades only</label>
         </div>
       </details>
@@ -6003,7 +6077,8 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       </div>
     </div>
 
-    <div class="verdict" aria-live="polite">
+    <button class="tc-sticky" id="tc-sticky" type="button" hidden aria-label="Show the full verdict"><span class="tcs-t" id="tc-sticky-t"></span><span class="tcs-g" id="tc-sticky-g"></span><span class="tcs-go" aria-hidden="true">Details ↓</span></button>
+    <div class="verdict" id="tc-verdict" aria-live="polite">
       <div class="verdict-top">
         <div class="verdict-main">
           <div class="three-verdicts" id="three-verdicts" hidden></div>
@@ -6019,6 +6094,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
           <button class="btn link" id="bal-undo" type="button" hidden>Undo</button>
           <button class="btn" id="swap-btn" type="button">Swap sides</button>
           <button class="btn" id="clear-btn" type="button">Clear</button>
+          <span class="tc-cleared" id="tc-cleared" role="status" hidden>Trade cleared<span aria-hidden="true"> · </span><button class="btn link" id="clear-undo" type="button">Undo</button></span>
         </div>
       </div>
       <div id="meter-wrap">
@@ -6110,7 +6186,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     <p>Enter your Sleeper username to import your leagues. AM only reads public league data from Sleeper, so no password is needed.</p>
     <form id="sd-user-form">
       <label for="sd-username">Sleeper username</label>
-      <input id="sd-username" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="your_username">
+      <input id="sd-username" type="text" aria-describedby="sd-error" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="your_username">
       <p class="signin-error" id="sd-error" role="alert"></p>
       <div class="signin-actions">
         <button class="btn" id="sd-cancel" type="button">Cancel</button>
@@ -6158,7 +6234,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     <h2 id="im-title">Connect your league</h2>
     <p>Bring in your league's settings and rosters for league-adjusted values, My Team, power rankings, free agents and the Trade Finder. Nothing is posted to your league.</p>
     <ul class="league-list">
-      <li><button class="league-option" type="button" data-src="sleeper"><span class="lo-name">Sleeper</span><span class="lo-format">Your username · all your leagues</span><span class="lo-status">One click</span></button></li>
+      <li><button class="league-option" type="button" data-src="sleeper"><span class="lo-name">Sleeper</span><span class="lo-format">Your username · all your leagues</span><span class="lo-status">No password</span></button></li>
       <li><button class="league-option" type="button" data-src="espn"><span class="lo-name">ESPN</span><span class="lo-format">League link or ID · private leagues by copy and paste</span><span class="lo-status">One click</span></button></li>
       <li><button class="league-option" type="button" data-src="yahoo"><span class="lo-name">Yahoo</span><span class="lo-format">Copy and paste your league pages</span><span class="lo-status">About a minute</span></button></li>
       <li><button class="league-option" type="button" data-src="other"><span class="lo-name">Another site</span><span class="lo-format">NFL.com, CBS, Fleaflicker… paste your rosters</span><span class="lo-status">About a minute</span></button></li>
@@ -7454,7 +7530,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     if (!p.hasValue) return `<span class="num-empty">Value pending</span>`;
     const v = dv(p), pct = Math.max(2, (v / maxValue) * 100);
     return `<div class="valbar stack pos-${p.pos}" style="--c: var(--${p.pos.toLowerCase()}, var(--ink))">
-      <span class="num" tabindex="0">${fmt(v)}</span>
+      <span class="num" tabindex="-1">${fmt(v)}</span>
       <div class="track"><div class="fill" style="width:${pct.toFixed(1)}%"></div></div></div>`;
   }
 
@@ -7466,9 +7542,24 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     return m ? `<span class="pl-team pl-tm" title="${esc(m.name)}"><img src="${m.logo}" alt="" loading="lazy" decoding="async" onerror="this.parentNode.classList.add('nologo')"><span class="tm-abbr">${esc(team)}</span></span>` : nflTag(team); };
   // Fantasy owner: a separate pill ("Owned by X" / "My team" / "Free agent"), never styled like an NFL team.
   // o = a league team, or "fa"/null for a free agent. cls: "" (its own line under the name) or "inline" (inside a second line).
-  function ownPill(o, cls = "", nameOf = t => t.name) {
+  /* A1 (Alan, Dec 8, UI/UX audit): a control that can't act says why. whyOff(reason) marks a button aria-disabled with its
+     reason (empty reason = an ordinary enabled button); a tap, click or Enter on it shows the reason in a line under it,
+     which screen readers announce (role=status) and the button points to (aria-describedby). Nothing else runs. */
+  const whyOff = reason => (reason ? ` aria-disabled="true" data-why="${esc(reason)}" title="${esc(reason)}"` : "");
+  let WHY_N = 0;
+  function showWhy(b) {
+    const host = b.parentNode; let n = [...host.children].find(c => c.classList.contains("why-line"));
+    if (!n) { n = document.createElement("p"); n.className = "why-line"; n.setAttribute("role", "status"); n.id = "why-" + (++WHY_N); host.append(n); }
+    n.textContent = b.dataset.why; b.setAttribute("aria-describedby", n.id);
+  }
+  document.addEventListener("click", e => {
+    const b = e.target.closest && e.target.closest('[aria-disabled="true"][data-why]'); if (!b) return;
+    e.preventDefault(); e.stopImmediatePropagation(); showWhy(b);
+  }, true);
+  function ownPill(o, cls = "", nameOf = t => t.name, out = false) {
     const c = "own-tag" + (cls ? " " + cls : "");
-    if (!o || o === "fa") return `<span class="${c} fa">Free agent</span>`;
+    // M16 (Dec 8): green reads as an opportunity; a free agent who is Out for season gets the neutral owner color (display only)
+    if (!o || o === "fa") return `<span class="${c} fa${out ? " out" : ""}">Free agent</span>`;
     if (o.mine) return `<span class="${c} mine">My team</span>`;
     const shown = nameOf(o);   // the full name stays one tap away when a phone row truncates it (Alan, Oct 12)
     const mgr = shown !== o.name ? shown : o.manager && o.manager !== o.name ? o.manager : "";
@@ -7478,7 +7569,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   // used the manager's username until then). The manager stays in the tooltip.
   function ownerTag(p, cls = "") {
     if (!LG.active || !p.sleeperId) return "";
-    return ownPill(LG.ownerOf.get(p.id), cls);
+    return ownPill(LG.ownerOf.get(p.id), cls, undefined, Number(p.tier) >= 90);
   }
   function ownerMatch(p) {
     if (!LG.active || LG.ownerFilter === "all") return true;
@@ -9445,7 +9536,18 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       <p class="pp-note">AM is the verdict above. Market lines put FantasyCalc and Flock on AM's value scale (one scale factor for both, so the market's own price ratios are kept: FantasyCalc's trade values, and Flock's rank priced on FantasyCalc's curve as a Flock-implied market value; the consensus weights them FantasyCalc 60 / Flock 40 by default, then by format match and freshness), with the same package adjustment; they are never mixed into AM's number. A source reads the trade only when it prices every player in it; with one source complete, that source alone is the market line.${small ? ` Small values: every gap is measured against an average starter's value (${fmt(VF)}), like the AM verdict.` : ""} ${esc(mkFresh(all.srcs))} ${mkCredit(all.srcs)}</p></div></details>`;
     el.hidden = false;
   }
+  /* Phones: the verdict in a slim bar at the bottom while the verdict card is off screen (Alan, Dec 8, audit H5: at
+     390px the card starts ~1,300px below the search boxes, so every add meant scrolling down and back). It shows once
+     both sides have a player, repeats the card's own headline and deciding gap in neutral type, and a tap goes to
+     the card. Two-team trades only; never above 560px (CSS). */
+  function tcStickySync() {
+    const bar = $("tc-sticky"), k = TC_UI.stick, on = !!k && !TC3.on && sides.A.length > 0 && sides.B.length > 0 && !TC_UI.verdictSeen;
+    if (on) { $("tc-sticky-t").textContent = k.title; $("tc-sticky-g").textContent = k.gap; }
+    bar.hidden = !on;
+    if (on && bar.offsetHeight) document.documentElement.style.setProperty("--tcs-h", bar.offsetHeight + "px");   // a two-line headline makes a taller bar: the toast clears it
+  }
   function renderTrade() {
+    TC_UI.stick = null; queueMicrotask(tcStickySync);
     tradeStale = false;
     const three = TC3.on;
     document.querySelector(".trade-grid").classList.toggle("three", three);
@@ -9455,8 +9557,11 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     if (!three) $("tc-why-sum").textContent = "Why?";
     if (three) $("tc-lens").hidden = true;
     $("bal-undo").hidden = !(TC_UI.undo && JSON.stringify([sides.A, sides.B, sides.C]) === TC_UI.undo.after);
+    if (TC_UI.cleared && (sides.A.length + sides.B.length + sides.C.length || TC_UI.cleared.shape !== tcShape())) TC_UI.cleared = null;   // a new trade has started
+    $("tc-cleared").hidden = !TC_UI.cleared;
     if (three) { $("tc-ba").hidden = true; $("tc-mkt").hidden = true; renderTrade3(); return; }
     autoPickTeams();
+    tcTeamLists();
     renderTradeContext();
     TC_UI.ctx = tcLeague() && (sides.A.length || sides.B.length) ? rosterContext() : null;
     renderHist();
@@ -9530,6 +9635,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     gapLine.innerHTML = valueGapHtml(res, vr, fair, pct, forWhom) + approx;
     gapLine.hidden = false;
     sub.textContent = advice;
+    TC_UI.stick = { title: head.title, gap: split || sens ? "" : fair ? pct + " apart" : pct + " more for " + forWhom(vAhead) };
 
     // League mode with both teams: the Roster Impact lens (no winner) next to the value verdict
     const ctx = TC_UI.ctx;
@@ -9594,12 +9700,23 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     const mine = LG.myRosterId != null ? String(LG.myRosterId) : null, own = id => { const o = LG.ownerOf.get(id); return o ? String(o.rosterId) : null; };
     sides.B = sides.B.filter(id => mine && own(id) === mine);
     sides.A = sides.A.filter(id => own(id) && own(id) !== mine);
-    origin.clear(); TC_UI.undo = null;
+    origin.clear(); TC_UI.undo = null; TC_UI.cleared = null;
     TC.dropped = n - sides.A.length - sides.B.length;
     if (currentTab === "trade") renderTrade(); else tradeStale = true;
   }
   // League mode: a team left on "Pick a team" is filled from the owner of the players it sends (all one team),
   // so a trade built from search still shows real team names and roster impact. Never overrides a picked team.
+  /* Team 2 and Team 3 don't offer a team another side already holds (Alan, Dec 8, audit L5: Team 2 listed your own
+     team, and picking it built a trade with yourself). The option stays in the list, hidden and disabled, so Swap
+     sides and the code that sets a team still work; Team 1 keeps every team, and picking one that another side
+     holds frees that side (the change handler). */
+  function tcTeamLists() {
+    const val = s => $("team-" + s).value, sides3 = TC3.on ? ["A", "B", "C"] : ["A", "B"];
+    ["B", "C"].forEach(s => {
+      const taken = new Set(sides3.filter(o => o !== s).map(val).filter(Boolean));
+      [...$("team-" + s).options].forEach(o => { const off = !!o.value && taken.has(o.value) && o.value !== val(s); o.hidden = off; o.disabled = off; });
+    });
+  }
   function autoPickTeams() {
     if (!tcLeague() || TC3.on) return;
     const owner = list => { const ts = [...new Set(list.map(id => { const o = LG.ownerOf.get(id); return o ? String(o.rosterId) : ""; }))]; return ts.length === 1 && ts[0] ? ts[0] : null; };
@@ -9710,6 +9827,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   }
 
   function renderTrade3() {
+    tcTeamLists();
     SIDES3.forEach(s => renderRoster(s));
     renderTradeContext();
     renderTeamRosters();
@@ -9882,6 +10000,11 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   }
 
   $("balance-btn").addEventListener("click", () => { TC_UI.balance = !TC_UI.balance; renderTrade(); });
+  if ("IntersectionObserver" in window) new IntersectionObserver(es => { TC_UI.verdictSeen = es[es.length - 1].isIntersecting; tcStickySync(); }, { rootMargin: "0px 0px -64px 0px" }).observe($("tc-verdict"));
+  $("tc-sticky").addEventListener("click", () => {
+    $("tc-verdict").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+    const h = $("verdict-title"); h.setAttribute("tabindex", "-1"); h.focus({ preventScroll: true });
+  });
   $("tc-lens").addEventListener("click", e => { const b = e.target.closest("[data-lens]"); if (b) { TC_UI.lens = b.dataset.lens; renderTrade(); } });
   $("balance-list").addEventListener("click", e => {
     const b = e.target.closest("button[data-ids]"); if (!b) return;
@@ -9900,7 +10023,22 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     const a = $("team-A").value; $("team-A").value = $("team-B").value; $("team-B").value = a;   // teams follow their players
     renderTrade();
   });
-  $("clear-btn").addEventListener("click", () => { sides.A = []; sides.B = []; sides.C = []; origin.clear(); renderTrade(); });
+  /* Clear, with a way back (Alan, Dec 8, audit A3): the whole trade is kept (every side, who sends whom, the
+     picked teams, the third team, a past trade's then-and-now view, Balance's own undo) and "Trade cleared · Undo" sits beside Clear for as long
+     as the calculator is still empty and untouched. Adding a player, picking another team, the third team or
+     another league starts a new trade and ends the offer (renderTrade), so Undo never overwrites one. */
+  const tcShape = () => JSON.stringify([$("team-A").value, $("team-B").value, $("team-C").value, TC3.on, TC.mode]);
+  $("clear-btn").addEventListener("click", () => {
+    const had = sides.A.length + sides.B.length + sides.C.length;
+    if (had) TC_UI.cleared = { sides: JSON.stringify([sides.A, sides.B, sides.C]), origin: [...origin], undo: TC_UI.undo, hist: histOn(), shape: tcShape() };
+    sides.A = []; sides.B = []; sides.C = []; origin.clear(); renderTrade();
+  });
+  $("clear-undo").addEventListener("click", () => {
+    const c = TC_UI.cleared; if (!c || sides.A.length + sides.B.length + sides.C.length || c.shape !== tcShape()) return;
+    [sides.A, sides.B, sides.C] = JSON.parse(c.sides); origin.clear(); c.origin.forEach(([k, v]) => origin.set(k, v));
+    TC_UI.undo = c.undo; TC.hist = c.hist && c.hist.key === histKey() ? c.hist : TC.hist; TC_UI.cleared = null;   // a past trade stays a past trade
+    renderTrade(); $("clear-btn").focus({ preventScroll: true });
+  });
   $("add-third").addEventListener("click", () => { setThree(true); renderTrade(); });
   $("remove-third").addEventListener("click", () => { setThree(false); renderTrade(); });
   ["A", "B", "C"].forEach(s => $("roster-" + s).addEventListener("change", e => {
@@ -10857,6 +10995,35 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     }
     tierAction(b.dataset.tierAct, tierKeyView(), row.dataset.tier);
   });
+  /* One tab stop per board row (Alan, Dec 8, audit L4: two stops a row put the summary rail about 550 Tabs away).
+     Tab lands on the player's name; the arrow keys do the rest: Right / Left between his name and his value (focus
+     opens the value's card, as before), Down / Up to the same cell of the next / previous player, Home / End to the
+     first / last. Only from those two cells, so the editor's inputs, arrows and handles keep their own keys. */
+  $("rank-body").addEventListener("keydown", e => {
+    if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    const t = e.target, col = t.matches && (t.matches(".pl-link") ? "name" : t.matches(".valbar .num") ? "val" : "");
+    if (!col || !["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
+    const tr = t.closest("tr.player"); if (!tr) return;
+    const cell = (row, c) => row && (c === "val" && row.querySelector(".valbar .num") || row.querySelector(".pl-link"));
+    let to = null;
+    if (e.key === "ArrowRight") to = col === "name" ? tr.querySelector(".valbar .num") : null;
+    else if (e.key === "ArrowLeft") to = col === "val" ? tr.querySelector(".pl-link") : null;
+    else { const rows = [...$("rank-body").querySelectorAll("tr.player")].filter(r => r.offsetParent), i = rows.indexOf(tr);
+      to = cell(e.key === "Home" ? rows[0] : e.key === "End" ? rows[rows.length - 1] : rows[i + (e.key === "ArrowDown" ? 1 : -1)], col); }
+    if (to && to !== t) { e.preventDefault(); to.focus(); to.scrollIntoView({ block: "nearest" }); }
+    else if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") e.preventDefault();
+  });
+  /* The arrow keys are announced, once per page load, the first time the keyboard brings focus onto a board row
+     (Alan, Dec 8: "make the new arrow-key navigation discoverable to keyboard users and screen readers"). The toast
+     is role="status", so a screen reader speaks it too; the table carries the same words as its description. Never
+     for a mouse click (:focus-visible), never over another toast. */
+  let rkKeysTold = false;
+  $("rank-body").addEventListener("focusin", e => {
+    if (rkKeysTold || !e.target.matches || !e.target.matches(".pl-link") || !e.target.matches(":focus-visible") || !$("toast").hidden) return;
+    rkKeysTold = true; toast($("rk-keys").textContent, 7000);
+  });
+  $("rk-skip").addEventListener("click", e => { e.preventDefault(); const r = $("rk-rail"); if (r.hidden) return;
+    const f = [...r.querySelectorAll("button:not(:disabled), a[href], [tabindex='0']")].find(x => x.offsetParent) || (r.tabIndex = -1, r); f.focus(); f.scrollIntoView({ block: "nearest" }); });
   $("rank-body").addEventListener("keydown", e => {
     const inp = e.target.closest(".tier-input"); if (!inp) return;
     if (e.key === "Enter") { e.preventDefault(); tierAction("rename", tierKeyView(), inp.closest("tr[data-tier]").dataset.tier, inp.value); }
@@ -10874,6 +11041,22 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     t.textContent = msg; t.hidden = false;
     clearTimeout(toast.timer);
     toast.timer = setTimeout(() => { toastFade(t); t.hidden = true; }, ms);
+  }
+  /* A toast with one action (Alan, Dec 8, audit A6: Undo beats a confirmation). It stays `ms`, and for as long as
+     the pointer is on it or the action has focus, so it never leaves while someone is reaching for it. Any later
+     toast() replaces it, which ends the offer. `focus` moves focus to the action (keyboard use only). */
+  function toastAct(msg, label, fn, ms = 8000, focus = false) {
+    if (MIRRORING) return;
+    const t = $("toast"), b = document.createElement("button");
+    b.type = "button"; b.className = "toast-act"; b.textContent = label;
+    t.textContent = msg; t.append(b); t.hidden = false;
+    const arm = () => { clearTimeout(toast.timer); toast.timer = setTimeout(() => {
+      if (!b.isConnected) return;
+      if (t.matches(":hover") || document.activeElement === b) return arm();
+      toastFade(t); t.hidden = true; }, ms); };
+    b.addEventListener("click", () => { clearTimeout(toast.timer); t.hidden = true; fn(); });
+    arm();
+    if (focus) b.focus({ preventScroll: true });
   }
   // the hidden toast leaves an inert copy that fades out over --dur-pop-out (none with reduced motion)
   function toastFade(t) {
@@ -13672,7 +13855,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   const sdialog = $("sleeper-dialog");
   function openConnect() {
     $("sd-step-user").hidden = false; $("sd-step-leagues").hidden = true;
-    $("sd-error").textContent = ""; $("sd-username").value = sl ? sl.username : "";
+    $("sd-error").textContent = ""; $("sd-username").removeAttribute("aria-invalid"); $("sd-username").value = sl ? sl.username : "";
     if (sdialog.showModal) sdialog.showModal(); else sdialog.setAttribute("open", "");
     $("sd-username").focus();
   }
@@ -13693,24 +13876,30 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   $("sd-cancel").addEventListener("click", () => sdialog.close());
   $("sd-cancel2").addEventListener("click", () => sdialog.close());
   $("sd-back").addEventListener("click", () => { $("sd-step-leagues").hidden = true; $("sd-step-user").hidden = false; $("sd-username").focus(); });
+  $("sd-username").addEventListener("input", () => { $("sd-username").removeAttribute("aria-invalid"); });
   $("sd-user-form").addEventListener("submit", async e => {
     e.preventDefault();
     const name = $("sd-username").value.trim();
-    if (!name) { $("sd-error").textContent = "Enter your Sleeper username."; return; }
+    /* A failed lookup hands the field back ready to retype (Alan, Dec 8, audit A5): focus returns with the text
+       selected, which matters most; a name Sleeper doesn't know also marks the field (brick border, aria-invalid)
+       and gives it the one short shake Move to rank and sign-in already use (none with reduced motion). */
+    const retry = bad => { const i = $("sd-username"); if (bad) { i.setAttribute("aria-invalid", "true"); shakeEl(i); } if ($("sd-step-user").hidden || !$("sleeper-dialog").open) return; i.focus(); i.select(); };
+    $("sd-username").removeAttribute("aria-invalid");
+    if (!name) { $("sd-error").textContent = "Enter your Sleeper username."; retry(true); return; }
     // the button reads "Finding…" while it looks (Alan, Dec 8, F8); the league list or the error line is the result, so no result state
     if (fbState("sd-find") === "busy") return;
     $("sd-error").textContent = "Looking up your Sleeper account…";
     fbRun("sd-find", async () => {
       try {
         const user = await slGet(`/user/${encodeURIComponent(name)}`);
-        if (!user || !user.user_id) throw new Error(`No Sleeper account named “${name}”. Check the spelling.`);
+        if (!user || !user.user_id) throw Object.assign(new Error(`No Sleeper account named “${name}”. Check the spelling.`), { unknown: true });
         const state = await slGet("/state/nfl");
         const season = String(state.league_season || state.season);
         const leagues = (await slGet(`/user/${user.user_id}/leagues/nfl/${season}`)) || [];
         pending = { user, season, leagues };
         $("sd-error").textContent = "";
         showLeaguePicker(user, season, leagues);
-      } catch (err) { $("sd-error").textContent = err.message; }
+      } catch (err) { $("sd-error").textContent = err.message; retry(!!err.unknown); }
       return null;
     });
   });
@@ -13719,6 +13908,12 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     if (!b || !pending) return;
     $("sd-leagues").querySelectorAll("button").forEach(x => { x.disabled = true; });
     b.classList.add("loading"); $("sd-error2").textContent = "";
+    // A9: the picked row says it is loading, in place of its status, until Sleeper has answered (announced once)
+    const st = b.querySelector(".lo-status"), busy = document.createElement("span");
+    busy.className = "lo-busy"; busy.setAttribute("role", "status");
+    busy.innerHTML = `<svg class="fb-spin" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 8A5.5 5.5 0 1 1 8 2.5"/></svg>Loading rosters…`;
+    if (st) st.hidden = true; b.append(busy); b.setAttribute("aria-busy", "true");
+    const first = !sl && currentTab === "rankings";   // the first league in this browser, connected from Rankings
     const { user, season, leagues } = pending;
     const prev = sl;
     sl = { source: "sleeper", username: user.username || user.display_name, userId: user.user_id, displayName: user.display_name,
@@ -13727,11 +13922,14 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       await syncLeague(b.dataset.league);
       sdialog.close(); pending = null;
       toast(`Connected ${activeData().league.name}.`);
+      // A9 (Alan, Dec 8): after the FIRST connection open My Team, what the person came for; a league added or switched
+      // later, or connected from a league tab's own Connect panel, stays where it is
+      if (first) { showTab("myteam"); history.replaceState(null, "", "#myteam"); window.scrollTo({ top: 0 }); }
     } catch (err) {
       sl = prev;
       $("sd-error2").textContent = err.message;
       $("sd-leagues").querySelectorAll("button").forEach(x => { x.disabled = false; });
-      b.classList.remove("loading");
+      b.classList.remove("loading"); b.removeAttribute("aria-busy"); busy.remove(); if (st) st.hidden = false;
     }
   });
 
@@ -13789,12 +13987,32 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       });
     } finally { slBusy = false; }
   }
-  function disconnect() {
+  /* Disconnect, with a way back (Alan, Dec 8, audit A6): the connection as it was (account, leagues, rosters, the
+     tab and the roster filter) is kept in memory for the life of the toast, and Undo puts it back without another
+     Sleeper lookup. Never over a connection made since: a new league wins and the offer does nothing. */
+  function disconnect(byKey) {
+    const d = activeData(), name = d && d.league && d.league.name ? d.league.name : "League";
+    const kept = sl ? JSON.stringify(sl) : null, tab = currentTab, own = LG.ownerFilter;
+    // the calculator's team picks live in its selects, which empty with the league: remember them, so Undo gives an
+    // active trade its two (or three) teams back as well as its players (Alan, Dec 8)
+    const picks = ["A", "B", "C"].map(k => [k, $("team-" + k) ? $("team-" + k).value : ""]);
     sl = null; writeSl();
     if (FMT && !comps) loadStatic().then(renderLeagueAll);
     LG.ownerFilter = "all";
     renderLeagueAll();
-    toast("League disconnected." + (FMT ? " Values follow your League settings again." : ""));
+    const msg = `${name} disconnected.` + (FMT ? " Values follow your League settings again." : "");
+    if (kept) toastAct(msg, "Undo", () => {
+      if (sl) return;
+      try { sl = JSON.parse(kept); } catch (e) { return; }
+      writeSl(); LG.ownerFilter = own; renderLeagueAll(); syncFmtUrl();
+      let put = false, lost = false;
+      for (const [k, v] of picks) { const el = $("team-" + k); if (!el || !v || el.value === v) continue;
+        if ([...el.options].some(o => o.value === v && !o.disabled)) { el.value = v; put = true; } else lost = true; }
+      if (put) $("team-A").dispatchEvent(new Event("change", { bubbles: true }));
+      showTab(tab); history.replaceState(null, "", "#" + tab);   // back where they were, league panel and all
+      toast(`${name} reconnected.` + (lost ? " Pick the trade's teams again: one of them couldn't be restored." : ""));
+    }, 8000, !!byKey);
+    else toast(msg);
     syncFmtUrl();
   }
 
@@ -14331,6 +14549,24 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     toast(`${IM.leagueId ? "Updated" : "Connected"} ${name} with ${teams.length} team${teams.length === 1 ? "" : "s"}.${missing}`);
   });
 
+  /* The league menu behaves like the menu it says it is (Alan, Dec 8, audit L8): from the chip ArrowDown / ArrowUp open
+     it on the first / last item; inside, the arrows move with wrap-around, Home and End jump, and Tab leaves and
+     closes it. Escape (below) closes it; here it also hands focus back to the chip. */
+  $("league-pick").addEventListener("keydown", e => {
+    const menu = $("league-menu"), chip = $("league-chip"), k = e.key;
+    const items = () => [...menu.querySelectorAll('[role="menuitem"]')].filter(b => !b.disabled && b.offsetParent);
+    if (e.target === chip && menu.hidden && (k === "ArrowDown" || k === "ArrowUp")) {
+      e.preventDefault(); toggleMenu(true); const it = items(); if (it.length) it[k === "ArrowDown" ? 0 : it.length - 1].focus(); return;
+    }
+    if (menu.hidden) return;
+    if (k === "Escape") { if (menu.contains(document.activeElement)) chip.focus(); return; }
+    if (k === "Tab") { toggleMenu(false); return; }
+    if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(k)) return;
+    const it = items(); if (!it.length) return;
+    e.preventDefault();
+    const i = it.indexOf(document.activeElement);
+    it[k === "Home" ? 0 : k === "End" ? it.length - 1 : k === "ArrowDown" ? (i + 1) % it.length : (i <= 0 ? it.length : i) - 1].focus();
+  });
   $("league-chip").addEventListener("click", () => toggleMenu());
   document.addEventListener("click", e => { if (!e.target.closest("#league-pick")) toggleMenu(false); });
   document.addEventListener("keydown", e => { if (e.key === "Escape") toggleMenu(false); });
@@ -14349,7 +14585,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       else if (act.dataset.act === "settings") openFormat();
       else if (act.dataset.act === "other") openImport();
       else if (act.dataset.act === "mine") showMinePicker(activeData(), null);
-      else if (act.dataset.act === "disconnect") disconnect();
+      else if (act.dataset.act === "disconnect") disconnect(e.detail === 0);   // detail 0: pressed from the keyboard
     }
   });
   $("league-controls").addEventListener("click", e => {
@@ -14792,6 +15028,14 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   const rvDelta = (B, A) => (B && A ? (A.total || 0) - (B.total || 0) : 0);
   const pwrGapText = (ev, x) => { const g = pwrGap(ev, x); return g ? (g.ahead ? `${fmt(g.d)} ahead of #2` : `${fmt(g.d)} behind #${g.rank}`) : ""; };
   // Slots AM doesn't value (kickers, defenses, IDP): named so a league with them knows they aren't in the score
+  /* A method note that leads with one line and keeps the full explanation, word for word, behind "How this works"
+     (Alan, Dec 8, audit M3: the second visit is about the table, and on phones the first screen was all method text).
+     Nothing is removed; which notes are open is remembered for the page (MN_OPEN), so a re-render doesn't close one. */
+  const MN_OPEN = {};
+  function methodNote(key, line, full, cls = "") {
+    return `<details class="method-note mn${cls ? " " + cls : ""}" data-mn="${esc(key)}"${MN_OPEN[key] ? " open" : ""}><summary><span class="mn-line">${line}</span> <span class="mn-how">How this works</span></summary><div class="mn-body">${full}</div></details>`;
+  }
+  document.addEventListener("toggle", e => { const t = e.target; if (t && t.matches && t.matches("details.mn[data-mn]")) MN_OPEN[t.dataset.mn] = t.open; }, true);
   function pwrUnvalued(league) {
     const pos = [...new Set((league.roster_positions || []).filter(s => s !== "BN" && s !== "IR" && s !== "TAXI" && !ELIG[s]))];
     const nm = { K: "kickers", DEF: "defenses" };
@@ -14939,8 +15183,9 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       ? (mode === "DEPTH" ? "Teams ranked by bench depth: the best bench players by AM value (injured reserve counts, taxi doesn't)."
         : `Teams ranked by ${label} room: a team's best ${label}s count in full (the position's starting slots plus one flex option), and depth counts with less weight for each extra player. Each room is its own comparison: the flex option counts in every room it's open to, so rooms don't add up to team strength.`)
       : `Power rankings order teams by roster value: the league-adjusted AM values of every player on the active roster added up, starters and bench alike (injured reserve and taxi squads not counted). Under it, expected lineup PPG is an AM-implied estimate of what the playable QB/RB/WR/TE lineup scores per week for the rest of the regular season (byes and typical absences; injured reserve counted as healthy there), so it can rank teams differently. Playoff odds use their own simulation.${pwrUnvalued(d.league)} A team within ${pwrClosePct()} of the roster value of the team above or below is marked Close: their order could easily flip.`;
+    const line = !mode ? "Ordered by total roster value in this league's format." + esc(pwrUnvalued(d.league)) : mode === "DEPTH" ? "" : `Teams ranked by ${label} room: starters count in full, depth counts less.`;
     return `<div class="lg-toolbar">
-        <p class="method-note">${note}</p>
+        ${line ? methodNote("power:" + (mode || "overall"), line, note) : `<p class="method-note">${note}</p>`}
         <label class="lg-keep"><input type="checkbox" id="lg-keep"${LT.keep ? " checked" : ""}> Keep teams open to compare</label>
       </div>
       ${lens}
@@ -15893,7 +16138,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     return recs;
   }
   // a compact table of every team: seed, record, status (proven under the picks)
-  function psTableHtml(inp, res, R, P) {
+  function psTableHtml(inp, res, R, P, cmp) {
     const ix = new Map(inp.teams.map((t, i) => [String(t.id), i]));
     // level on record: the points-for gap to the nearest team with the same record (the tiebreak as it stands)
     const all = P.seeds.concat(P.out), recOf = r => `${r.st.wins || 0}-${r.st.losses || 0}-${r.st.ties || 0}`;
@@ -15903,17 +16148,29 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       const nm = esc(best.o.t.name);
       return `<span class="ps-gap-row" title="Level on record: points for decide it">${best.dlt > 0 ? `${psPts(best.dlt)} PF ahead of ${nm}` : best.dlt < 0 ? `${psPts(-best.dlt)} PF behind ${nm}` : `Level on PF with ${nm}`}</span>`; };
     const rows = all.map(r => { const s = res.st[ix.get(r.rid)], dv = R.divs && (R.divs.find(v => v.id === (r.st.division || 0)) || {}).name;
-      return `<tr class="${r.t.mine ? "mine" : ""}${r.seed && P.seeds.includes(r) ? "" : " ps-outrow"}" data-standing-team="${esc(r.rid)}" tabindex="0">
+      return `<tr class="${r.t.mine ? "mine" : ""}${r.seed && P.seeds.includes(r) ? "" : " ps-outrow"}${cmp && cmp.flash.has(r.rid) ? " flash" : ""}" data-standing-team="${esc(r.rid)}" tabindex="0">
         <td class="num ps-seed">${P.seeds.includes(r) ? `<span class="${r.divWin ? "ps-dw" : ""}">${r.seed}</span>` : "–"}</td>
-        <td><div class="pl-cell">${teamFace(r.t, "xs")}<div class="pl-text"><span class="pl-name">${esc(r.t.name)}</span><span class="bh-sub">${dv ? `${esc(dv)} · ` : ""}${r.divWin ? "Division leader" : P.seeds.includes(r) ? "Wild card" : ""}</span>${gap(r)}</div></div></td>
+        <td><div class="pl-cell">${teamFace(r.t, "xs")}<div class="pl-text"><span class="pl-name">${esc(r.t.name)}</span><span class="bh-sub">${dv ? `${esc(dv)} · ` : ""}${r.divWin ? "Division leader" : P.seeds.includes(r) ? "Wild card" : ""}</span>${gap(r)}${cmp && cmp.was.has(r.rid) ? `<span class="ps-was" title="Where this team stands in today's standings, before your picks">Today: ${ordinal(cmp.was.get(r.rid))}</span>` : ""}</div></div></td>
         ${R.divs ? `<td class="bh-div">${esc(dv || "–")}${r.divWin ? ` ${BR_CROWN}` : ""}</td>` : ""}<td class="num">${esc(recordText(r.st) || "0-0")}</td><td class="num bh-pf">${pts(r.st.pf) || "–"}${r.pfTie ? `<small>tiebreak</small>` : ""}</td>
         <td class="ps-st">${psTag(psStatusOf(s, R)) || `<span class="muted">Alive</span>`}</td></tr>`; }).join("");
-    return `<div class="table-scroll"><table class="bh-table ps-table"><thead><tr><th class="num">Seed</th><th>Team</th>${R.divs ? `<th class="bh-div">Division</th>` : ""}<th class="num">Record</th><th class="num bh-pf">PF</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+    return `<div class="table-scroll"><table class="bh-table ps-table"${cmp && cmp.delay ? ` style="--ps-fl: ${cmp.delay}ms"` : ""}><thead><tr><th class="num">Seed</th><th>Team</th>${R.divs ? `<th class="bh-div">Division</th>` : ""}<th class="num">Record</th><th class="num bh-pf">PF</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table></div>`;
   }
   function simHtml(ev, d, inp, res, R) {
     const id = d.league.league_id, open = inp.games.filter(g => !g.final);
     if (!open.length) return `<p class="method-note">The regular season is over, so there are no games left to pick.</p>`;
     const recs = psRecs(inp), P = poSeeds(d, recs), nPicks = open.filter(g => g.pick).length;
+    /* What a pick changed (Alan, Dec 8, audit M6): a team whose place differs from today's standings carries a labelled
+       reference ("Today: 6th": the comparison is always against the standings without picks, never an arrow), and the
+       rows a pick or Reset just moved flash once (rowFlash; static under reduced motion). Display only. */
+    const order = P.seeds.concat(P.out).map(r => r.rid), cmp = { was: new Map(), flash: new Set() };
+    if (nPicks) { const in0 = psInput(d, null), P0 = in0 && poSeeds(d, psRecs(in0));
+      if (P0) P0.seeds.concat(P0.out).forEach((r, i) => { if (order[i] !== r.rid) cmp.was.set(r.rid, i + 1); }); }
+    const prev = PS.simOrder && PS.simOrder.id === id ? PS.simOrder.order : null;
+    if (PS.simFlash && prev) { const moved = order.filter((rid, i) => prev[i] !== rid); PS.simFlashed = moved.length ? { id, rids: moved, at: performance.now() } : null; }
+    PS.simFlash = false; PS.simOrder = { id, order };
+    // the answer lands in a second render: the same rows keep their flash, picked up where it was, for its 1.8s
+    const fl = PS.simFlashed && PS.simFlashed.id === id && performance.now() - PS.simFlashed.at < 1800 ? PS.simFlashed : null;
+    if (fl) { fl.rids.forEach(rid => cmp.flash.add(rid)); cmp.delay = -Math.round(performance.now() - fl.at); }
     const nm = i => LG.teams.find(t => t.rosterId === inp.teams[i].id);
     const weeks = [...new Set(open.map(g => g.wk))];
     const games = weeks.map(w => `<section class="ps-sim-wk"><h3 class="br-h">Week ${w}</h3>${open.filter(g => g.wk === w).map(g => {
@@ -15924,7 +16181,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       return `<div class="ps-sim-g${g.pick ? " picked" : ""}" role="group" aria-label="Pick the winner">${btn(g.a, "a")}<span class="ps-vs">${v.state === "live" ? `<span class="mx-state live">Live</span>` : "vs"}</span>${btn(g.b, "b")}</div>`; }).join("")}</section>`).join("");
     const head = `<div class="ps-hypo"><span class="ps-hypo-k">Hypothetical</span> ${nPicks ? `${nPicks} of ${open.length} results picked.` : `Pick winners to see where every team would finish.`} Nothing here changes the league or its standings, and picks aren't saved. ${nPicks ? `<button class="btn" type="button" data-ps-reset>Reset</button>` : ""}</div>`;
     const sub = nPicks < open.length ? `Unpicked games are still open: statuses below hold whatever they turn out to be. Seeds use the records with your picks; a tie on record is ordered by points so far and isn't final.` : `Every game picked: seeds use these records; a tie on record is ordered by points so far and isn't final.`;
-    return head + `<div class="ps-sim"><div class="ps-sim-l">${games}</div><div class="ps-sim-r"><h3 class="br-hunt-h">${nPicks ? "Standings with your picks" : "Standings today"}</h3><p class="br-hunt-sub">${esc(sub)}</p>${psTableHtml(inp, res, R, P)}
+    return head + `<div class="ps-sim"><div class="ps-sim-l">${games}</div><div class="ps-sim-r"><h3 class="br-hunt-h">${nPicks ? "Standings with your picks" : "Standings today"}</h3><p class="br-hunt-sub">${esc(sub)}</p>${psTableHtml(inp, res, R, P, cmp)}
       </div></div><div class="ps-sim-br">${bracketHtml(ev, d, { P, hypo: true })}</div>`;
   }
   function standingsHtml(ev, d) {
@@ -15967,7 +16224,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     const oddsInfo = `Each team's chance to make the playoffs, from ${PO_SIMS.toLocaleString("en-US")} simulations of the rest of the regular season (through Week ${regularWeeks(d)}) on this league's real Sleeper schedule, so who is left to play (strength of schedule) counts. Weekly scores are drawn around each team's expected score: its AM team strength (best lineup and depth in this league's format), blended with its points per game so far as more games are played, with week-to-week swings. A game in progress starts from the points already scored. Then the league's playoff settings decide: ${poRule(divs, spots)}, ties broken on points for. Hover a team's odds for its projected wins and remaining schedule. Not a guarantee: injuries, trades and waiver moves change it.`;
     const toggle = viewToggle;
     const psLegend = psR && psR.st.some((x, i) => psStatusOf(x, psRules)) ? `<p class="ps-legend st-legend"><span>Proven from every remaining result. Clinched:</span>${psTag("one")}${psRules.byes ? psTag("bye") : ""}${psRules.divs ? psTag("dv") + psTag("wc") : ""}${psTag("po")}<span>·</span>${psTag("out")}</p>` : "";
-    return psStripHtml(d) + `<div class="st-top-row"><p class="method-note">Actual standings next to AM Power Rank (roster strength). Difference: “roster ahead” when the roster ranks higher than the record so far, “record ahead” when the record ranks higher than the roster.${played ? "" : " No games are in the books yet."} Playoffs: ${poRule(divs, spots)}.</p>${toggle}</div>
+    return psStripHtml(d) + `<div class="st-top-row">${methodNote("standings", `Actual standings next to AM Power Rank (roster strength).${played ? "" : " No games are in the books yet."}`, `Actual standings next to AM Power Rank (roster strength). Difference: “roster ahead” when the roster ranks higher than the record so far, “record ahead” when the record ranks higher than the roster.${played ? "" : " No games are in the books yet."} Playoffs: ${poRule(divs, spots)}.`)}${toggle}</div>
       <div class="table-scroll"><table class="st-table">
         <thead><tr><th scope="col">${byDiv ? "Div" : "Rk"}</th><th scope="col">Team</th><th scope="col" class="st-mgr">Manager</th><th scope="col">Record</th><th scope="col">PF</th><th scope="col">PA</th><th scope="col">Streak</th><th scope="col">AM Power Rank</th><th scope="col">Difference</th><th scope="col" class="st-odds-h">Playoff odds ${infoIcon(oddsInfo, "How playoff odds work")}</th></tr></thead>
         <tbody>${body}</tbody>
@@ -16314,7 +16571,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       ${ages}
       <p class="th-note">${esc(tradeNote(r))}${anyPicks ? ` <span class="muted">Draft picks are listed but not valued.</span>` : ""}</p>
       <div class="th-actions"><button class="btn link" type="button" data-th-full="${esc(t.id)}" aria-expanded="${full}">${full ? "Hide trade history" : "View trade history"}</button>
-        <button class="btn" type="button" data-th-analyze="${esc(t.id)}"${P.length > 3 ? " disabled" : ""}>Analyze trade</button></div>
+        <button class="btn" type="button" data-th-analyze="${esc(t.id)}"${whyOff(P.length > 3 ? `The trade calculator compares up to three teams, and this trade has ${P.length}.` : "")}>Analyze trade</button></div>
       ${fullHtml}
     </article>`;
   }
@@ -16382,7 +16639,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     if (error && !d.tx) return head + `<div class="lg-error"><p>Couldn't load transactions for ${esc(d.league.name)} from Sleeper (${esc(error)}).</p><button class="btn primary" type="button" data-th-refresh>Retry</button></div></div>`;
     if (!d.tx) return head + `<p class="empty-note lg-loading">Loading transactions for ${esc(d.league.name)}…</p></div>`;
     const tradeNote = LT.txType === "all" || LT.txType === "trade"
-      ? `<p class="method-note">Each trade shows two separate AM verdicts: <b>at trade</b> (the AM values published at or before it: was it fair when it happened?) and <b>today</b> (the same assets at today's values: how it aged). Trades from before AM values existed show today only.</p>` : "";
+      ? methodNote("trades", "Each trade shows two separate AM verdicts: at trade and today.", `Each trade shows two separate AM verdicts: <b>at trade</b> (the AM values published at or before it: was it fair when it happened?) and <b>today</b> (the same assets at today's values: how it aged). Trades from before AM values existed show today only.`) : "";
     if (!list.length) return head + `<div class="tx-layout"><div class="tx-main"><p class="empty-note">No ${LT.txType === "all" ? "transactions" : (LT.txType === "trade" ? "trades" : "waiver claims, adds or drops")} match these filters.</p></div>${txRail(d)}</div></div>`;
     // grouped by week, newest first; the latest week shows by default and older weeks load on request
     const byWeek = new Map();
@@ -16577,7 +16834,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   }
   // Sleeper's current week (its NFL state), else the league's, else our schedule's
   const mxCurrentWeek = d => Math.max(1, Number((LT.nfl && LT.nfl !== "loading" && (LT.nfl.display_week || LT.nfl.week)) || (d.league.settings && d.league.settings.leg) || currentWeek() || 1));
-  const LIVE_PROJ_TIP = "Live proj = projected final score. Before kickoff it's the expected final score; during games it's points so far plus each player's projection for the part of his game that's left (an estimate from time since kickoff, not a real-time game model). Final games count their actual points.";
+  const LIVE_PROJ_TIP = "Projected (Live proj once a game is underway) = projected final score. Before kickoff it's the expected final score; during games it's points so far plus each player's projection for the part of his game that's left (an estimate from time since kickoff, not a real-time game model). Final games count their actual points.";
   // A starter's week for Matchups: the shared weekOutlook with Sleeper's live/final points; an empty slot is 0
   function starterProj(x, w) {
     if (x.empty) return { est: 0, kind: "empty" };
@@ -16638,9 +16895,16 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       const team = (s, which) => `<div class="mx-team ${which}${s.team.mine ? " mine" : ""}">${teamFace(s.team)}
           <div class="mx-tname">${s.power ? `<span class="mx-pr">AM PR #${s.power}</span>` : ""}<b>${esc(s.team.name)}</b>
             <span>${esc([s.team.manager !== s.team.name ? s.team.manager : "", recordText(s.team.roster.settings) || "0-0"].filter(Boolean).join(" · "))}</span></div></div>`;
-      const score = (s, which) => `<div class="mx-sc ${which}${win === which ? " win" : ""}"><span class="mx-score">${fp(s.pts)}</span>
+      /* Before a matchup's first kickoff the large number is the projection, labelled, with no 0.0 score above it
+         (Alan, Dec 8, audit M5: "0.0 vs 0.0" headlined a number with no information from Tuesday to Thursday). Once a
+         game starts, or either side has any points on the board, the live score takes over and the projection moves under it, as before. */
+      // "Projected" before the matchup's first kickoff, "Live proj" only once a game is underway (Alan, Dec 8)
+      const projLabel = state === "upcoming" ? "Projected" : "Live proj";
+      const pre = (s, which) => `<div class="mx-sc ${which} pre"><span class="mx-score proj${s.partial ? " partial" : ""}">${s.proj > 0 ? fp(s.proj) + (s.partial ? "*" : "") : "—"}</span>
+          <span class="mx-proj${s.partial ? " partial" : ""}" title="${s.partial ? "Partial: one or more starters could not be projected. " : ""}${esc(LIVE_PROJ_TIP)}">${s.proj > 0 ? "Projected" : "No projection"}</span></div>`;
+      const score = (s, which) => state === "upcoming" && !(A.pts > 0) && !(B.pts > 0) ? pre(s, which) : `<div class="mx-sc ${which}${win === which ? " win" : ""}"><span class="mx-score">${fp(s.pts)}</span>
           ${state === "final" ? (win === which ? `<span class="mx-res win">Win</span>` : win === "T" ? `<span class="mx-res">Tie</span>` : `<span class="mx-res">Final</span>`)
-            : `<span class="mx-proj${s.partial ? " partial" : ""}" title="${s.partial ? "Partial: one or more starters could not be projected. " : ""}${esc(LIVE_PROJ_TIP)}">Live proj <b>${fp(s.proj)}${s.partial ? "*" : ""}</b></span>`}</div>`;
+            : `<span class="mx-proj${s.partial ? " partial" : ""}" title="${s.partial ? "Partial: one or more starters could not be projected. " : ""}${esc(LIVE_PROJ_TIP)}">${projLabel} <b>${fp(s.proj)}${s.partial ? "*" : ""}</b></span>`}</div>`;
       const mid2 = `<span class="mx-mid"><span class="mx-state ${state}">${state === "final" ? "Final" : state === "live" ? "Live" : "Upcoming"}</span><span class="mx-vs">vs</span></span>`;
       // projected share of the two totals (Alan, Oct 10: shown even when a starter can't be projected, as a muted,
       // striped bar labelled "Partial projection · N starters missing", instead of hiding the comparison)
@@ -16663,7 +16927,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
         if (P.kind === "live") return `<td class="mx-pts live"${hc}><b>${fp(P.pts)}</b> <span class="mx-livetag">Live</span>${P.proj != null ? `<small>Live proj ${fp(P.est)}</small>` : `<small>No projection</small>`}</td>`;
         if (P.kind === "bye" || P.kind === "out") return `<td class="mx-pts off"${hc}>${esc(P.text)}</td>`;
         if (P.missing) return `<td class="mx-pts up"${hc}>No proj</td>`;
-        return `<td class="mx-pts up"${hc}><span>Live proj <b>${fp(P.proj)}</b></span>${P.fallback ? `<small>season PPG</small>` : ""}</td>`;
+        return `<td class="mx-pts up"${hc}><span>Projected <b>${fp(P.proj)}</b></span>${P.fallback ? `<small>season PPG</small>` : ""}</td>`;
       };
       const row = x => x.empty ? `<tr class="mx-empty"><td class="mx-slot">${esc(SLOT_LABEL[x.slot] || x.slot)}</td><td colspan="3" class="muted">Empty</td><td class="mx-pts">—</td></tr>`
         : `<tr class="${x.proj.kind === "out" ? "out" : x.g.kind}"><td class="mx-slot">${esc(SLOT_LABEL[x.slot] || x.slot)}</td>
@@ -16672,7 +16936,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
             <td class="mx-game">${x.g.oppTeam ? `<span class="mx-opp">${vsLine(x.e.team, x.g.oppTeam, x.g.home)}</span>` : ""}<small class="${x.proj.kind === "out" ? "out" : x.g.kind}">${esc(x.proj.kind === "out" ? "Out" : x.g.text || "")}</small></td>
             ${ptsCell(x)}</tr>`;
       const lineup = s => { const top = s.starters.filter(x => !x.empty && (x.g.kind === "final" || x.g.kind === "live")).sort((a, b) => b.pts - a.pts)[0];
-        return `<div class="mx-lineup"><h4>${teamFace(s.team, "xs")}${esc(s.team.name)}${top ? `<small>Top: ${esc(compactName(top.e.name))} ${fp(top.pts)}</small>` : ""}<span>${fp(s.pts)}${state !== "final" ? `<small class="mx-lu-proj" title="${esc(LIVE_PROJ_TIP)}">Live proj ${fp(s.proj)}${s.partial ? "*" : ""}</small>` : ""}</span></h4>
+        return `<div class="mx-lineup"><h4>${teamFace(s.team, "xs")}${esc(s.team.name)}${top ? `<small>Top: ${esc(compactName(top.e.name))} ${fp(top.pts)}</small>` : ""}<span>${fp(s.pts)}${state !== "final" ? `<small class="mx-lu-proj" title="${esc(LIVE_PROJ_TIP)}">${state === "upcoming" ? "Projected" : "Live proj"} ${fp(s.proj)}${s.partial ? "*" : ""}</small>` : ""}</span></h4>
           <table class="mx-table"><tbody>${s.starters.map(row).join("")}</tbody></table></div>`; };
       return `<article class="mx-card ${state}${open ? " open" : ""}${A.team.mine || B.team.mine ? " has-mine" : ""}">
         <div class="mx-row">${team(A, "A")}${score(A, "A")}${mid2}${score(B, "B")}${team(B, "B")}</div>
@@ -16915,8 +17179,8 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     if (pss) { const k = pss.dataset.psShow; if (PS.show.has(k)) PS.show.delete(k); else PS.show.add(k); keepScroll(renderLeague); return; }
     const psp = e.target.closest("[data-ps-pick]");
     if (psp) { const d = activeData(); if (d) { const [k, v] = psp.dataset.psPick.split("|"), id = d.league.league_id, P_ = PS.picks[id] = PS.picks[id] || {};
-      if (P_[k] === v) delete P_[k]; else P_[k] = v; keepScroll(renderLeague); } return; }
-    if (e.target.closest("[data-ps-reset]")) { const d = activeData(); if (d) delete PS.picks[d.league.league_id]; keepScroll(renderLeague); return; }
+      if (P_[k] === v) delete P_[k]; else P_[k] = v; PS.simFlash = true; keepScroll(renderLeague); } return; }
+    if (e.target.closest("[data-ps-reset]")) { const d = activeData(); if (d) delete PS.picks[d.league.league_id]; PS.simFlash = true; keepScroll(renderLeague); return; }
     if (e.target.closest("[data-ps-refresh]")) { const d = activeData(); if (d) { const id = d.league.league_id; LT.mxError[id] = ""; const inp = psInput(d, null), w = inp && inp.games.filter(g => !g.final).reduce((m, g) => Math.min(m, g.wk), Infinity);
       // the button reports what Sleeper sent: new scores, the same scores, or no answer (Alan, Dec 8)
       fbRun("ps-refresh|" + id, async () => { const r = await loadMatchups(isFinite(w) ? w : mxCurrentWeek(d), true);
@@ -17763,7 +18027,12 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   const shortName = n => (n.length > 10 ? n.split(/\s+/)[0].slice(0, 10) : n);
   ["A", "B", "C"].forEach(s => {
     $("rtoggle-" + s).addEventListener("click", () => { TC_UI.open[s] = !TC_UI.open[s]; renderTeamRosters(); });
-    $("team-" + s).addEventListener("change", () => renderTrade());
+    $("team-" + s).addEventListener("change", () => {
+      // a team can sit on one side only (Alan, Dec 8, audit L5): picking a team another side holds frees that side
+      const v = $("team-" + s).value;
+      if (v) ["A", "B", "C"].forEach(o => { if (o !== s && $("team-" + o).value === v) $("team-" + o).value = ""; });
+      renderTrade();
+    });
     $("teamroster-" + s).addEventListener("click", e => {
       const b = e.target.closest("button[data-id]");
       if (!b) return;
@@ -18574,10 +18843,10 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
         ${(() => { const k = loaded ? rosLine(p, curT, true) : null;
           return `<div class="pm-key">${amKey(p)}${k && k.ros ? k.ros : ""}</div><div class="pm-sec">${k && k.season ? k.season : ""}${loaded ? prodRankLine(p, sid, pos, curT, false) : ""}</div>`; })()}
         <div class="pm-actions">
-          <button class="btn primary sm" type="button" data-pm-add${!p || inTradeNow ? " disabled" : ""}>${inTradeNow ? "In trade" : `Add to trade · ${esc(getsLabel(p ? tradeSideFor(sid) : "A"))}`}</button>
-          <button class="btn secondary sm" type="button" data-find-trades="${esc(sid)}"${findHint ? ` disabled title="${esc(findHint)}"` : ""}>${own && own !== "fa" && !own.mine && LG.teams.some(t => t.mine) ? "Target in Trade Finder" : "Find trades"}</button>
+          <button class="btn primary sm" type="button" data-pm-add${whyOff(!p ? "He isn't on the AM board yet, so he has no value to trade with." : inTradeNow ? "He is already in the trade calculator." : "")}>${inTradeNow ? "In trade" : `Add to trade · ${esc(getsLabel(p ? tradeSideFor(sid) : "A"))}`}</button>
+          <button class="btn secondary sm" type="button" data-find-trades="${esc(sid)}"${findHint ? ` aria-disabled="true" aria-describedby="pp-find-hint"` : ""}>${own && own !== "fa" && !own.mine && LG.teams.some(t => t.mine) ? "Target in Trade Finder" : "Find trades"}</button>
           <button class="btn sm" type="button" data-pm-compare aria-pressed="${PP.picking}">${PP.compare ? "Compare: change" : "Compare player"}</button>
-          ${findHint ? `<span class="pp-hint">${esc(findHint)}</span>` : ""}
+          ${findHint ? `<span class="pp-hint" id="pp-find-hint">${esc(findHint)}</span>` : ""}
         </div>
         </div>${loaded && info.team ? `<div class="pm-right">${thisWeekCard(info, true)}</div>` : ""}</div>
         ${PP.picking ? comparePicker() : ""}
@@ -18812,7 +19081,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       <div class="tw-game"><span>${played ? `<b>${esc(g.text)}</b>${pts != null ? ` · ${fp(pts)} pts` : ""}` : esc(kickoffText(ng.date, ng.time)) + (bye ? ` · Week ${ng.week}` : g.kind === "live" ? " · Live" : "")}</span>${where ? `<span>${esc(where)}</span>` : ""}${statusChip(info)}</div>
       <div class="tw-stats">
         ${(() => { if (bye) return ""; const o = weekOutlook({ sid: info.sid, pos: info.pos, team: info.team, p: info.p }, wk);   // the shared weekly projection
-          return o.kind === "final" ? tile(`Wk ${wk} points`, o.pts != null ? fp(o.pts) : "–", o.dnp ? "Didn't play" : o.pending ? "Pending" : "Final")
+          return o.kind === "final" ? tile(`Wk ${wk} points`, o.pts != null ? fp(o.pts) : "–", o.dnp ? "Didn't play" : o.pending ? "Final · points aren't in yet" : "Final")
             : o.kind === "out" ? tile(`Wk ${wk} proj`, "Out", "Ruled out")
             : o.missing ? tile(`Wk ${wk} proj`, "–", "No projection")
             : o.kind === "live" ? tile(`Wk ${wk} proj`, fp(o.proj), "Game in progress")
@@ -19541,7 +19810,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
         ${tile("Recent value movement", before ? valueMove(p.value - before.value) : "–", before ? `Base value since ${esc(longDate(before.date))}` : "No earlier snapshot yet")}
         ${tile("Ranking movement", before ? moveTag(before.rank - p.rank) : "–", before ? `Overall rank #${before.rank} → #${p.rank ?? "–"}` : "No earlier snapshot yet")}
       </div>
-      <div class="team-actions tv-find"><button class="btn primary" type="button" data-find-trades="${esc(info.sid)}"${canFind ? "" : " disabled"}>Find trades for this player</button></div>
+      <div class="team-actions tv-find"><button class="btn primary" type="button" data-find-trades="${esc(info.sid)}"${whyOff(canFind ? "" : !LG.active ? "Connect a league to find trades." : "He is a free agent in your league, so there is no team to trade with.")}>Find trades for this player</button></div>
       ${table("Similar value", "within 8%", similar)}
       <div class="pp-two">
         <div>${table("Trade-up targets", "8–30% more" + (LG.active ? " · on other teams" : ""), up)}</div>
@@ -19954,7 +20223,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     const lz = t.closest("[data-cmp-lens]"); if (lz) { PP.cmpLens = lz.dataset.cmpLens; renderPlayer(); return; }
     if (t.closest("[data-pm-swap]")) { const a = PP.sid; PP.sid = PP.compare; PP.compare = a; renderPlayer(); return; }
     if (t.closest("[data-pm-uncompare]")) { PP.compare = null; PP.tab = "overview"; renderPlayer(); return; }
-    const ft = t.closest("[data-find-trades]"); if (ft && !ft.disabled) { closePlayer(); openFinder(ft.dataset.findTrades); return; }
+    const ft = t.closest("[data-find-trades]"); if (ft && ft.getAttribute("aria-disabled") !== "true") { closePlayer(); openFinder(ft.dataset.findTrades); return; }
     const hit = t.closest("[data-tip]"); if (hit && !HC_FINE.matches) { if (HC.trig === hit) hcClose(); else hcOpen(hit); }
   });
   $("player-body").addEventListener("input", e => {
@@ -20107,8 +20376,8 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     const side = v => (opposite ? " for " + who(v) : "");
     const why = vr.kind === "evened" || vr.kind === "sensitive" ? `Decides: the ${rawDecides ? "raw" : "package-adjusted"} reading is under the 3% fair line. ` : rawDecides ? "Decides: the raw gap, since the package adjustment only widens it. " : "Decides: the package-adjusted gap, since the adjustment narrows the raw gap. ";
     return rawDecides
-      ? out(`Verdict uses ${g} raw${side(dec)}`, `(${f(oth)}${side(oth)} after package adjustment)`, why + "Raw = league-adjusted values added up. " + pkgTip)
-      : out(`Verdict uses ${g} after package adjustment${side(dec)}`, `(raw ${f(oth)}${side(oth)})`, why + "Raw = league-adjusted values added up. " + pkgTip);
+      ? out(`Raw ${g}${side(dec)} decides`, `· package-adjusted ${f(oth)}${side(oth)}`, why + "Raw = league-adjusted values added up. " + pkgTip)
+      : out(`Package-adjusted ${g}${side(dec)} decides`, `· raw ${f(oth)}${side(oth)}`, why + "Raw = league-adjusted values added up. " + pkgTip);   // two labelled readings, the deciding one first (H10; was "Verdict uses 2.4% raw for you (3.6% for X after package adjustment)")
   }
   function finderVerdict(more, sAhead, S, T) {
     if (S.mine) return youVerdict(more, sAhead, T.name);
@@ -21416,7 +21685,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     else {
       const fv = k => k === "qb" && !FM.fmt.qb ? (m.qb === "sf" ? "sf" : "1qb") : String(FM.fmt[k]);
       const sel = (id, lab, k, opts) => `<select class="select" id="${id}" aria-label="${lab}">${opts.map(([v, t]) => `<option value="${v}"${fv(k) === v ? " selected" : ""}>${t}</option>`).join("")}</select>`;
-      h += `<div class="fm-actions">${D ? `<button class="btn" type="button" data-fm-edit="draft">Edit draft</button>${fmPubBtn(m)}<button class="btn" type="button" data-mk-clear>Discard draft</button>` : pub ? `${fbState("fm-publish:" + m.id) !== "idle" ? fmPubBtn(m) : ""}<button class="btn" type="button" data-fm-edit="pub">Edit the published list</button>` : ""}</div>
+      h += `<div class="fm-actions">${D ? `<button class="btn" type="button" data-fm-edit="draft">Edit draft</button>${fmPubBtn(m)}${fmDiscardBtn(m, D)}` : pub ? `${fbState("fm-publish:" + m.id) !== "idle" ? fmPubBtn(m) : ""}<button class="btn" type="button" data-fm-edit="pub">Edit the published list</button>` : ""}</div>
         <div class="fm-imp"><p class="fm-k">Import a new version of ${esc(m.label)}</p>
         <p class="pp-note">A Flock CSV export (player_id, Rank, Name, Team, Position, Tier) or a pasted ranked list. Confirm the list's format first: ${m.qb === "sf" ? "this list takes Superflex / 2QB exports only" : "this list takes 1QB exports only"}. You'll see a preview before anything is saved.</p>
         <div class="mk-imp-row">
@@ -21615,7 +21884,14 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     let b;
     if ((b = t("[data-fm-set]"))) { FM.set = b.dataset.fmSet; FM.fmt.qb = ""; FM.msg = ""; FM.pick = FM.mv = -1; return fmRender(); }
     if (t("[data-mk-import]")) { const ta = $("mk-paste"); if (ta) FM.paste = ta.value; return mkImport(FM.paste, ""); }
-    if (t("[data-mk-clear]")) {
+    if ((b = t("[data-mk-clear]"))) {
+      // a second tap confirms (Alan, Dec 8, audit A8): the first turns the button into "Discard N rows?" for 4 s, in place
+      if (!(FM.arm && FM.arm.id === m.id)) {
+        if (FM.arm) clearTimeout(FM.arm.t);
+        FM.arm = { id: m.id, t: setTimeout(() => { FM.arm = null; const x = document.querySelector("[data-mk-clear]"); if (x) fmDiscardSet(x, m, FLOCK[m.id]); }, 4000) };
+        return fmDiscardSet(b, m, FLOCK[m.id]);
+      }
+      clearTimeout(FM.arm.t); FM.arm = null;
       flockClear(m); FM.force = "";
       FM.msg = `${m.label}: this browser's draft discarded${fmPub(m) ? "; the published list is back" : ""}.`; FM.err = false;
       return renderRankings();
@@ -21657,6 +21933,10 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     else if (e.key === "Escape" && (FM.pick >= 0 || FM.mv >= 0)) { e.stopPropagation(); FM.pick = FM.mv = -1; fmRender(); }
   }
   var MK_READY = true;
+  // Discard draft / "Discard N rows?": the armed look is the editor's own guard (discardLocal), with the count that would go
+  const fmDiscardLabel = (m, D) => { const n = D && D.rows ? D.rows.length : 0; return FM.arm && FM.arm.id === m.id ? `Discard ${n ? plural(n, "row", "rows") : "draft"}?` : "Discard draft"; };
+  const fmDiscardBtn = (m, D) => `<button class="btn${FM.arm && FM.arm.id === m.id ? " danger" : ""}" type="button" data-mk-clear>${esc(fmDiscardLabel(m, D))}</button>`;
+  function fmDiscardSet(b, m, D) { b.textContent = fmDiscardLabel(m, D); b.classList.toggle("danger", !!(FM.arm && FM.arm.id === m.id)); }
   function flockClear(m) { FLOCK[m.id] = null; try { localStorage.removeItem(flockKey(m)); localStorage.setItem(FLOCK_KEY + ":moved", "1"); } catch (e) {} MK_CACHE.key = ""; }
   // A team's strong rooms (top third of the league) and needs (bottom third)
   function roomSummary(K, t) {
@@ -21965,6 +22245,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     $("tf-goal").innerHTML = [["fair", "Fair"], ["edge", `Slight edge for ${me}`], ["value", `Strong value for ${me}`], ["market", "Market leverage"], ["any", "Any"]].map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join("");
     $("tf-goal").value = TF.goal;
     $("tf-gap").value = String(TF.gap); $("tf-gap").disabled = TF.fair || goalOn;
+    { const w = $("tf-gap-why"), why = goalOn ? "Set by the trade goal" : TF.fair ? "Set by Fair trades only" : ""; if (w) { w.textContent = why; w.hidden = !why; } }   // A1: the greyed field says what controls it
     $("tf-fair").disabled = goalOn;
     $("tf-fair").checked = TF.fair; $("tf-three").checked = TF.three;
     // Package: You send / You receive, from the starting team's side
@@ -22687,12 +22968,27 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     if (!t) return;
     if (t === HC.trig) { clearTimeout(HC.closeT); return; }
     if (t === HC.pend) return;   // moving between the trigger's own children
-    clearTimeout(HC.openT); HC.pend = t;
+    if (HC.trig && !HC.trig.isConnected && !HC.sheet) hcClose();   // its row was re-rendered away: the card doesn't stay up for a player who is gone
+    clearTimeout(HC.openT); HC.pend = t; HC.armed = false;
+    /* Nothing opens until the pointer really moves over the trigger (Alan, Dec 8, audit T1): a row re-rendered
+       under a still pointer (a filter, a refresh, a league switch) fires pointerover with no movement, and a card
+       used to open by itself. A real hover sends pointermove right behind pointerover, so the delay is unchanged. */
+  }, true);
+  function hcArm(t) {
+    HC.armed = true;
     const rich = t.hasAttribute("data-hc") || t.hasAttribute("data-tip") || t.hasAttribute("data-info");
-    if (t.hasAttribute("title") && !rich) { t.dataset.hcT = t.getAttribute("title"); t.removeAttribute("title"); }   // keep the native one from appearing first
+    if (t.hasAttribute("title") && !rich) { t.dataset.hcT = t.getAttribute("title"); t.removeAttribute("title"); }   // keep the native one from appearing first (only once the pointer moves: an element under a resting pointer keeps its title)
     if ((HC.trig && !HC.el.hidden) || Date.now() < HC.warmUntil) { hcOpen(t); return; }   // already reading: swap at once
     HC.openT = setTimeout(() => { HC.pend = null; if (t.isConnected && t.matches(":hover")) hcOpen(t); else if (t.dataset.hcT != null && t !== HC.trig) { t.setAttribute("title", t.dataset.hcT); delete t.dataset.hcT; } }, rich ? 300 : 320);
-  }, true);
+  }
+  document.addEventListener("pointermove", e => {
+    if (e.pointerType === "touch") return;
+    if (e.clientX === HC.x && e.clientY === HC.y) return;   // not a movement (some browsers repeat the last position after a layout change)
+    HC.x = e.clientX; HC.y = e.clientY;
+    const t = HC.pend; if (!t || HC.armed) return;
+    if (!t.isConnected || !t.contains(e.target) || DRAG_STATE.on) return;
+    hcArm(t);
+  }, { capture: true, passive: true });
   document.addEventListener("pointerout", e => {
     if (e.pointerType === "touch") return;
     const t = hcTrig(e.target), to = e.relatedTarget;

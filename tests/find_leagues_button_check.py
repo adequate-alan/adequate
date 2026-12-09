@@ -46,6 +46,11 @@ with sync_playwright() as p:
     pg.goto(f"http://127.0.0.1:{srv.server_address[1]}/#rankings"); pg.wait_for_timeout(2500)
     pg.evaluate("() => { const b = document.createElement('button'); b.dataset.act = 'account'; document.getElementById('league-menu').append(b); b.click(); b.remove(); }")
     pg.wait_for_selector("#sd-username", state="visible")
+    # dialog titles are sentence case and the Sleeper option promises what it takes (audit M15, Alan Dec 8)
+    tt = pg.evaluate("() => [...document.querySelectorAll('dialog.signin h2')].map(h => getComputedStyle(h).textTransform)")
+    ok(len(tt) >= 3 and all(t == "none" for t in tt), f"Dialog titles are not uppercased ({sorted(set(tt))})")
+    so = pg.evaluate("() => document.querySelector('.league-option[data-src=\"sleeper\"] .lo-status').textContent")
+    ok(so == "No password", f"The Sleeper option says No password, not One click ({so!r})")
 
     B = "#sd-find"
     fb = lambda: pg.get_attribute(B, "data-fb")

@@ -225,7 +225,7 @@ with sync_playwright() as p:
     ir_rows = row5.locator(".tx-col .tx-pl.ir")
     ok(ir_rows.count() == 2 and all(n in " ".join(ir_rows.all_inner_texts()) for n in ir_names), f"IR players sit in their position columns: {ir_names} (found {ir_rows.all_inner_texts()})")
     ok(all(t.strip() == "IR" for t in ir_rows.locator(".tx-role").all_inner_texts()), "IR players carry an IR tag, not a starter slot")
-    note = pg.inner_text(".method-note")
+    note = pg.text_content(".method-note")
     ok("injured reserve and taxi squads not counted" in note and "injured reserve counted as healthy" in note, "Power Rankings note says how IR counts: out of roster value, healthy for expected PPG")
     # Position lens (Alan, Oct 5): a position rank re-sorts the Power Rankings list in place, selected team highlighted
     rb_place = row5.locator('.tx-sum[data-pos-board="RB"] b').inner_text()
@@ -364,14 +364,37 @@ with sync_playwright() as p:
     ok(pg.locator(".mx-card").count() == 6, f"Week 4 shows 6 matchups ({pg.locator('.mx-card').count()})")
     card = pg.locator(".mx-card").first
     ok(card.locator(".mx-pr").count() == 2 and card.locator(".mx-score").count() == 2, "Each side: AM PR badge and a big score")
-    projs = card.locator(".mx-proj").all_inner_texts()
-    ok(len(projs) == 2 and all(re.search(r"^LIVE PROJ\s+\d+\.\d", t.upper().strip()) for t in projs), f"Live proj under each score before kickoff: {projs}")
-    ok(all(t.upper().strip().startswith("LIVE PROJ") for t in pg.locator(".mx-proj").all_inner_texts()) and "APPROX" not in pg.inner_text("#league-body").upper(), "One label everywhere: Live proj")
+    # each side's projection text: before the matchup's first kickoff the big number IS the projection, labelled Live proj
+    # (audit M5, Dec 8: no "0.0" above it); once a game has started it sits under the live score
+    def side_projs(c):
+        return c.evaluate("""c => [...c.querySelectorAll('.mx-sc')].map(sc => { const p = sc.querySelector('.mx-proj'), s = sc.querySelector('.mx-score'); if (!p) return '';
+            return sc.classList.contains('pre') ? p.textContent.trim() + ' ' + s.textContent.trim() : p.textContent.replace(/\\s+/g, ' ').trim(); })""")
+    projs = side_projs(card)
+    # "Projected" before the matchup's first kickoff, "Live proj" only while it is underway (Alan, Dec 8)
+    want0 = "LIVE PROJ" if "live" in (card.get_attribute("class") or "").split() else "PROJECTED"
+    ok(len(projs) == 2 and all(re.search(r"^" + want0 + r"\s+\d+\.\d", t.upper().strip()) for t in projs), f"{want0.title()} for each side of the first card: {projs}")
+    # week 5 hasn't started and nobody has a point: every card leads with the projection. (The mock's week 4 gives every
+    # team points, and a matchup with points on the board always shows its score, kicked off or not.)
+    SIDES = """() => [...document.querySelectorAll('.mx-card.upcoming .mx-sc')].map(sc => [sc.classList.contains('pre'), sc.querySelector('.mx-score').textContent.trim(), sc.querySelectorAll('.mx-score').length])"""
+    wk4 = pg.evaluate(SIDES)
+    pg.evaluate("() => { const s = document.getElementById('mx-week'); s.value = '5'; s.dispatchEvent(new Event('change', { bubbles: true })); }"); pg.wait_for_timeout(1500)
+    pre = pg.evaluate(SIDES)
+    ok(len(pre) == 12 and all(p[0] and p[2] == 1 and p[1] not in ("0.0", "0") for p in pre), f"Upcoming matchups with no points lead with the projection, never a 0.0 score ({pre[:2]})")
+    ok("0.0" not in [x for x in pg.locator(".mx-card.upcoming .mx-score").all_inner_texts()], "No 0.0 headline on an upcoming matchup")
+    pl = [t.strip().upper() for t in pg.locator(".mx-card.upcoming .mx-sc.pre .mx-proj").all_inner_texts()]
+    ok(len(pl) == 12 and all(t in ("PROJECTED", "NO PROJECTION") for t in pl) and "LIVE PROJ" not in pg.inner_text(".mx-list").upper(), f"Before kickoff the label is Projected, never Live proj ({pl[:2]})")
+    pg.evaluate("() => { const s = document.getElementById('mx-week'); s.value = '4'; s.dispatchEvent(new Event('change', { bubbles: true })); }"); pg.wait_for_timeout(1500)
+    ok(len(wk4) >= 2 and not any(p[0] for p in wk4) and pg.evaluate(SIDES) == wk4, f"An upcoming matchup that already has points keeps its score ({wk4[:2]})")
+    started = pg.evaluate("""() => [...document.querySelectorAll('.mx-card.live .mx-sc, .mx-card.final .mx-sc')].map(sc => sc.classList.contains('pre'))""")
+    ok(not any(started), f"Started and final matchups keep the score as the large number ({len(started)} sides)")
+    labels = pg.evaluate("""() => [...document.querySelectorAll('.mx-card')].map(c => [c.classList.contains('live') ? 'live' : c.classList.contains('upcoming') ? 'upcoming' : 'final', [...c.querySelectorAll('.mx-sc .mx-proj')].map(p => p.textContent.trim().toUpperCase())])""")
+    ok(all(t.startswith("LIVE PROJ") for st, ts in labels if st == "live" for t in ts) and all(t.startswith("PROJECTED") for st, ts in labels if st == "upcoming" for t in ts)
+       and "APPROX" not in pg.inner_text("#league-body").upper(), f"Projected before kickoff, Live proj only while a matchup is underway: {labels[:3]}")
     # the projected-matchup bar shows on every card before kickoff (Alan, Oct 10); a partial total (a starter without a
     # projection) keeps it but mutes it and says how many starters are missing, instead of hiding the comparison
     full_cards = partial_cards = 0
     for c in pg.locator(".mx-card").all():
-        pj = c.locator(".mx-proj").all_inner_texts()
+        pj = side_projs(c)
         has_bar = c.locator(".mx-bar").count() == 1
         pcts = [float(t.rstrip('%')) for t in c.locator(".mx-pct").all_inner_texts()] if has_bar else []
         tot = [float(re.search(r"(\d+\.\d)", t).group(1)) for t in pj]
@@ -481,16 +504,17 @@ with sync_playwright() as p:
         pg.evaluate(f"() => {{ const s = document.getElementById('tf-player'); s.value = '{v}'; s.dispatchEvent(new Event('change', {{bubbles:true}})); }}"); pg.wait_for_timeout(300)
         for i, c in enumerate(pg.locator(".tf-card:not(.tf3)").all()):
             d, size = c.locator(".tf-diff").inner_text(), c.locator(".tf-size").get_attribute("title")
-            if "package adjustment" in d or "package-adjusted" in d:
+            if "package-adjusted" in d.lower():
                 named += 1
                 dec = c.locator(".tf-dec").inner_text()
                 # the reading that decides comes first and in bold; when the readings favor different sides it names its side
-                if not (dec.startswith("Verdict uses") or dec.startswith("Split")) or ("for " in d.split("(")[-1] and not dec.startswith("Split") and " for " not in dec): bare.append((size, d[:60]))
+                other = d.split(" decides · ")[-1].split(" · ")[0] if " decides · " in d else d.split("(")[-1]
+                if not (re.match(r"(Raw|Package-adjusted) \d+\.\d% .*decides$|(Raw|Package-adjusted) \d+\.\d% decides$", dec) or dec.startswith("Split")) or ("for " in other and not dec.startswith("Split") and " for " not in dec): bare.append((size, d[:60]))
                 # and it's the reading valueRead picks: same side, the smaller one; opposite sides, package-adjusted when
                 # it's under the 3% fair line, else raw
-                if dec.startswith("Verdict uses"):
-                    dn = float(re.search(r"(\d+\.\d)%", dec).group(1)); on = float(re.search(r"\((?:raw )?(\d+\.\d)%", d).group(1))
-                    adj_dec = "after package adjustment" in dec
+                if dec.endswith("decides") and not dec.startswith("Split"):
+                    dn = float(re.search(r"(\d+\.\d)%", dec).group(1)); on = float(re.search(r"decides · (?:raw|package-adjusted) (\d+\.\d)%", d).group(1))
+                    adj_dec = dec.startswith("Package-adjusted")
                     # the other reading showing 0.0% may sit a hair on the other side (no side is named under 0.05%): then the
                     # package-adjusted reading decides while it's under the fair line, as in valueRead
                     # a package-adjusted reading printed as 3.0% is 2.95-3.05 unrounded, so one decimal can't say which side
@@ -614,7 +638,8 @@ with sync_playwright() as p:
     pg.locator(".mv-bidders").first.click(); pg.wait_for_timeout(200); pg.click("#bids-close"); pg.wait_for_timeout(200)
     ok(not pg.locator("#bids-dialog").is_visible(), "The X closes the bids")
     fw = pg.evaluate("() => document.querySelector('.tx-feed').getBoundingClientRect().width")
-    ok(fw <= 960, f"Transactions feed stays compact on desktop ({fw:.0f}px)")
+    hub_w, rail_w = pg.evaluate("() => [document.querySelector('.lg-subtabs').getBoundingClientRect().width, document.querySelector('.tx-rail').getBoundingClientRect().width]")
+    ok(abs(fw + 36 + rail_w - hub_w) <= 2 and abs(rail_w - 330) <= 1, f"Transactions feed and its 330px rail fill the hub's width ({fw:.0f} + 36 + {rail_w:.0f} of {hub_w:.0f}px)")
     ok(pg.locator(".mv-row.free_agent .mv-p.drop").count() == 0 and pg.locator(".mv-row.drop .mv-p.add").count() == 0, "Only what exists is shown: no empty adds or drops")
     ok("$12" in pg.inner_text(".mv-row.waiver") and pg.locator(".mv-row.waiver .mv-faab-amt.big").count() == 1, "Waiver claim shows the FAAB bid, emphasized when it's big")
     ok(pg.locator(".mv-row.waiver .mv-p.drop").count() == 1, "Waiver claim shows the drop")
@@ -656,7 +681,8 @@ with sync_playwright() as p:
     ranks = [int(t) for t in pg.locator("#fa-body td.rk").all_inner_texts() if t.strip().isdigit()]
     ok(ranks == sorted(ranks), "Sorted by AM rank by default")
     fw = pg.evaluate("() => document.getElementById('fa-wrap').getBoundingClientRect().width")
-    ok(fw <= 1180, f"Waiver table stays compact on desktop ({fw:.0f}px)")
+    hubw = pg.evaluate("() => document.querySelector('.lg-subtabs').getBoundingClientRect().width")
+    ok(abs(fw - hubw) <= 2, f"Waiver table uses the hub's width, like the other sub-tabs ({fw:.0f}px of {hubw:.0f}px)")
     for opt in ["proj", "form", "ppg", "matchup", "posrank"]:
         pg.evaluate(f"() => {{ const s = document.getElementById('fa-sort'); s.value = '{opt}'; s.dispatchEvent(new Event('change', {{ bubbles: true }})); }}"); pg.wait_for_timeout(250)
         ok(pg.locator("#fa-body tr.player").count() == n_fa, f"Sort by {opt}")
