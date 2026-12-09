@@ -9457,6 +9457,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     $("bal-undo").hidden = !(TC_UI.undo && JSON.stringify([sides.A, sides.B, sides.C]) === TC_UI.undo.after);
     if (three) { $("tc-ba").hidden = true; $("tc-mkt").hidden = true; renderTrade3(); return; }
     autoPickTeams();
+    tcTeamLists();
     renderTradeContext();
     TC_UI.ctx = tcLeague() && (sides.A.length || sides.B.length) ? rosterContext() : null;
     renderHist();
@@ -9600,6 +9601,17 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   }
   // League mode: a team left on "Pick a team" is filled from the owner of the players it sends (all one team),
   // so a trade built from search still shows real team names and roster impact. Never overrides a picked team.
+  /* Team 2 and Team 3 don't offer a team another side already holds (Alan, Dec 8, audit L5: Team 2 listed your own
+     team, and picking it built a trade with yourself). The option stays in the list, hidden and disabled, so Swap
+     sides and the code that sets a team still work; Team 1 keeps every team, and picking one that another side
+     holds frees that side (the change handler). */
+  function tcTeamLists() {
+    const val = s => $("team-" + s).value, sides3 = TC3.on ? ["A", "B", "C"] : ["A", "B"];
+    ["B", "C"].forEach(s => {
+      const taken = new Set(sides3.filter(o => o !== s).map(val).filter(Boolean));
+      [...$("team-" + s).options].forEach(o => { const off = !!o.value && taken.has(o.value) && o.value !== val(s); o.hidden = off; o.disabled = off; });
+    });
+  }
   function autoPickTeams() {
     if (!tcLeague() || TC3.on) return;
     const owner = list => { const ts = [...new Set(list.map(id => { const o = LG.ownerOf.get(id); return o ? String(o.rosterId) : ""; }))]; return ts.length === 1 && ts[0] ? ts[0] : null; };
@@ -9710,6 +9722,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   }
 
   function renderTrade3() {
+    tcTeamLists();
     SIDES3.forEach(s => renderRoster(s));
     renderTradeContext();
     renderTeamRosters();
@@ -17763,7 +17776,12 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   const shortName = n => (n.length > 10 ? n.split(/\s+/)[0].slice(0, 10) : n);
   ["A", "B", "C"].forEach(s => {
     $("rtoggle-" + s).addEventListener("click", () => { TC_UI.open[s] = !TC_UI.open[s]; renderTeamRosters(); });
-    $("team-" + s).addEventListener("change", () => renderTrade());
+    $("team-" + s).addEventListener("change", () => {
+      // a team can sit on one side only (Alan, Dec 8, audit L5): picking a team another side holds frees that side
+      const v = $("team-" + s).value;
+      if (v) ["A", "B", "C"].forEach(o => { if (o !== s && $("team-" + o).value === v) $("team-" + o).value = ""; });
+      renderTrade();
+    });
     $("teamroster-" + s).addEventListener("click", e => {
       const b = e.target.closest("button[data-id]");
       if (!b) return;
