@@ -638,7 +638,8 @@ with sync_playwright() as p:
     pg.locator(".mv-bidders").first.click(); pg.wait_for_timeout(200); pg.click("#bids-close"); pg.wait_for_timeout(200)
     ok(not pg.locator("#bids-dialog").is_visible(), "The X closes the bids")
     fw = pg.evaluate("() => document.querySelector('.tx-feed').getBoundingClientRect().width")
-    ok(fw <= 960, f"Transactions feed stays compact on desktop ({fw:.0f}px)")
+    hub_w, rail_w = pg.evaluate("() => [document.querySelector('.lg-subtabs').getBoundingClientRect().width, document.querySelector('.tx-rail').getBoundingClientRect().width]")
+    ok(abs(fw + 36 + rail_w - hub_w) <= 2 and abs(rail_w - 330) <= 1, f"Transactions feed and its 330px rail fill the hub's width ({fw:.0f} + 36 + {rail_w:.0f} of {hub_w:.0f}px)")
     ok(pg.locator(".mv-row.free_agent .mv-p.drop").count() == 0 and pg.locator(".mv-row.drop .mv-p.add").count() == 0, "Only what exists is shown: no empty adds or drops")
     ok("$12" in pg.inner_text(".mv-row.waiver") and pg.locator(".mv-row.waiver .mv-faab-amt.big").count() == 1, "Waiver claim shows the FAAB bid, emphasized when it's big")
     ok(pg.locator(".mv-row.waiver .mv-p.drop").count() == 1, "Waiver claim shows the drop")
@@ -680,7 +681,8 @@ with sync_playwright() as p:
     ranks = [int(t) for t in pg.locator("#fa-body td.rk").all_inner_texts() if t.strip().isdigit()]
     ok(ranks == sorted(ranks), "Sorted by AM rank by default")
     fw = pg.evaluate("() => document.getElementById('fa-wrap').getBoundingClientRect().width")
-    ok(fw <= 1180, f"Waiver table stays compact on desktop ({fw:.0f}px)")
+    hubw = pg.evaluate("() => document.querySelector('.lg-subtabs').getBoundingClientRect().width")
+    ok(abs(fw - hubw) <= 2, f"Waiver table uses the hub's width, like the other sub-tabs ({fw:.0f}px of {hubw:.0f}px)")
     for opt in ["proj", "form", "ppg", "matchup", "posrank"]:
         pg.evaluate(f"() => {{ const s = document.getElementById('fa-sort'); s.value = '{opt}'; s.dispatchEvent(new Event('change', {{ bubbles: true }})); }}"); pg.wait_for_timeout(250)
         ok(pg.locator("#fa-body tr.player").count() == n_fa, f"Sort by {opt}")
