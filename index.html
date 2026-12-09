@@ -4335,7 +4335,8 @@ th.mk-col, td.mk-col { text-align: left; min-width: 0; }
 .tf-size { flex: none; font-size: 0.64rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
 .tf-vline { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
 .tf-verdict-big { font-weight: 820; font-stretch: 106%; font-size: 1.2rem; line-height: 1.15; letter-spacing: -0.01em; color: var(--cream); }
-.tf-verdict-big.you { color: var(--am-red-text); } .tf-verdict-big.them { color: var(--rose); }
+/* neutral, like the calculator's headline (DESIGN.md, Verdict headline; Alan, Dec 8, audit H10): the words carry the
+   result, never a side color (brand red read as "bad trade" when it only meant "your side"). .you / .them stay as hooks. */
 .tf-verdict-big.sm { font-size: 0.95rem; }
 .tf-diff { font-size: 0.8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 .tf-full { border-top: 1px solid var(--line-soft); padding-top: 10px; }
@@ -20233,8 +20234,8 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     const side = v => (opposite ? " for " + who(v) : "");
     const why = vr.kind === "evened" || vr.kind === "sensitive" ? `Decides: the ${rawDecides ? "raw" : "package-adjusted"} reading is under the 3% fair line. ` : rawDecides ? "Decides: the raw gap, since the package adjustment only widens it. " : "Decides: the package-adjusted gap, since the adjustment narrows the raw gap. ";
     return rawDecides
-      ? out(`Verdict uses ${g} raw${side(dec)}`, `(${f(oth)}${side(oth)} after package adjustment)`, why + "Raw = league-adjusted values added up. " + pkgTip)
-      : out(`Verdict uses ${g} after package adjustment${side(dec)}`, `(raw ${f(oth)}${side(oth)})`, why + "Raw = league-adjusted values added up. " + pkgTip);
+      ? out(`Raw ${g}${side(dec)} decides`, `· package-adjusted ${f(oth)}${side(oth)}`, why + "Raw = league-adjusted values added up. " + pkgTip)
+      : out(`Package-adjusted ${g}${side(dec)} decides`, `· raw ${f(oth)}${side(oth)}`, why + "Raw = league-adjusted values added up. " + pkgTip);   // two labelled readings, the deciding one first (H10; was "Verdict uses 2.4% raw for you (3.6% for X after package adjustment)")
   }
   function finderVerdict(more, sAhead, S, T) {
     if (S.mine) return youVerdict(more, sAhead, T.name);

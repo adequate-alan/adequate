@@ -481,16 +481,17 @@ with sync_playwright() as p:
         pg.evaluate(f"() => {{ const s = document.getElementById('tf-player'); s.value = '{v}'; s.dispatchEvent(new Event('change', {{bubbles:true}})); }}"); pg.wait_for_timeout(300)
         for i, c in enumerate(pg.locator(".tf-card:not(.tf3)").all()):
             d, size = c.locator(".tf-diff").inner_text(), c.locator(".tf-size").get_attribute("title")
-            if "package adjustment" in d or "package-adjusted" in d:
+            if "package-adjusted" in d.lower():
                 named += 1
                 dec = c.locator(".tf-dec").inner_text()
                 # the reading that decides comes first and in bold; when the readings favor different sides it names its side
-                if not (dec.startswith("Verdict uses") or dec.startswith("Split")) or ("for " in d.split("(")[-1] and not dec.startswith("Split") and " for " not in dec): bare.append((size, d[:60]))
+                other = d.split(" decides · ")[-1].split(" · ")[0] if " decides · " in d else d.split("(")[-1]
+                if not (re.match(r"(Raw|Package-adjusted) \d+\.\d% .*decides$|(Raw|Package-adjusted) \d+\.\d% decides$", dec) or dec.startswith("Split")) or ("for " in other and not dec.startswith("Split") and " for " not in dec): bare.append((size, d[:60]))
                 # and it's the reading valueRead picks: same side, the smaller one; opposite sides, package-adjusted when
                 # it's under the 3% fair line, else raw
-                if dec.startswith("Verdict uses"):
-                    dn = float(re.search(r"(\d+\.\d)%", dec).group(1)); on = float(re.search(r"\((?:raw )?(\d+\.\d)%", d).group(1))
-                    adj_dec = "after package adjustment" in dec
+                if dec.endswith("decides") and not dec.startswith("Split"):
+                    dn = float(re.search(r"(\d+\.\d)%", dec).group(1)); on = float(re.search(r"decides · (?:raw|package-adjusted) (\d+\.\d)%", d).group(1))
+                    adj_dec = dec.startswith("Package-adjusted")
                     # the other reading showing 0.0% may sit a hair on the other side (no side is named under 0.05%): then the
                     # package-adjusted reading decides while it's under the fair line, as in valueRead
                     # a package-adjusted reading printed as 3.0% is 2.95-3.05 unrounded, so one decimal can't say which side
