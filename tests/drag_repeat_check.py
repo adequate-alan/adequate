@@ -59,7 +59,7 @@ STALE = """() => {
 port = serve()
 with sync_playwright() as p:
     br = p.chromium.launch(**({"executable_path": os.environ["CHROMIUM"]} if os.environ.get("CHROMIUM") else {}))
-    pg = br.new_page(viewport={"width": 1440, "height": 900})
+    pg = br.new_page(viewport={"width": 1440, "height": 900}); pg.add_init_script("window.__SPM_EDITOR_WIDE = true")  # H1: keep the editor open like a signed-in desktop session
     errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
     root = os.path.dirname(HERE)
     # The frozen test board (tests/fixture_board.py), not the live rankings: this suite saves and publishes after

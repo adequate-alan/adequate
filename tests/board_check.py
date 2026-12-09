@@ -43,7 +43,7 @@ port = serve()
 with sync_playwright() as p:
     br = p.chromium.launch(**({"executable_path": os.environ["CHROMIUM"]} if os.environ.get("CHROMIUM") else {}))
     errs = []
-    pg = br.new_page(viewport={"width": 1440, "height": 1000})
+    pg = br.new_page(viewport={"width": 1440, "height": 1000}); pg.add_init_script("window.__SPM_EDITOR_WIDE = true")  # H1: keep the editor open like a signed-in desktop session
     freeze(pg, FRIDAY)
     pg.on("pageerror", lambda e: errs.append(str(e)))
     pg.route("https://api.sleeper.app/**", sleeper)

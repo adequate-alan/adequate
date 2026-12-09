@@ -66,7 +66,7 @@ with sync_playwright() as pw:
         ctx.add_init_script("window.__SPM_TEST_HOOKS = true;")
         return ctx
     def open_page(ctx):
-        pg = ctx.new_page(); pg.on("pageerror", lambda e: errs.append(str(e)))
+        pg = ctx.new_page(); pg.on("pageerror", lambda e: errs.append(str(e))); pg.add_init_script("window.__SPM_EDITOR_WIDE = true")  # H1: keep the editor open like a signed-in desktop session
         pg.goto(BASE + "/#rankings"); pg.wait_for_selector("#rank-body tr.player"); pg.wait_for_timeout(2000)
         return pg
     def tab(pg, pos): pg.click(f"#pos-chips button:has-text('{pos}')"); pg.wait_for_timeout(350)
