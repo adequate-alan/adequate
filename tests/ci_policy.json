@@ -41,6 +41,7 @@
     "full": [
       "publish_check",
       "publish_safety_check",
+      "reconcile_check",
       "history_check",
       "xss_check",
       "editor_check",
@@ -151,6 +152,7 @@
       "fixture_check": 107,
       "publish_check": 102,
       "publish_safety_check": 97,
+      "reconcile_check": 95,
       "reversal_check": 97,
       "drag_repeat_check": 92,
       "theme_transition_check": 87,
