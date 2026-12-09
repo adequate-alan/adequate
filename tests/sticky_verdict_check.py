@@ -86,6 +86,33 @@ with sync_playwright() as pw:
         cov = pg.evaluate("""() => { const b = document.getElementById('tc-sticky'); if (b.hidden) return 'hidden'; const r = b.getBoundingClientRect(), p = document.getElementById('panel-trade').getBoundingClientRect(); return p.bottom <= r.top + 70 ? 'clear' : 'covered ' + Math.round(p.bottom - r.top); }""")
         check(f"[{tag}] at the page bottom nothing of the calculator sits under the bar", cov in ("hidden", "clear") or cov.startswith("clear"), cov)
 
+        # the bar next to everything else that floats (Alan, Dec 8): toasts, an open search, the on-screen keyboard, the drawer
+        if width <= 560:
+            pg.evaluate("() => window.scrollTo(0, 0)"); pg.wait_for_timeout(400)
+            GEO = """() => { const b = document.getElementById('tc-sticky'), t = document.getElementById('toast'), vis = e => !e.hidden && getComputedStyle(e).display !== 'none', r = e => e.getBoundingClientRect();
+              return { bar: vis(b), barTop: Math.round(r(b).top), barBottom: Math.round(r(b).bottom), toast: vis(t), toastTop: Math.round(r(t).top), toastBottom: Math.round(r(t).bottom), vh: innerHeight }; }"""
+            pg.evaluate("() => { const t = document.getElementById('toast'); t.textContent = 'Trade cleared. Undo'; t.hidden = false; }"); pg.wait_for_timeout(200)
+            g = pg.evaluate(GEO)
+            check(f"[{tag}] a toast sits wholly above the bar, on screen", g["bar"] and g["toast"] and g["toastBottom"] <= g["barTop"] - 4 and g["toastTop"] >= 0 and g["barBottom"] <= g["vh"], str(g))
+            pg.click("#tab-rankings"); pg.wait_for_timeout(300); g2 = pg.evaluate(GEO)
+            check(f"[{tag}] on another tab the toast is back at the bottom", g2["toastBottom"] >= g2["vh"] - 40, str(g2))
+            pg.click("#tab-trade"); pg.wait_for_timeout(300)
+            pg.evaluate("() => { document.getElementById('toast').hidden = true; }")
+            pg.fill("#search-A", "Bowers"); pg.wait_for_timeout(450)
+            check(f"[{tag}] the bar is out of the way while search results are open", pg.locator("#results-A").is_visible() and not pg.evaluate(GEO)["bar"])
+            pg.fill("#search-A", ""); pg.keyboard.press("Escape"); pg.evaluate("() => document.activeElement && document.activeElement.blur()"); pg.mouse.click(5, 5); pg.wait_for_timeout(400)
+            check(f"[{tag}] and back once they close", pg.evaluate(GEO)["bar"], str(pg.evaluate("() => document.getElementById('results-A').hidden")))
+            vp = pg.viewport_size; pg.set_viewport_size({"width": width, "height": 400}); pg.wait_for_timeout(300)
+            check(f"[{tag}] a screen shortened by the on-screen keyboard has no bar", not pg.evaluate(GEO)["bar"])
+            pg.set_viewport_size(vp); pg.wait_for_timeout(300)
+            pg.locator("#roster-A .pl-link, #roster-B .pl-link").first.click(); pg.wait_for_timeout(900)
+            top = pg.evaluate("""() => { const d = document.getElementById('player-modal'), b = document.getElementById('tc-sticky').getBoundingClientRect(); if (!d.open) return 'no drawer';
+              const e = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return d.contains(e) ? 'drawer' : (e && (e.id || e.className)) || 'none'; }""")
+            pg.evaluate("() => { const t = document.getElementById('toast'); t.textContent = 'Added'; t.hidden = false; }"); g3 = pg.evaluate(GEO)
+            check(f"[{tag}] the player drawer opens over the bar", top == "drawer", str(top))
+            check(f"[{tag}] and a toast keeps its usual place while the drawer is open", g3["toastBottom"] >= g3["vh"] - 40, str(g3))
+            pg.evaluate("() => { document.getElementById('toast').hidden = true; document.getElementById('player-modal').close(); }"); pg.wait_for_timeout(500)
+
         # three-team trade and leaving the tab: no bar
         pg.evaluate("() => window.scrollTo(0, 0)"); pg.wait_for_timeout(300)
         pg.evaluate("() => document.getElementById('add-third').click()"); pg.wait_for_timeout(400)
