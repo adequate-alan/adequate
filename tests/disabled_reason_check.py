@@ -83,9 +83,15 @@ with sync_playwright() as p:
         pg.click(ADD); pg.wait_for_timeout(500); s = pg.evaluate(OFF, ADD)
         n1 = pg.evaluate("() => document.querySelectorAll('#panel-trade li.tc-pl').length")
         ok(s["text"] == "In trade" and s["aria"] == "true" and not s["native"] and "already in the trade calculator" in s["why"], f"{theme}: once added it reads In trade and says why it can't be added again ({s['why']!r})")
+        # M13: the confirmation is beside the button, inside the drawer, with a way to the calculator; no page toast
+        st = pg.evaluate("() => { const a = document.querySelector('#player-modal .pm-added'), t = document.getElementById('toast'), m = document.getElementById('player-modal').getBoundingClientRect(), r = a ? a.getBoundingClientRect() : null; return { txt: a ? a.textContent.replace(/\\s+/g, ' ').trim() : '', role: a && a.getAttribute('role'), toast: !!t && !t.hidden && /added/i.test(t.textContent), inside: !!r && r.left >= m.left && r.right <= m.right + 1 && r.height > 0, link: !!(a && a.querySelector('[data-pm-calc]')) }; }")
+        ok(st["txt"].startswith("Added to") and "get" in st["txt"] and st["role"] == "status" and st["link"] and st["inside"] and not st["toast"], f"{theme}: Add to trade confirms in the drawer with Open calculator, no toast under the drawer ({st})")
         pg.click(ADD, force=True); pg.wait_for_timeout(300); s = pg.evaluate(OFF, ADD)
         n2 = pg.evaluate("() => document.querySelectorAll('#panel-trade li.tc-pl').length")
         ok("already in the trade calculator" in s["line"] and n1 == n2 == 1, f"{theme}: clicking it shows the reason and adds nothing ({n1} = {n2})")
+        pg.click("#player-modal [data-pm-calc]"); pg.wait_for_timeout(500)
+        go = pg.evaluate("() => ({ open: document.getElementById('player-modal').open, tab: document.getElementById('tab-trade').getAttribute('aria-selected'), n: document.querySelectorAll('#panel-trade li.tc-pl').length, focus: document.activeElement && document.activeElement.id })")
+        ok(not go["open"] and go["tab"] == "true" and go["n"] == 1 and go["focus"] == "verdict-title", f"{theme}: Open calculator closes the drawer and lands on the calculator with him in the trade ({go})")
         pg.context.close()
 
     # ---- a league: an owned player's buttons are ordinary; a free agent's Value tab button explains; Trade History; the Finder field ----
