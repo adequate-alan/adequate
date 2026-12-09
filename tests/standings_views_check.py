@@ -1,0 +1,89 @@
+#!/usr/bin/env python3
+"""League → Standings: five direct views in one row (audit M7, Alan Dec 8).
+
+By division, League, Bracket, Scenarios and What-if are one row of views; the second switch under the Scenarios
+heading and the "Explore playoff scenarios" button are gone. What-if opens the simulator directly and carries the
+number of picks from any view; picks, custom playoff rules and Refresh survive switching views. All five fit one row
+at 1440, 390 and 320. Synthetic league only.
+
+Run: python3 tests/standings_views_check.py
+"""
+import os, re, sys, pathlib
+from playwright.sync_api import sync_playwright
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+src = (ROOT / "tests" / "league_hub_check.py").read_text()
+exec(src.split("failures = []")[0])   # sleeper(), serve(), L1
+
+failures = []
+def check(name, ok, detail=""):
+    print(("PASS " if ok else "FAIL ") + name + ("" if ok or detail == "" else f"  [{detail}]"))
+    if not ok: failures.append(name)
+
+V = """() => { const bs = [...document.querySelectorAll('#league-body .st-view .vt-btn')], row = document.querySelector('#league-body .st-view').getBoundingClientRect();
+  return { labels: bs.map(e => e.textContent.trim()), on: bs.filter(e => e.getAttribute('aria-pressed') === 'true').map(e => e.textContent.trim()), tops: [...new Set(bs.map(e => Math.round(e.getBoundingClientRect().top)))],
+    clipped: bs.filter(e => e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().right > innerWidth + 0.5 || e.getBoundingClientRect().left < -0.5).length, minW: Math.min(...bs.map(e => Math.round(e.getBoundingClientRect().width))), minH: Math.min(...bs.map(e => Math.round(e.getBoundingClientRect().height))),
+    title: (document.querySelector('#league-body .br-title') || {}).textContent || '', mode: document.querySelectorAll('.ps-mode').length, go: document.querySelectorAll('.ps-go').length, strip: !!document.querySelector('.ps-strip'),
+    picks: document.querySelectorAll('.ps-pick').length, picked: document.querySelectorAll('[data-ps-pick][aria-pressed="true"]').length, cards: document.querySelectorAll('.ps-card').length, table: !!document.querySelector('#league-body .st-table'), bracket: !!document.querySelector('#league-body .br-wrap, #league-body .bracket, #league-body [class*="br-round"]'),
+    rules: !!document.querySelector('[data-ps-rules]'), refresh: !!document.querySelector('[data-ps-refresh]'), over: document.documentElement.scrollWidth - innerWidth }; }"""
+
+PORT = serve()
+with sync_playwright() as pw:
+    br = pw.chromium.launch(**({"executable_path": os.environ["CHROMIUM"]} if os.environ.get("CHROMIUM") else {}))
+    for width in (1440, 390, 320):
+        tag = str(width)
+        ctx = br.new_context(viewport={"width": width, "height": 900}, **({"has_touch": True, "is_mobile": True} if width < 600 else {}))
+        pg = ctx.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
+        pg.route("https://api.sleeper.app/**", sleeper)
+        pg.route(re.compile(r"https://(sleepercdn\.com|a\.espncdn\.com|fonts\.(googleapis|gstatic)\.com)/.*"), lambda r: r.abort())
+        pg.add_init_script("if (!sessionStorage.getItem('t')) { sessionStorage.setItem('t', '1'); localStorage.clear(); }")
+        pg.goto(f"http://127.0.0.1:{PORT}/#rankings"); pg.wait_for_selector("#rank-body tr.player", state="attached"); pg.wait_for_timeout(1500)
+        pg.evaluate("() => { const b = document.createElement('button'); b.dataset.act = 'account'; document.getElementById('league-menu').append(b); b.click(); b.remove(); }")
+        pg.wait_for_timeout(400); pg.fill("#sd-username", "tester"); pg.press("#sd-username", "Enter")
+        pg.wait_for_selector("#sd-leagues [data-league='L1']"); pg.wait_for_timeout(200)
+        pg.click("#sd-leagues [data-league='L1']"); pg.wait_for_function("() => !document.querySelector('dialog[open]')"); pg.wait_for_timeout(1500)
+        pg.goto(f"http://127.0.0.1:{PORT}/#league"); pg.wait_for_timeout(1200); pg.click("[data-lsub='standings']"); pg.wait_for_timeout(1500)
+
+        s = pg.evaluate(V)
+        want = ["By division", "League", "Bracket", "Scenarios", "What-if"] if len(s["labels"]) == 5 else ["Table", "Bracket", "Scenarios", "What-if"]
+        check(f"[{tag}] the views are {', '.join(want)}", s["labels"] == want, str(s["labels"]))
+        check(f"[{tag}] all of them on one row, none cut off, page not wider than the screen", len(s["tops"]) == 1 and s["clipped"] == 0 and s["over"] <= 0, str((s["tops"], s["clipped"], s["over"])))
+        check(f"[{tag}] each is at least 44px wide, at the toggle's usual height", s["minW"] >= 44 and s["minH"] >= 28, str((s["minW"], s["minH"])))   # the touch margin above and below comes from L7 (touch_target_check)
+        check(f"[{tag}] standings still open on the table", s["table"] and len(s["on"]) == 1 and s["on"][0] in ("By division", "Table", "League"))
+        check(f"[{tag}] no Explore playoff scenarios button", s["go"] == 0)
+
+        pg.click(".st-view [data-st-view='bracket']"); pg.wait_for_timeout(900); s = pg.evaluate(V)
+        check(f"[{tag}] Bracket opens with the playoff picture strip and no extra button", s["on"] == ["Bracket"] and s["strip"] and s["go"] == 0, str((s["on"], s["strip"])))
+
+        # What-if is one tap from anywhere
+        pg.click(".st-view [data-ps-mode='sim']"); pg.wait_for_selector(".ps-pick", timeout=20000); pg.wait_for_function("() => !document.querySelector('.ps-busy')"); s = pg.evaluate(V)
+        check(f"[{tag}] What-if opens the simulator directly", s["on"] == ["What-if"] and s["title"] == "What-if simulator" and s["picks"] > 0, str((s["on"], s["title"], s["picks"])))
+        check(f"[{tag}] no second switch under the heading", s["mode"] == 0)
+        check(f"[{tag}] Playoff rules and Refresh are still there", s["rules"] and s["refresh"])
+        check(f"[{tag}] still one row with What-if selected", len(s["tops"]) == 1 and s["clipped"] == 0 and s["over"] <= 0)
+
+        # a pick shows on the button and survives every view
+        pg.locator("[data-ps-pick]").first.click(); pg.wait_for_timeout(400); pg.wait_for_function("() => !document.querySelector('.ps-busy')"); s = pg.evaluate(V)
+        check(f"[{tag}] a pick is counted on the What-if view", "What-if · 1" in s["labels"] and s["picked"] == 1, str((s["labels"], s["picked"])))
+        check(f"[{tag}] and the row still fits", len(s["tops"]) == 1 and s["clipped"] == 0 and s["over"] <= 0, str((s["tops"], s["clipped"], s["over"])))
+        pg.click(".st-view [data-st-view='league']"); pg.wait_for_timeout(700); s = pg.evaluate(V)
+        check(f"[{tag}] from the table the pick count is still in sight", "What-if · 1" in s["labels"] and s["table"], str(s["labels"]))
+        pg.click(".st-view [data-ps-mode='scen']"); pg.wait_for_selector(".ps-card", timeout=20000); s = pg.evaluate(V)
+        check(f"[{tag}] Scenarios opens the clinch scenarios", s["on"] == ["Scenarios"] and s["title"] == "Playoff scenarios" and s["cards"] > 0 and s["mode"] == 0, str((s["on"], s["title"], s["cards"])))
+        pg.click(".st-view [data-ps-mode='sim']"); pg.wait_for_selector(".ps-pick"); pg.wait_for_timeout(300); s = pg.evaluate(V)
+        check(f"[{tag}] back in What-if the pick is still made", s["picked"] == 1 and "What-if · 1" in s["labels"], str((s["picked"], s["labels"])))
+
+        # custom playoff rules survive switching views
+        pg.click("[data-ps-rules]"); pg.wait_for_timeout(300); pg.click("[data-ps-tb='custom']"); pg.wait_for_timeout(500); pg.wait_for_function("() => !document.querySelector('.ps-busy')")
+        pg.click(".st-view [data-st-view='bracket']"); pg.wait_for_timeout(600); pg.click(".st-view [data-ps-mode='scen']"); pg.wait_for_selector(".ps-card, .ps-none, .empty-note", timeout=20000); pg.wait_for_timeout(300)
+        check(f"[{tag}] the custom tiebreaker setting is kept across views", pg.evaluate("() => { const b = document.querySelector('[data-ps-tb=\"custom\"]'); return b ? b.getAttribute('aria-pressed') === 'true' : /league's own tiebreaker/.test(document.querySelector('.br-rule').textContent); }"))
+
+        # keyboard: the chosen view keeps the focus
+        pg.focus(".st-view [data-st-view='league']"); pg.keyboard.press("Enter"); pg.wait_for_timeout(600)
+        check(f"[{tag}] choosing a view from the keyboard keeps focus on it", pg.evaluate("() => { const a = document.activeElement; return !!a && a.dataset.stView === 'league' && a.getAttribute('aria-pressed') === 'true'; }"))
+        check(f"[{tag}] no page errors", not errs, "; ".join(errs[:2]))
+        ctx.close()
+    br.close()
+
+print(f"\n{len(failures)} failure(s)")
+sys.exit(1 if failures else 0)

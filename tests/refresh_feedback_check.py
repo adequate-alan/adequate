@@ -92,7 +92,7 @@ with sync_playwright() as p:
         pg.add_init_script(f"if (!sessionStorage.getItem('t')) {{ sessionStorage.setItem('t', '1'); localStorage.clear(); localStorage.setItem('spm_sleeper', {json.dumps(json.dumps(SL))}); localStorage.setItem('spm_theme', '{theme}'); }}")
         pg.goto(f"http://127.0.0.1:{srv.server_address[1]}/#league"); pg.wait_for_timeout(1500)
         pg.click('[data-lsub="standings"]'); pg.wait_for_function("document.querySelector('.ps-strip b')", timeout=20000)
-        pg.click(".ps-go"); pg.wait_for_selector(".ps-card", timeout=20000)
+        pg.click('.st-view [data-ps-mode="scen"]'); pg.wait_for_selector(".ps-card", timeout=20000)
         return pg, st
 
     hold = lambda pg: pg.evaluate("window.__hold = true; window.__mx = []")
