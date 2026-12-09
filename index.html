@@ -2656,6 +2656,15 @@ th.mt-wk { text-align: right; }
 .lg-eyebrow { display: block; margin-bottom: 4px; font-size: 0.64rem; font-weight: 600; letter-spacing: 0.09em; text-transform: uppercase; color: var(--muted); }
 .tx-filters { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin-bottom: 14px; }
 .tx-filters .method-note { margin: 0; flex-basis: 100%; }
+/* one-line method note with the full text behind "How this works" (audit M3) */
+details.mn > summary { list-style: none; cursor: pointer; }
+details.mn > summary::-webkit-details-marker { display: none; }
+.mn-how { white-space: nowrap; font-weight: 600; color: var(--text-secondary); text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
+.mn-how::after { content: "›"; display: inline-block; margin-left: 4px; text-decoration: none; }
+details.mn[open] .mn-how::after { content: "⌄"; }
+.lg-toolbar:has(details.mn[open]) { align-items: flex-start; }
+details.mn > summary:hover .mn-how { color: var(--ink); }
+.mn-body { margin-top: 4px; }
 .tx-selects { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .st-table td.st-mgr { color: var(--muted); font-size: 0.84rem; white-space: nowrap; }
 .st-table .bm small { font-size: 0.66rem; font-weight: 600; color: var(--muted); letter-spacing: 0; }
@@ -14792,6 +14801,14 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   const rvDelta = (B, A) => (B && A ? (A.total || 0) - (B.total || 0) : 0);
   const pwrGapText = (ev, x) => { const g = pwrGap(ev, x); return g ? (g.ahead ? `${fmt(g.d)} ahead of #2` : `${fmt(g.d)} behind #${g.rank}`) : ""; };
   // Slots AM doesn't value (kickers, defenses, IDP): named so a league with them knows they aren't in the score
+  /* A method note that leads with one line and keeps the full explanation, word for word, behind "How this works"
+     (Alan, Dec 8, audit M3: the second visit is about the table, and on phones the first screen was all method text).
+     Nothing is removed; which notes are open is remembered for the page (MN_OPEN), so a re-render doesn't close one. */
+  const MN_OPEN = {};
+  function methodNote(key, line, full, cls = "") {
+    return `<details class="method-note mn${cls ? " " + cls : ""}" data-mn="${esc(key)}"${MN_OPEN[key] ? " open" : ""}><summary><span class="mn-line">${line}</span> <span class="mn-how">How this works</span></summary><div class="mn-body">${full}</div></details>`;
+  }
+  document.addEventListener("toggle", e => { const t = e.target; if (t && t.matches && t.matches("details.mn[data-mn]")) MN_OPEN[t.dataset.mn] = t.open; }, true);
   function pwrUnvalued(league) {
     const pos = [...new Set((league.roster_positions || []).filter(s => s !== "BN" && s !== "IR" && s !== "TAXI" && !ELIG[s]))];
     const nm = { K: "kickers", DEF: "defenses" };
@@ -14939,8 +14956,9 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       ? (mode === "DEPTH" ? "Teams ranked by bench depth: the best bench players by AM value (injured reserve counts, taxi doesn't)."
         : `Teams ranked by ${label} room: a team's best ${label}s count in full (the position's starting slots plus one flex option), and depth counts with less weight for each extra player. Each room is its own comparison: the flex option counts in every room it's open to, so rooms don't add up to team strength.`)
       : `Power rankings order teams by roster value: the league-adjusted AM values of every player on the active roster added up, starters and bench alike (injured reserve and taxi squads not counted). Under it, expected lineup PPG is an AM-implied estimate of what the playable QB/RB/WR/TE lineup scores per week for the rest of the regular season (byes and typical absences; injured reserve counted as healthy there), so it can rank teams differently. Playoff odds use their own simulation.${pwrUnvalued(d.league)} A team within ${pwrClosePct()} of the roster value of the team above or below is marked Close: their order could easily flip.`;
+    const line = !mode ? "Ordered by total roster value in this league's format." + esc(pwrUnvalued(d.league)) : mode === "DEPTH" ? "" : `Teams ranked by ${label} room.`;
     return `<div class="lg-toolbar">
-        <p class="method-note">${note}</p>
+        ${line ? methodNote("power:" + (mode || "overall"), line, note) : `<p class="method-note">${note}</p>`}
         <label class="lg-keep"><input type="checkbox" id="lg-keep"${LT.keep ? " checked" : ""}> Keep teams open to compare</label>
       </div>
       ${lens}
@@ -15967,7 +15985,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     const oddsInfo = `Each team's chance to make the playoffs, from ${PO_SIMS.toLocaleString("en-US")} simulations of the rest of the regular season (through Week ${regularWeeks(d)}) on this league's real Sleeper schedule, so who is left to play (strength of schedule) counts. Weekly scores are drawn around each team's expected score: its AM team strength (best lineup and depth in this league's format), blended with its points per game so far as more games are played, with week-to-week swings. A game in progress starts from the points already scored. Then the league's playoff settings decide: ${poRule(divs, spots)}, ties broken on points for. Hover a team's odds for its projected wins and remaining schedule. Not a guarantee: injuries, trades and waiver moves change it.`;
     const toggle = viewToggle;
     const psLegend = psR && psR.st.some((x, i) => psStatusOf(x, psRules)) ? `<p class="ps-legend st-legend"><span>Proven from every remaining result. Clinched:</span>${psTag("one")}${psRules.byes ? psTag("bye") : ""}${psRules.divs ? psTag("dv") + psTag("wc") : ""}${psTag("po")}<span>·</span>${psTag("out")}</p>` : "";
-    return psStripHtml(d) + `<div class="st-top-row"><p class="method-note">Actual standings next to AM Power Rank (roster strength). Difference: “roster ahead” when the roster ranks higher than the record so far, “record ahead” when the record ranks higher than the roster.${played ? "" : " No games are in the books yet."} Playoffs: ${poRule(divs, spots)}.</p>${toggle}</div>
+    return psStripHtml(d) + `<div class="st-top-row">${methodNote("standings", `Actual standings next to AM Power Rank (roster strength).${played ? "" : " No games are in the books yet."}`, `Actual standings next to AM Power Rank (roster strength). Difference: “roster ahead” when the roster ranks higher than the record so far, “record ahead” when the record ranks higher than the roster.${played ? "" : " No games are in the books yet."} Playoffs: ${poRule(divs, spots)}.`)}${toggle}</div>
       <div class="table-scroll"><table class="st-table">
         <thead><tr><th scope="col">${byDiv ? "Div" : "Rk"}</th><th scope="col">Team</th><th scope="col" class="st-mgr">Manager</th><th scope="col">Record</th><th scope="col">PF</th><th scope="col">PA</th><th scope="col">Streak</th><th scope="col">AM Power Rank</th><th scope="col">Difference</th><th scope="col" class="st-odds-h">Playoff odds ${infoIcon(oddsInfo, "How playoff odds work")}</th></tr></thead>
         <tbody>${body}</tbody>
@@ -16382,7 +16400,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     if (error && !d.tx) return head + `<div class="lg-error"><p>Couldn't load transactions for ${esc(d.league.name)} from Sleeper (${esc(error)}).</p><button class="btn primary" type="button" data-th-refresh>Retry</button></div></div>`;
     if (!d.tx) return head + `<p class="empty-note lg-loading">Loading transactions for ${esc(d.league.name)}…</p></div>`;
     const tradeNote = LT.txType === "all" || LT.txType === "trade"
-      ? `<p class="method-note">Each trade shows two separate AM verdicts: <b>at trade</b> (the AM values published at or before it: was it fair when it happened?) and <b>today</b> (the same assets at today's values: how it aged). Trades from before AM values existed show today only.</p>` : "";
+      ? methodNote("trades", "Each trade shows two separate AM verdicts: at trade and today.", `Each trade shows two separate AM verdicts: <b>at trade</b> (the AM values published at or before it: was it fair when it happened?) and <b>today</b> (the same assets at today's values: how it aged). Trades from before AM values existed show today only.`) : "";
     if (!list.length) return head + `<div class="tx-layout"><div class="tx-main"><p class="empty-note">No ${LT.txType === "all" ? "transactions" : (LT.txType === "trade" ? "trades" : "waiver claims, adds or drops")} match these filters.</p></div>${txRail(d)}</div></div>`;
     // grouped by week, newest first; the latest week shows by default and older weeks load on request
     const byWeek = new Map();

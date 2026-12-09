@@ -117,9 +117,21 @@ with sync_playwright() as p:
         f"behind #{k}" in items[k]["gap"] and abs(dnum(items[k]["gap"]) - (T[k - 1]["total"] - T[k]["total"])) <= 1 for k in range(1, 12))
     ok(gaps_ok, f"6. Gap lines in roster value: '{items[0]['gap']}', '{items[1]['gap']}' …")
     ok("ROSTER VALUE" in pg.inner_text(".pr-head").upper(), "6. The column reads Roster value")
-    note = pg.inner_text(".method-note")
+    note = pg.text_content(".method-note")
     ok("every player on the active roster" in note and "share of the bench" not in note and "Close" in note and "kicker" not in note.lower() and "defense" not in note.lower(),
        "9. The note explains the method and Close, and says nothing about kickers in a league without them")
+    # Audit M3 (Alan, Dec 8): one line up front, the full method word for word behind "How this works"
+    mn = pg.locator("#league-body details.mn").first
+    ok(not mn.evaluate("e => e.open") and mn.locator(".mn-line").inner_text().startswith("Ordered by total roster value") and not mn.locator(".mn-body").is_visible(),
+       f"M3. The method note opens as one line with the rest closed ('{mn.locator('.mn-line').inner_text()}')")
+    ok(mn.evaluate("e => e.getBoundingClientRect().height") <= 40, f"M3. The closed note is at most two lines tall ({mn.evaluate('e => e.getBoundingClientRect().height'):.0f}px)")
+    mn.locator("summary").focus(); pg.keyboard.press("Enter"); pg.wait_for_timeout(150)
+    ok(mn.evaluate("e => e.open") and mn.locator(".mn-body").is_visible() and "every player on the active roster" in mn.locator(".mn-body").inner_text(),
+       "M3. Enter on How this works shows the full method text")
+    pg.click("#lg-keep"); pg.wait_for_timeout(300)
+    ok(pg.locator("#league-body details.mn").first.evaluate("e => e.open"), "M3. An open note stays open when the list re-renders")
+    pg.click("#lg-keep"); pg.locator("#league-body details.mn summary").first.click(); pg.wait_for_timeout(150)
+    ok(not pg.locator("#league-body details.mn").first.evaluate("e => e.open"), "M3. Clicking it again closes it")
     if SHOTS: pg.screenshot(path=f"{SHOTS}/power_overall.png")
     # hover card
     pg.locator(".pr-item .pr-strength").first.hover(); pg.wait_for_timeout(700)
@@ -179,7 +191,7 @@ with sync_playwright() as p:
         ys = [y for _, y in pts]
         ok(all(b >= a - 1e-9 for a, b in zip(ys, ys[1:])), f"2. [10-team 1QB Half] {pos} curve never falls as value rises")
     ok(R["curves"]["WR"][200][1] != P["curves"]["WR"][200][1], "2. Curves are fitted per league scoring (WR at 5,000 differs between the two leagues)")
-    note = pg.inner_text(".method-note")
+    note = pg.text_content(".method-note")
     ok("Kickers, defenses aren't valued by AM" in note, f"9. A league with K and DEF says they aren't counted")
     T2 = sorted(R["teams"], key=lambda t: t["power"])
     ok([t["power"] for t in T2] == list(range(1, 11)) and all(T2[i]["total"] >= T2[i + 1]["total"] - 1e-9 for i in range(9)), "4. [10-team] ranks follow roster value")
