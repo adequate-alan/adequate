@@ -140,7 +140,7 @@ These colors are one palette shared by badges, value meters and lineup slots: QB
 
 ### Named rules
 - **The One Red Rule.** Red means selection, your team, or the main action. Ordinary statistics, borders, labels and bars are never red.
-- **The AA Floor Rule.** Muted text stays at 4.5:1 or above on every surface it sits on.
+- **The AA Floor Rule.** Muted text stays at 4.5:1 or above on every surface it sits on. No opacity or `color-mix(… transparent)` on text that is already muted or tinted (Dec 8, audit H12: that is where every miss came from). A position or grade color used as text goes through its text token (`--rb-text`, `--qb-text`, `--st-dnp-text`) or is mixed toward `--text-strong` (the Rosters slot chips, 84%); the pure color stays on edges, fills and tints. `tests/contrast_check.py` measures the audited cases on the rendered pages. A free agent who is Out for season carries the neutral owner color, not the green (M16).
 
 ## Typography
 
