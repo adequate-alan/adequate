@@ -2315,7 +2315,7 @@ input[type="checkbox"]:disabled:checked { background-color: var(--disabled-borde
 .rr-jump:hover { text-decoration: underline; text-underline-offset: 2px; }
 .rr-jump:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; border-radius: 2px; }
 @keyframes rowFlash { 0%, 30% { background: color-mix(in srgb, var(--am-red) 22%, var(--surface)); } 100% { background: transparent; } }
-#rank-body tr.flash td { animation: rowFlash 1.8s ease-out; }
+#rank-body tr.flash td, .ps-table tr.flash td { animation: rowFlash 1.8s ease-out; }
 .rk-else-line { display: block; margin-top: 6px; color: var(--ink-2); }
 .rk-else { appearance: none; border: 0; background: none; padding: 6px 2px; margin: -6px 0; font: inherit; font-weight: 650; color: var(--text-strong); text-decoration: underline; text-decoration-color: var(--line-strong, currentColor); text-underline-offset: 3px; cursor: pointer; border-radius: 4px; }
 .rk-else:hover { text-decoration-color: currentColor; }
@@ -3436,6 +3436,8 @@ td.ro-num:last-child, th.ro-num:last-child { padding-right: 14px; }
 .ps-pick-n { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 0.78rem; font-weight: 600; color: var(--heading); line-height: 1.2; overflow-wrap: anywhere; }
 .ps-pick-n small { font-size: 0.66rem; font-weight: 500; color: var(--muted); }
 .ps-pick-s { font-size: 0.68rem; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ps-table tr.flash td { animation-delay: var(--ps-fl, 0ms); }
+.ps-was { display: block; font-size: 0.68rem; font-weight: 600; color: var(--text-secondary); white-space: nowrap; }
 .ps-pick-w { font-weight: 700; letter-spacing: var(--tag-ls-caps, .07em); text-transform: uppercase; color: var(--heading); }
 .ps-sim-r .br-hunt-sub { max-width: 70ch; }
 .ps-sim-br { margin-top: 24px; }
@@ -15893,7 +15895,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     return recs;
   }
   // a compact table of every team: seed, record, status (proven under the picks)
-  function psTableHtml(inp, res, R, P) {
+  function psTableHtml(inp, res, R, P, cmp) {
     const ix = new Map(inp.teams.map((t, i) => [String(t.id), i]));
     // level on record: the points-for gap to the nearest team with the same record (the tiebreak as it stands)
     const all = P.seeds.concat(P.out), recOf = r => `${r.st.wins || 0}-${r.st.losses || 0}-${r.st.ties || 0}`;
@@ -15903,17 +15905,29 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       const nm = esc(best.o.t.name);
       return `<span class="ps-gap-row" title="Level on record: points for decide it">${best.dlt > 0 ? `${psPts(best.dlt)} PF ahead of ${nm}` : best.dlt < 0 ? `${psPts(-best.dlt)} PF behind ${nm}` : `Level on PF with ${nm}`}</span>`; };
     const rows = all.map(r => { const s = res.st[ix.get(r.rid)], dv = R.divs && (R.divs.find(v => v.id === (r.st.division || 0)) || {}).name;
-      return `<tr class="${r.t.mine ? "mine" : ""}${r.seed && P.seeds.includes(r) ? "" : " ps-outrow"}" data-standing-team="${esc(r.rid)}" tabindex="0">
+      return `<tr class="${r.t.mine ? "mine" : ""}${r.seed && P.seeds.includes(r) ? "" : " ps-outrow"}${cmp && cmp.flash.has(r.rid) ? " flash" : ""}" data-standing-team="${esc(r.rid)}" tabindex="0">
         <td class="num ps-seed">${P.seeds.includes(r) ? `<span class="${r.divWin ? "ps-dw" : ""}">${r.seed}</span>` : "–"}</td>
-        <td><div class="pl-cell">${teamFace(r.t, "xs")}<div class="pl-text"><span class="pl-name">${esc(r.t.name)}</span><span class="bh-sub">${dv ? `${esc(dv)} · ` : ""}${r.divWin ? "Division leader" : P.seeds.includes(r) ? "Wild card" : ""}</span>${gap(r)}</div></div></td>
+        <td><div class="pl-cell">${teamFace(r.t, "xs")}<div class="pl-text"><span class="pl-name">${esc(r.t.name)}</span><span class="bh-sub">${dv ? `${esc(dv)} · ` : ""}${r.divWin ? "Division leader" : P.seeds.includes(r) ? "Wild card" : ""}</span>${gap(r)}${cmp && cmp.was.has(r.rid) ? `<span class="ps-was" title="Where this team stands in today's standings, before your picks">Today: ${ordinal(cmp.was.get(r.rid))}</span>` : ""}</div></div></td>
         ${R.divs ? `<td class="bh-div">${esc(dv || "–")}${r.divWin ? ` ${BR_CROWN}` : ""}</td>` : ""}<td class="num">${esc(recordText(r.st) || "0-0")}</td><td class="num bh-pf">${pts(r.st.pf) || "–"}${r.pfTie ? `<small>tiebreak</small>` : ""}</td>
         <td class="ps-st">${psTag(psStatusOf(s, R)) || `<span class="muted">Alive</span>`}</td></tr>`; }).join("");
-    return `<div class="table-scroll"><table class="bh-table ps-table"><thead><tr><th class="num">Seed</th><th>Team</th>${R.divs ? `<th class="bh-div">Division</th>` : ""}<th class="num">Record</th><th class="num bh-pf">PF</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+    return `<div class="table-scroll"><table class="bh-table ps-table"${cmp && cmp.delay ? ` style="--ps-fl: ${cmp.delay}ms"` : ""}><thead><tr><th class="num">Seed</th><th>Team</th>${R.divs ? `<th class="bh-div">Division</th>` : ""}<th class="num">Record</th><th class="num bh-pf">PF</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table></div>`;
   }
   function simHtml(ev, d, inp, res, R) {
     const id = d.league.league_id, open = inp.games.filter(g => !g.final);
     if (!open.length) return `<p class="method-note">The regular season is over, so there are no games left to pick.</p>`;
     const recs = psRecs(inp), P = poSeeds(d, recs), nPicks = open.filter(g => g.pick).length;
+    /* What a pick changed (Alan, Dec 8, audit M6): a team whose place differs from today's standings carries a labelled
+       reference ("Today: 6th": the comparison is always against the standings without picks, never an arrow), and the
+       rows a pick or Reset just moved flash once (rowFlash; static under reduced motion). Display only. */
+    const order = P.seeds.concat(P.out).map(r => r.rid), cmp = { was: new Map(), flash: new Set() };
+    if (nPicks) { const in0 = psInput(d, null), P0 = in0 && poSeeds(d, psRecs(in0));
+      if (P0) P0.seeds.concat(P0.out).forEach((r, i) => { if (order[i] !== r.rid) cmp.was.set(r.rid, i + 1); }); }
+    const prev = PS.simOrder && PS.simOrder.id === id ? PS.simOrder.order : null;
+    if (PS.simFlash && prev) { const moved = order.filter((rid, i) => prev[i] !== rid); PS.simFlashed = moved.length ? { id, rids: moved, at: performance.now() } : null; }
+    PS.simFlash = false; PS.simOrder = { id, order };
+    // the answer lands in a second render: the same rows keep their flash, picked up where it was, for its 1.8s
+    const fl = PS.simFlashed && PS.simFlashed.id === id && performance.now() - PS.simFlashed.at < 1800 ? PS.simFlashed : null;
+    if (fl) { fl.rids.forEach(rid => cmp.flash.add(rid)); cmp.delay = -Math.round(performance.now() - fl.at); }
     const nm = i => LG.teams.find(t => t.rosterId === inp.teams[i].id);
     const weeks = [...new Set(open.map(g => g.wk))];
     const games = weeks.map(w => `<section class="ps-sim-wk"><h3 class="br-h">Week ${w}</h3>${open.filter(g => g.wk === w).map(g => {
@@ -15924,7 +15938,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       return `<div class="ps-sim-g${g.pick ? " picked" : ""}" role="group" aria-label="Pick the winner">${btn(g.a, "a")}<span class="ps-vs">${v.state === "live" ? `<span class="mx-state live">Live</span>` : "vs"}</span>${btn(g.b, "b")}</div>`; }).join("")}</section>`).join("");
     const head = `<div class="ps-hypo"><span class="ps-hypo-k">Hypothetical</span> ${nPicks ? `${nPicks} of ${open.length} results picked.` : `Pick winners to see where every team would finish.`} Nothing here changes the league or its standings, and picks aren't saved. ${nPicks ? `<button class="btn" type="button" data-ps-reset>Reset</button>` : ""}</div>`;
     const sub = nPicks < open.length ? `Unpicked games are still open: statuses below hold whatever they turn out to be. Seeds use the records with your picks; a tie on record is ordered by points so far and isn't final.` : `Every game picked: seeds use these records; a tie on record is ordered by points so far and isn't final.`;
-    return head + `<div class="ps-sim"><div class="ps-sim-l">${games}</div><div class="ps-sim-r"><h3 class="br-hunt-h">${nPicks ? "Standings with your picks" : "Standings today"}</h3><p class="br-hunt-sub">${esc(sub)}</p>${psTableHtml(inp, res, R, P)}
+    return head + `<div class="ps-sim"><div class="ps-sim-l">${games}</div><div class="ps-sim-r"><h3 class="br-hunt-h">${nPicks ? "Standings with your picks" : "Standings today"}</h3><p class="br-hunt-sub">${esc(sub)}</p>${psTableHtml(inp, res, R, P, cmp)}
       </div></div><div class="ps-sim-br">${bracketHtml(ev, d, { P, hypo: true })}</div>`;
   }
   function standingsHtml(ev, d) {
@@ -16915,8 +16929,8 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     if (pss) { const k = pss.dataset.psShow; if (PS.show.has(k)) PS.show.delete(k); else PS.show.add(k); keepScroll(renderLeague); return; }
     const psp = e.target.closest("[data-ps-pick]");
     if (psp) { const d = activeData(); if (d) { const [k, v] = psp.dataset.psPick.split("|"), id = d.league.league_id, P_ = PS.picks[id] = PS.picks[id] || {};
-      if (P_[k] === v) delete P_[k]; else P_[k] = v; keepScroll(renderLeague); } return; }
-    if (e.target.closest("[data-ps-reset]")) { const d = activeData(); if (d) delete PS.picks[d.league.league_id]; keepScroll(renderLeague); return; }
+      if (P_[k] === v) delete P_[k]; else P_[k] = v; PS.simFlash = true; keepScroll(renderLeague); } return; }
+    if (e.target.closest("[data-ps-reset]")) { const d = activeData(); if (d) delete PS.picks[d.league.league_id]; PS.simFlash = true; keepScroll(renderLeague); return; }
     if (e.target.closest("[data-ps-refresh]")) { const d = activeData(); if (d) { const id = d.league.league_id; LT.mxError[id] = ""; const inp = psInput(d, null), w = inp && inp.games.filter(g => !g.final).reduce((m, g) => Math.min(m, g.wk), Infinity);
       // the button reports what Sleeper sent: new scores, the same scores, or no answer (Alan, Dec 8)
       fbRun("ps-refresh|" + id, async () => { const r = await loadMatchups(isFinite(w) ? w : mxCurrentWeek(d), true);
