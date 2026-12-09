@@ -4443,7 +4443,7 @@ dialog.apply-dialog > .ap-toggle { align-self: flex-start; }
   .ap-box th, .ap-box td { padding: 6px 7px; }
   .ap-box table { font-size: 0.76rem; }
 }
-dialog.signin h2 { margin: 0 0 10px; font-weight: 850; font-stretch: 110%; font-size: 1.2rem; letter-spacing: 0; text-transform: uppercase; color: var(--heading); }
+dialog.signin h2 { margin: 0 0 10px; font-weight: 850; font-stretch: 110%; font-size: 1.2rem; letter-spacing: 0; color: var(--heading); }   /* sentence case: uppercase is for small labels only (DESIGN.md; audit M15) */
 dialog.signin p { margin: 0 0 10px; font-size: 0.88rem; color: var(--ink-2); }
 dialog.signin .hint { color: var(--muted); font-size: 0.82rem; }
 dialog.signin label { display: block; font-weight: 600; font-size: 0.64rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); margin: 16px 0 6px; }
@@ -6206,7 +6206,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     <h2 id="im-title">Connect your league</h2>
     <p>Bring in your league's settings and rosters for league-adjusted values, My Team, power rankings, free agents and the Trade Finder. Nothing is posted to your league.</p>
     <ul class="league-list">
-      <li><button class="league-option" type="button" data-src="sleeper"><span class="lo-name">Sleeper</span><span class="lo-format">Your username · all your leagues</span><span class="lo-status">One click</span></button></li>
+      <li><button class="league-option" type="button" data-src="sleeper"><span class="lo-name">Sleeper</span><span class="lo-format">Your username · all your leagues</span><span class="lo-status">No password</span></button></li>
       <li><button class="league-option" type="button" data-src="espn"><span class="lo-name">ESPN</span><span class="lo-format">League link or ID · private leagues by copy and paste</span><span class="lo-status">One click</span></button></li>
       <li><button class="league-option" type="button" data-src="yahoo"><span class="lo-name">Yahoo</span><span class="lo-format">Copy and paste your league pages</span><span class="lo-status">About a minute</span></button></li>
       <li><button class="league-option" type="button" data-src="other"><span class="lo-name">Another site</span><span class="lo-format">NFL.com, CBS, Fleaflicker… paste your rosters</span><span class="lo-status">About a minute</span></button></li>
