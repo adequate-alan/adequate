@@ -2393,6 +2393,10 @@ button.tr-player:hover:not(:disabled) { background: var(--surface-2); }
 .league-option:hover:not(:disabled) { border-color: var(--focus-line); background: var(--hover-bg); }
 .league-option:disabled { opacity: 0.5; cursor: default; }
 .league-option.loading { opacity: 1; border-color: var(--focus-line); }
+/* A9 (Dec 8): the row you picked shows it is working while Sleeper answers (a real state: it lasts as long as the load) */
+.lo-busy { grid-row: 1 / span 2; grid-column: 2; align-self: center; display: inline-flex; align-items: center; gap: 7px; font-size: 0.72rem; font-weight: 600; color: var(--text-secondary); }
+.lo-busy svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+@media (prefers-reduced-motion: reduce) { .lo-busy .fb-spin { animation: none; } }
 .lo-name { font-weight: 700; font-size: 0.92rem; }
 .lo-format { grid-column: 1; font-size: 0.66rem; font-weight: 600; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); }
 .lo-status { grid-row: 1 / span 2; grid-column: 2; align-self: center; font-size: 0.68rem; font-weight: 650; letter-spacing: 0.06em; color: var(--ink-2); }
@@ -13745,6 +13749,12 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     if (!b || !pending) return;
     $("sd-leagues").querySelectorAll("button").forEach(x => { x.disabled = true; });
     b.classList.add("loading"); $("sd-error2").textContent = "";
+    // A9: the picked row says it is loading, in place of its status, until Sleeper has answered (announced once)
+    const st = b.querySelector(".lo-status"), busy = document.createElement("span");
+    busy.className = "lo-busy"; busy.setAttribute("role", "status");
+    busy.innerHTML = `<svg class="fb-spin" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 8A5.5 5.5 0 1 1 8 2.5"/></svg>Loading rosters…`;
+    if (st) st.hidden = true; b.append(busy); b.setAttribute("aria-busy", "true");
+    const first = !sl && currentTab === "rankings";   // the first league in this browser, connected from Rankings
     const { user, season, leagues } = pending;
     const prev = sl;
     sl = { source: "sleeper", username: user.username || user.display_name, userId: user.user_id, displayName: user.display_name,
@@ -13753,11 +13763,14 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       await syncLeague(b.dataset.league);
       sdialog.close(); pending = null;
       toast(`Connected ${activeData().league.name}.`);
+      // A9 (Alan, Dec 8): after the FIRST connection open My Team, what the person came for; a league added or switched
+      // later, or connected from a league tab's own Connect panel, stays where it is
+      if (first) { showTab("myteam"); history.replaceState(null, "", "#myteam"); window.scrollTo({ top: 0 }); }
     } catch (err) {
       sl = prev;
       $("sd-error2").textContent = err.message;
       $("sd-leagues").querySelectorAll("button").forEach(x => { x.disabled = false; });
-      b.classList.remove("loading");
+      b.classList.remove("loading"); b.removeAttribute("aria-busy"); busy.remove(); if (st) st.hidden = false;
     }
   });
 
