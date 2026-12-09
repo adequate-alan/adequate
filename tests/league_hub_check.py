@@ -364,14 +364,23 @@ with sync_playwright() as p:
     ok(pg.locator(".mx-card").count() == 6, f"Week 4 shows 6 matchups ({pg.locator('.mx-card').count()})")
     card = pg.locator(".mx-card").first
     ok(card.locator(".mx-pr").count() == 2 and card.locator(".mx-score").count() == 2, "Each side: AM PR badge and a big score")
-    projs = card.locator(".mx-proj").all_inner_texts()
-    ok(len(projs) == 2 and all(re.search(r"^LIVE PROJ\s+\d+\.\d", t.upper().strip()) for t in projs), f"Live proj under each score before kickoff: {projs}")
+    # each side's projection text: before the matchup's first kickoff the big number IS the projection, labelled Live proj
+    # (audit M5, Dec 8: no "0.0" above it); once a game has started it sits under the live score
+    def side_projs(c):
+        return c.evaluate("""c => [...c.querySelectorAll('.mx-sc')].map(sc => { const p = sc.querySelector('.mx-proj'), s = sc.querySelector('.mx-score'); if (!p) return '';
+            return sc.classList.contains('pre') ? p.textContent.trim() + ' ' + s.textContent.trim() : p.textContent.replace(/\\s+/g, ' ').trim(); })""")
+    projs = side_projs(card)
+    ok(len(projs) == 2 and all(re.search(r"^LIVE PROJ\s+\d+\.\d", t.upper().strip()) for t in projs), f"Live proj for each side before kickoff: {projs}")
+    pre = pg.evaluate("""() => [...document.querySelectorAll('.mx-card.upcoming .mx-sc')].map(sc => [sc.classList.contains('pre'), sc.querySelector('.mx-score').textContent.trim(), sc.querySelectorAll('.mx-score').length])""")
+    ok(len(pre) >= 2 and all(p[0] and p[2] == 1 and p[1] not in ("0.0", "0") for p in pre), f"Upcoming matchups lead with the projection, never a 0.0 score ({pre[:2]})")
+    started = pg.evaluate("""() => [...document.querySelectorAll('.mx-card.live .mx-sc, .mx-card.final .mx-sc')].map(sc => sc.classList.contains('pre'))""")
+    ok(not any(started), f"Started and final matchups keep the score as the large number ({len(started)} sides)")
     ok(all(t.upper().strip().startswith("LIVE PROJ") for t in pg.locator(".mx-proj").all_inner_texts()) and "APPROX" not in pg.inner_text("#league-body").upper(), "One label everywhere: Live proj")
     # the projected-matchup bar shows on every card before kickoff (Alan, Oct 10); a partial total (a starter without a
     # projection) keeps it but mutes it and says how many starters are missing, instead of hiding the comparison
     full_cards = partial_cards = 0
     for c in pg.locator(".mx-card").all():
-        pj = c.locator(".mx-proj").all_inner_texts()
+        pj = side_projs(c)
         has_bar = c.locator(".mx-bar").count() == 1
         pcts = [float(t.rstrip('%')) for t in c.locator(".mx-pct").all_inner_texts()] if has_bar else []
         tot = [float(re.search(r"(\d+\.\d)", t).group(1)) for t in pj]
