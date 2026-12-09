@@ -14918,7 +14918,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
      Injured reserve counts as healthy and taxi doesn't (as before). Kickers and defenses aren't valued by AM and are
      left out. Starter strength (My Team) = the best healthy lineup's points with no byes or absences. Position rooms,
      the Depth lens, the Trade Finder's and calculator's verdicts and playoff odds keep AM values (score). */
-  const PWR = { haz: 0.07, draws: 400, closePct: 0.02, key: "", curves: null, start: null, memo: new Map() };
+  const PWR = { haz: 0.07, draws: 400, closePct: 0.01, key: "", curves: null, start: null, memo: new Map() };
   function pwrIso(xs, ys) {   // pool-adjacent-violators: a non-decreasing step curve through (value, points)
     const pts = xs.map((x, i) => [x, ys[i]]).sort((a, b) => a[0] - b[0] || a[1] - b[1]), B = [];
     for (const [x, y] of pts) {
@@ -15016,7 +15016,9 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   // lineup-weighted team score (x.score) stays for playoff odds; expected PPG stays beside it as what that roster
   // should score. Ranks stay sequential; the gap to the team above
   // (for #1, its lead over #2) is shown, and a team is "Close" when the team above or below it is within
-  // PWR.closePct of its roster value: their order could easily flip
+  // PWR.closePct of its roster value: their order could easily flip. 1% since Dec 8 (Alan, audit L2): at 2% the
+  // typical gap between neighbours (1.9% in a 12-team league) tagged 9 of 12 teams, so the tag said nothing. A fixed,
+  // plain rule on purpose: an unusually tight league may still tag most teams, and that is correct.
   const pwrRV = x => x.total;
   const pwrGap = (ev, x) => { const i = ev.list.indexOf(x); if (i < 0 || ev.n < 2) return null;
     return i === 0 ? { ahead: true, rank: 2, d: pwrRV(x) - pwrRV(ev.list[1]) } : { ahead: false, rank: i, d: pwrRV(ev.list[i - 1]) - pwrRV(x) }; };

@@ -12,7 +12,7 @@ Checks:
 4. Ranks run 1..n in roster-value order (Alan, Oct 21, later: total roster value, every active player in full, leads; expected PPG beside it); ppg = lineup + depth; the ideal lineup is never below the expected one.
 5. Injured reserve counts as healthy for Power rank (moving team 5's IR players to its bench changes no team's PPG),
    while Starter strength uses the healthy roster only.
-6. Close: a team is marked Close exactly when the team above or below is within 2% of its roster value; the gap line says
+6. Close: a team is marked Close exactly when the team above or below is within 1% of its roster value (2% until Dec 8, audit L2); the gap line says
    how far ahead of #2 (for #1) or behind the team above.
 7. 1,600 draws agree with the page's 400 within 0.4 PPG per team.
 8. The 7% generic absence costs no team more than 7% of its ideal lineup (the same rate for every player, so injury
@@ -67,7 +67,7 @@ with sync_playwright() as p:
     P = pg.evaluate("() => SPM.power()")
     P2 = pg.evaluate("() => SPM.power()")
     ok(len(P["teams"]) == 12 and ppgs(P) == ppgs(P2), "1. The same expected PPG twice on one page")
-    ok(len(P["weeks"]) >= 5 and P["haz"] == 0.07 and P["draws"] == 400 and P["closePct"] == 0.02, f"Simulates weeks {P['weeks'][0]}–{P['weeks'][-1]} with a 7% absence rate and 400 draws")
+    ok(len(P["weeks"]) >= 5 and P["haz"] == 0.07 and P["draws"] == 400 and P["closePct"] == 0.01, f"Simulates weeks {P['weeks'][0]}–{P['weeks'][-1]} with a 7% absence rate and 400 draws")
 
     for pos, pts in P["curves"].items():
         ys = [y for _, y in pts]
@@ -109,9 +109,12 @@ with sync_playwright() as p:
     tipp = pg.evaluate("() => document.querySelector('.pr-ppg').getAttribute('title')")
     ok("QB/RB/WR/TE lineup" in tipp and "AM-implied" in tipp and "not the weekly projections" in tipp and "roster value" in tipp and "odds model average" in tipp,
        f"6. The PPG label's tooltip says what it measures and that roster value and the playoff simulation are different measures (Nov 1) ({tipp})")
-    near = lambda hi, lo: hi - lo <= 0.02 * max(1, hi)
+    near = lambda hi, lo: hi - lo <= 0.01 * max(1, hi)
     want = [(i > 0 and near(T[i - 1]["total"], T[i]["total"])) or (i < 11 and near(T[i]["total"], T[i + 1]["total"])) for i in range(12)]
-    ok([i["close"] for i in items] == want, f"6. Close marks exactly the teams within 2% of a neighbour's roster value ({sum(want)} of 12)")
+    ok([i["close"] for i in items] == want, f"6. Close marks exactly the teams within 1% of a neighbour's roster value ({sum(want)} of 12)")
+    ok(0 < sum(want) < 9, f"6. At 1% the tag singles out the tight pairs instead of most of the league ({sum(want)} of 12)")
+    ct = pg.evaluate("() => (document.querySelector('.pr-close') || {}).title || ''")
+    ok("Within 1% of" in ct and "2%" not in ct, f"6. The Close tooltip states the 1% rule ({ct[:70]})")
     dnum = lambda g: fnum(g.split("·", 1)[1]) if "·" in g else None
     gaps_ok = "ahead of #2" in items[0]["gap"] and abs(dnum(items[0]["gap"]) - (T[0]["total"] - T[1]["total"])) <= 1 and all(
         f"behind #{k}" in items[k]["gap"] and abs(dnum(items[k]["gap"]) - (T[k - 1]["total"] - T[k]["total"])) <= 1 for k in range(1, 12))
