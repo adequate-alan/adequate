@@ -1,6 +1,7 @@
 ## 9. Sleeper and league data are separate from AM data
 
 - Connected leagues (Sleeper username → leagues; ESPN direct or paste; Yahoo/other paste) are stored in the **visitor's browser** (`spm_sleeper`). Nothing about a visitor's league is committed to the repo.
+- **A failed lookup hands the field back (Alan, Dec 8, audit A5; `retry` in the `#sd-user-form` submit; `tests/lookup_retry_check.py`).** The message is unchanged. Focus returns to the username with its text selected, so retyping is one keystroke (this matters most). A name Sleeper doesn't know, or an empty one, also marks the field (`aria-invalid`, brick `--accent-secondary` border, until it is edited) and gives it the existing 240ms `shakeEl` shake (none with reduced motion; no new motion duration). A network failure refocuses and selects but doesn't call the name wrong.
 - **Find my leagues shows it is looking (Alan, Dec 8, F8 of the outcome-feedback pass; `tests/find_leagues_button_check.py`).** While the account and its leagues are fetched the import dialog's button reads **Finding…** with the small spinner (shared `fbRun`, `aria-disabled`, one grid cell so the width holds); a second submit sends nothing. No result state: the league list or the error line under the field is the outcome.
 - Every import becomes a Sleeper-shaped object `{league, users, rosters}`, so all features work the same way.
 - Ownership: `LG.ownerOf` maps players to fantasy teams for owner tags, the "Show" filter, Free Agents, rosters.

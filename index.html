@@ -4617,6 +4617,8 @@ dialog.signin input:not([type="checkbox"]):not([type="radio"]):focus { outline: 
 }
 /* focus and hover borders: navy, never red */
 .search:focus, .select:focus, .import-dialog textarea:focus, dialog.signin input:not([type="checkbox"]):not([type="radio"]):focus { border-color: var(--focus-line); }
+/* a value the lookup refused: brick, also while focused, until it is edited (A5) */
+dialog.signin input#sd-username[aria-invalid="true"], dialog.signin input#sd-username[aria-invalid="true"]:focus { border-color: var(--accent-secondary); box-shadow: 0 0 0 1px var(--accent-secondary); }
 .info:hover, .info:focus-visible, .league-option:hover:not(:disabled), .pm-close:hover, .inj-ov:hover,
 .tr-send:hover:not(:disabled), .roster-toggle.main:hover, .pr-item.open .pr-caret { border-color: var(--focus-line); }
 /* nav: quiet inactive tabs, active tab with the red underline */
@@ -6110,7 +6112,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     <p>Enter your Sleeper username to import your leagues. AM only reads public league data from Sleeper, so no password is needed.</p>
     <form id="sd-user-form">
       <label for="sd-username">Sleeper username</label>
-      <input id="sd-username" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="your_username">
+      <input id="sd-username" type="text" aria-describedby="sd-error" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="your_username">
       <p class="signin-error" id="sd-error" role="alert"></p>
       <div class="signin-actions">
         <button class="btn" id="sd-cancel" type="button">Cancel</button>
@@ -13672,7 +13674,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   const sdialog = $("sleeper-dialog");
   function openConnect() {
     $("sd-step-user").hidden = false; $("sd-step-leagues").hidden = true;
-    $("sd-error").textContent = ""; $("sd-username").value = sl ? sl.username : "";
+    $("sd-error").textContent = ""; $("sd-username").removeAttribute("aria-invalid"); $("sd-username").value = sl ? sl.username : "";
     if (sdialog.showModal) sdialog.showModal(); else sdialog.setAttribute("open", "");
     $("sd-username").focus();
   }
@@ -13693,24 +13695,30 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   $("sd-cancel").addEventListener("click", () => sdialog.close());
   $("sd-cancel2").addEventListener("click", () => sdialog.close());
   $("sd-back").addEventListener("click", () => { $("sd-step-leagues").hidden = true; $("sd-step-user").hidden = false; $("sd-username").focus(); });
+  $("sd-username").addEventListener("input", () => { $("sd-username").removeAttribute("aria-invalid"); });
   $("sd-user-form").addEventListener("submit", async e => {
     e.preventDefault();
     const name = $("sd-username").value.trim();
-    if (!name) { $("sd-error").textContent = "Enter your Sleeper username."; return; }
+    /* A failed lookup hands the field back ready to retype (Alan, Dec 8, audit A5): focus returns with the text
+       selected, which matters most; a name Sleeper doesn't know also marks the field (brick border, aria-invalid)
+       and gives it the one short shake Move to rank and sign-in already use (none with reduced motion). */
+    const retry = bad => { const i = $("sd-username"); if (bad) { i.setAttribute("aria-invalid", "true"); shakeEl(i); } if ($("sd-step-user").hidden || !$("sleeper-dialog").open) return; i.focus(); i.select(); };
+    $("sd-username").removeAttribute("aria-invalid");
+    if (!name) { $("sd-error").textContent = "Enter your Sleeper username."; retry(true); return; }
     // the button reads "Finding…" while it looks (Alan, Dec 8, F8); the league list or the error line is the result, so no result state
     if (fbState("sd-find") === "busy") return;
     $("sd-error").textContent = "Looking up your Sleeper account…";
     fbRun("sd-find", async () => {
       try {
         const user = await slGet(`/user/${encodeURIComponent(name)}`);
-        if (!user || !user.user_id) throw new Error(`No Sleeper account named “${name}”. Check the spelling.`);
+        if (!user || !user.user_id) throw Object.assign(new Error(`No Sleeper account named “${name}”. Check the spelling.`), { unknown: true });
         const state = await slGet("/state/nfl");
         const season = String(state.league_season || state.season);
         const leagues = (await slGet(`/user/${user.user_id}/leagues/nfl/${season}`)) || [];
         pending = { user, season, leagues };
         $("sd-error").textContent = "";
         showLeaguePicker(user, season, leagues);
-      } catch (err) { $("sd-error").textContent = err.message; }
+      } catch (err) { $("sd-error").textContent = err.message; retry(!!err.unknown); }
       return null;
     });
   });
