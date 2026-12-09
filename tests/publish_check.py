@@ -306,8 +306,17 @@ with sync_playwright() as p:
         by[29][c("rank")], by[30][c("rank")], by[31][c("rank")] = "31", "29", "30"
         out = io.StringIO(); csv.writer(out, lineterminator="\n").writerows([h] + rs)
         edit_csv(lambda t: out.getvalue().rstrip("\n"))(rp)
-    # Phase 1: caught by the three-way merge (a rank someone else published since this edit), before the rank checks
-    broken("Outdated page (overlapping rank moves)", overlap_conflict, r"also changed on the live site.*Nothing was published")
+    # Phase 1: caught by the three-way merge (a rank someone else published since this edit), before the rank checks.
+    # Since Dec 9 the stop shows what overlaps for a choice instead of only refusing (tests/reconcile_check.py).
+    def outdated_page():
+        rp = new_repo(); pgf = open_page(rp); all_tab(pgf); overlap_conflict(rp)
+        nm = rows(pgf)[29]["name"]; arrow(pgf, nm, -1)
+        before = rp.read("index.html"); log0 = rp.log()
+        pgf.click("#eb-save"); pgf.wait_for_selector("#rebase-dialog[open]", timeout=30000); msg = pgf.inner_text("#rebase-dialog")
+        ok("Nothing was published" in msg and nm in msg and rp.log() == log0 and rp.read("index.html") == before and bool(local_edits(pgf)),
+           f"Outdated page (overlapping rank moves): stops and shows the overlap, no commit, file unchanged, edits kept ({msg[:120]!r})")
+        pgf.context.close()
+    outdated_page()
 
     # 6. someone else commits while publishing (not conflicting): re-read, re-merge, keep both
     rp = new_repo(); pgc = open_page(rp); all_tab(pgc)

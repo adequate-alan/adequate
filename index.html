@@ -4578,6 +4578,24 @@ dialog.apply-dialog > .ap-toggle { align-self: flex-start; }
 .ap-box .ap-val { display: block; font-size: 0.74rem; font-weight: 500; color: var(--text-secondary); }
 .ap-box p { margin: 0; padding: 8px 10px; font-size: 0.8rem; color: var(--text-secondary); border-top: 1px solid var(--line); }
 .ap-box p.ap-warn { color: var(--warn-text); }
+/* Reconciling saved edits with a newer live board (Dec 9): base, live and mine per player, one choice each */
+dialog.rb-dialog { width: min(720px, calc(100vw - 32px)); }
+.rb-bulk { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin: 0 0 8px; font-size: 0.82rem; color: var(--text-secondary); }
+.rb-bulk[hidden] { display: none; }
+.rb-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; align-items: center; padding: 10px; border-bottom: 1px solid var(--line); font-size: 0.82rem; font-variant-numeric: tabular-nums; }
+.rb-vers { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; }
+.rb-vers > div { padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; min-width: 0; }
+.rb-vers dt { font-size: 0.62rem; font-weight: 600; letter-spacing: 0.09em; text-transform: uppercase; color: var(--muted); margin-bottom: 2px; }
+.rb-vers dd { margin: 0; color: var(--text-secondary); }
+.rb-item[data-pick="live"] .rb-live, .rb-item[data-pick="mine"] .rb-mine { border-color: var(--focus-line); background: var(--fill-1); }
+.rb-item[data-pick="live"] .rb-live dd, .rb-item[data-pick="mine"] .rb-mine dd { color: var(--ink); font-weight: 600; }
+.rb-pick button { height: 32px; }
+@media (max-width: 560px) {
+  .rb-item { grid-template-columns: minmax(0, 1fr); }
+  .rb-pick button { flex: 1 1 0; height: 40px; }
+  .rb-vers { gap: 5px; }
+  .rb-vers > div { padding: 5px 6px; }
+}
 @media (max-width: 560px) {
   dialog.apply-dialog { padding: 18px 14px; }
   .ap-box th, .ap-box td { padding: 6px 7px; }
@@ -6304,6 +6322,17 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   <div class="signin-actions">
     <button class="btn" id="apply-cancel" type="button">Cancel</button>
     <button class="btn primary" id="apply-confirm" type="button">Publish</button>
+  </div>
+</dialog>
+<dialog class="signin sync-dialog apply-dialog rb-dialog" id="rebase-dialog" aria-labelledby="rebase-title">
+  <h2 id="rebase-title">The live rankings changed since these edits</h2>
+  <p id="rebase-intro"></p>
+  <div class="rb-bulk" id="rebase-bulk" hidden><span>For all of them:</span><button class="btn link inline" type="button" data-rb-all="live">Keep live</button><button class="btn link inline" type="button" data-rb-all="mine">Use mine</button></div>
+  <div class="sync-box ap-box rb-box" id="rebase-box" tabindex="0" aria-label="Your edits against the live rankings"></div>
+  <p class="signin-error" id="rebase-error" role="alert"></p>
+  <div class="signin-actions">
+    <button class="btn" id="rebase-cancel" type="button">Cancel</button>
+    <button class="btn primary" id="rebase-confirm" type="button">Update my edits</button>
   </div>
 </dialog>
 <dialog class="signin sleeper-dialog" id="sleeper-dialog" aria-labelledby="sd-title">
@@ -11997,7 +12026,20 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       const has = prev[k] && c in prev[k], r = pm.get(k);
       (out[k] = out[k] || {})[c] = has ? prev[k][c] : r ? (r[colOf(pub, c)] ?? "") : "";
     }
+    if (Object.keys(out).length) out[BASE_BOARD] = publishedCsv;   // the whole board these edits were made on (Dec 9: reconcile)
     return out;
+  }
+  /* The board the saved edits were made on (Alan, Dec 9). When the live rankings have moved on since (another publish:
+     a rank, tier, value or source differs, or the players do), this page keeps working from that board, exactly like a
+     tab left open from before that publish: the edits lie on the board they were made on, and Publish reconciles them
+     with what is live now (rebasePlan below) instead of laying their stale ranks over the new board. Columns the
+     pipeline owns (teams, projections) changing alone is not "moved on": those keep flowing in underneath. */
+  const BASE_BOARD = "#board";
+  function rankFieldsDiffer(aCsv, bCsv) {
+    if (aCsv === bCsv) return false;
+    const A = csvToTable(aCsv), B = csvToTable(bCsv), bm = new Map(B.rows.map(r => [keyOf(B, r), r]));
+    if (A.rows.length !== B.rows.length) return true;
+    return A.rows.some(r => { const o = bm.get(keyOf(A, r)); return !o || EDIT_COLS.some(c => (r[colOf(A, c)] ?? "") !== (o[colOf(B, c)] ?? "")); });
   }
   function applyEdits(csv, edits) {
     const t = csvToTable(csv);
@@ -12020,6 +12062,8 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     return out;
   }
   localEdits = readLocal();
+  { const was = readBase()[BASE_BOARD];
+    if (typeof was === "string" && was && Object.keys(localEdits).length && rankFieldsDiffer(was, publishedCsv)) { publishedCsv = was; diag("publish", "saved edits were made on an earlier board: working from it until they are reconciled"); } }
   savedCsv = tableToCsv(applyEdits(publishedCsv, localEdits));
   draft = csvToTable(savedCsv);
   localEdits = diffEdits(publishedCsv, draft);   // drop edits for players no longer on the board
@@ -12152,6 +12196,220 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     const ex = list.slice(0, 3).map(c => `${c.who}'s ${c.col.replace("_", " ")}: live ${c.live === "" ? "blank" : c.live}, yours ${c.mine === "" ? "blank" : c.mine}`).join("; ");
     const n = new Set(list.map(c => c.who)).size;
     return ghError("edit-conflict", `${n} player${n === 1 ? " you edited was" : "s you edited were"} also changed on the live site since you edited ${n === 1 ? "him" : "them"} (${ex}${list.length > 3 ? `; +${list.length - 3} more` : ""}). Nothing was published and nobody's changes were overwritten. Your edits are still saved in this browser: to use the live version, Discard browser edits, reload and redo them.`);
+  }
+
+  /* Reconciling saved edits with a newer live board (Alan, Dec 9: "a self-conflict … you shouldn't have to discard and
+     manually recreate an entire editing session just because you published another update yourself"). The guard above
+     is unchanged: a publish never writes over a newer live change. When it stops one, the edits are compared three ways,
+     per player: the board they were made on (base), the live board now, and the saved edits (mine).
+       · A player with an edit of his own here (a move, a tier, a value: the touched players, plus anyone whose place in
+         the order changed) whom the live board did not change carries over as he is.
+       · One the live board changed too (he moved against the order, or his tier or value differs from the base) is a
+         conflict: base, live and mine are shown and Alan picks, per player. Nothing is preselected.
+       · One whose edit is already exactly what is live is settled.
+       · Players who only shifted because someone else moved carry nothing: they take the live board's place.
+       · Tier edits without a player edit (a rename, renumbering) carry over where the live tier is still the base's.
+     The result is never published by the dialog: the live board becomes this browser's baseline and the kept edits are
+     laid on top of it as saved browser edits (rebaseBuild: each kept mover goes right behind the nearest player he
+     followed here whom the live board left alone; kept tiers and values are his own, values then fitted between the
+     live neighbours like any edit, stateValues), checked with the pre-publish checks, and published with the ordinary
+     Publish (both-formats prompt, board differences, every check). Pure: rebasePlan, rebaseBuild. */
+  const rebaseOff = () => window.__SPM_REBASE_OFF === true;
+  function rbRows(csv) {
+    const t = csvToTable(csv), c = n => colOf(t, n);
+    const rows = t.rows.map((r, i) => ({ i, key: keyOf(t, r), name: r[c("player")], pos: String(r[c("pos")] || "").toUpperCase(), rank: Number(r[c("rank")]), pos_rank: Number(r[c("pos_rank")]),
+      tier: String(r[c("tier")] ?? ""), tier_name: String(r[c("tier_name")] ?? ""), value: Number(r[c("value")]), raw: String(r[c("value")] ?? ""), source: String(r[c("source")] ?? "") }));
+    return { t, rows, by: new Map(rows.map(x => [x.key, x])), order: rows.slice().sort((a, b) => a.rank - b.rank || a.i - b.i),
+      clean: new Set(rows.map(x => x.rank)).size === rows.length && rows.every(x => Number.isInteger(x.rank)) };
+  }
+  // who changed place between two versions of a board: the players outside the heaviest run that kept its order
+  function rbMovers(A, X, weight) {
+    const N = X.order.filter(x => A.by.has(x.key)), old = N.map(x => A.by.get(x.key).rank), w = N.map(x => weight(x.key)), best = [], prev = [];
+    for (let i = 0; i < N.length; i++) {
+      best[i] = w[i]; prev[i] = -1;
+      for (let j = 0; j < i; j++) if (old[j] < old[i] && best[j] + w[i] > best[i]) { best[i] = best[j] + w[i]; prev[i] = j; }
+    }
+    let e = -1; best.forEach((v, i) => { if (e < 0 || v > best[e]) e = i; });
+    const keep = new Set(); for (let i = e; i >= 0; i = prev[i]) keep.add(i);
+    return new Set(N.filter((x, i) => !keep.has(i)).map(x => x.key));
+  }
+  function rebasePlan(baseCsv, mineCsv, liveCsv, touch) {
+    const B = rbRows(baseCsv), M = rbRows(mineCsv), L = rbRows(liveCsv), tk = touch || new Map();
+    const spot = x => ({ rank: x.rank, pos_rank: x.pos_rank, tier: x.tier, value: x.value });
+    const mMove = rbMovers(B, M, k => tk.has(k) ? 1 : 1000);
+    const own = M.order.filter(x => B.by.has(x.key) && (tk.has(x.key) || mMove.has(x.key))), ownKeys = new Set(own.map(x => x.key));
+    const lMove = rbMovers(B, L, k => ownKeys.has(k) ? 1 : 1000);
+    const plan = { B, M, L, touch: tk, mMove, lMove, auto: [], same: [], conflicts: [], gone: [], tiers: [], live: 0 };
+    L.rows.forEach(l => { const b = B.by.get(l.key); if (!b || lMove.has(l.key) || l.tier !== b.tier || l.value !== b.value) plan.live++; });
+    for (const m of own) {
+      const b = B.by.get(m.key), l = L.by.get(m.key), t = tk.get(m.key);
+      const mine = { moved: mMove.has(m.key), tier: m.tier !== b.tier, value: m.value !== b.value || !!(t && t.edit && Math.round(t.v) !== b.value) };
+      if (!mine.moved && !mine.tier && !mine.value) continue;
+      const row = { key: m.key, name: m.name, pos: m.pos, base: spot(b), mine: spot(m), what: mine };
+      if (!l) { plan.gone.push(row); continue; }
+      row.live = spot(l); row.liveWhat = { moved: lMove.has(m.key), tier: l.tier !== b.tier, value: l.value !== b.value };
+      if (!row.liveWhat.moved && !row.liveWhat.tier && !row.liveWhat.value) plan.auto.push(row);
+      else if (l.rank === m.rank && l.pos_rank === m.pos_rank && l.tier === m.tier && l.value === m.value) plan.same.push(row);
+      else plan.conflicts.push(row);
+    }
+    // tier edits that are nobody's own edit (a tier renamed or renumbered): field by field, where live is still the base
+    for (const m of M.rows) {
+      const b = B.by.get(m.key), l = L.by.get(m.key); if (!b || !l || ownKeys.has(m.key)) continue;
+      if (m.tier === b.tier && m.tier_name === b.tier_name) continue;
+      plan.tiers.push({ key: m.key, name: m.name, pos: m.pos, ok: l.tier === b.tier && l.tier_name === b.tier_name });
+    }
+    return plan;
+  }
+  // the live board with the kept edits on it; mine = the conflict keys settled as "mine" (the rest stay as live)
+  function rebaseBuild(plan, mine, b = ACTIVE_BOARD) {
+    const { M, L } = plan, t = { head: L.t.head.slice(), rows: L.t.rows.map(r => r.slice()) }, c = n => colOf(t, n);
+    const keep = new Set([...plan.auto.map(x => x.key), ...plan.conflicts.filter(x => mine.has(x.key)).map(x => x.key)]);
+    const row = k => t.rows[L.by.get(k).i];
+    keep.forEach(k => { const m = M.by.get(k), r = row(k); r[c("tier")] = m.tier; r[c("tier_name")] = m.tier_name; r[c("source")] = m.source; r[c("value")] = m.raw; });
+    plan.tiers.filter(x => x.ok).forEach(x => { const m = M.by.get(x.key), r = row(x.key); r[c("tier")] = m.tier; r[c("tier_name")] = m.tier_name; });
+    // the order: live's, with each kept mover right behind the nearest player he followed here whom live left alone
+    const movers = M.order.filter(x => keep.has(x.key) && plan.mMove.has(x.key)).map(x => x.key), mv = new Set(movers);
+    const loose = new Set([...plan.lMove, ...plan.conflicts.map(x => x.key)].filter(k => !keep.has(k)));
+    const list = L.order.map(x => x.key).filter(k => !mv.has(k)), at = new Map(M.order.map((x, i) => [x.key, i]));
+    for (const k of movers) {
+      const i = at.get(k), placed = new Map(list.map((q, j) => [q, j])), firm = q => placed.has(q) && !loose.has(q);
+      let to = -1;
+      for (let j = i - 1; j >= 0 && to < 0; j--) if (firm(M.order[j].key)) to = placed.get(M.order[j].key) + 1;
+      for (let j = i + 1; j < M.order.length && to < 0; j++) if (firm(M.order[j].key)) to = placed.get(M.order[j].key);
+      list.splice(to < 0 ? Math.min(list.length, i) : to, 0, k);
+    }
+    const counts = {};
+    list.forEach((k, n) => { const r = row(k), pos = String(r[c("pos")] || "").toUpperCase(); counts[pos] = (counts[pos] || 0) + 1; r[c("rank")] = String(n + 1); r[c("pos_rank")] = String(counts[pos]); });
+    // tiers stay in one piece: a kept player whose tier no longer sits between his live neighbours' takes the nearer one
+    const retiered = [], ladder = k => { const v = row(k)[c("tier")]; return v !== "" && !isTagTier(v); };
+    for (const k of list) {
+      if (!keep.has(k) || !ladder(k)) continue;
+      const me = row(k), scope = list.filter(q => ladder(q) && (b.tierScope === "overall" || row(q)[c("pos")] === me[c("pos")])), i = scope.indexOf(k);
+      const up = i > 0 ? row(scope[i - 1]) : null, dn = i < scope.length - 1 ? row(scope[i + 1]) : null, mt = Number(me[c("tier")]);
+      const nb = up && Number(up[c("tier")]) > mt ? up : dn && Number(dn[c("tier")]) < mt ? dn : null;
+      if (nb) { retiered.push({ key: k, name: me[c("player")], from: me[c("tier")], to: nb[c("tier")] }); me[c("tier")] = nb[c("tier")]; me[c("tier_name")] = nb[c("tier_name")]; }
+    }
+    const touch = new Map(), typed = new Set();
+    keep.forEach(k => { const a = plan.touch.get(k); if (!a) return; touch.set(k, { ...a }); if (a.edit && Math.round(a.v) === M.by.get(k).value && !mv.has(k)) typed.add(k); });
+    return { table: t, csv: tableToCsv(t), keep, touch, typed, retiered, tiersKept: plan.tiers.filter(x => x.ok), tiersLeft: plan.tiers.filter(x => !x.ok) };
+  }
+  // what a stopped publish is reconciled from (null: the board these edits were made on can't be told)
+  function rebaseContext(liveCsv, conflicts) {
+    let baseCsv = publishedCsv;
+    if (!rankFieldsDiffer(publishedCsv, liveCsv)) {
+      // edits saved before the base board was kept with them, on a page reloaded since: the base of every edited field is
+      // known (spm_local_base), and every other field is the live one
+      const stored = readBase(), fields = {};
+      Object.entries(stored).forEach(([k, e]) => { if (k !== BASE_BOARD && e && typeof e === "object") fields[k] = e; });
+      baseCsv = tableToCsv(applyEdits(liveCsv, fields));
+      if (!rankFieldsDiffer(baseCsv, liveCsv)) return null;
+    }
+    { // a live board that is itself malformed is refused as before, never reconciled
+      const T = csvToTable(liveCsv), sid = T.head.indexOf("sleeper_id"), ids = T.rows.map(r => r[sid]).filter(Boolean);
+      if (RANK_COLS.some(c => !T.head.includes(c)) || T.rows.some(r => r.length !== T.head.length) || new Set(ids).size !== ids.length) return null; }
+    const plan = rebasePlan(baseCsv, savedCsv, liveCsv, touchSaved);
+    if (!plan.B.clean || !plan.M.clean || !plan.L.clean) return null;
+    return { base: baseCsv, live: liveCsv, plan, fields: conflicts || [] };
+  }
+  const REBASE = { ctx: null, pick: new Map(), open: false };
+  function renderRebase() {
+    const ctx = REBASE.ctx; if (!ctx) return;
+    const p = ctx.plan, nC = p.conflicts.length, nA = p.auto.length, A = ACTIVE_BOARD;
+    const spot = (x, pos) => `#${x.rank} · ${pos}${x.pos_rank}${x.tier !== "" ? ` · ${isTagTier(x.tier) ? esc(tierLabel(pos, x.tier)) : "T" + esc(x.tier)}` : ""}<span class="ap-val">${fmt(x.value)}</span>`;
+    const words = w => [w.moved ? "moved" : "", w.tier ? "tier" : "", w.value ? "value" : ""].filter(Boolean).join(", ");
+    $("rebase-intro").textContent = `Nothing was published. ${A.label} was updated on the live site after these edits were started (${plural(p.live, "player", "players")} changed there). `
+      + (nA ? `${plural(nA, "edit of yours doesn't", "edits of yours don't")} overlap with that and ${nA === 1 ? "carries" : "carry"} over as ${nA === 1 ? "it is" : "they are"}. ` : "")
+      + (nC ? `${plural(nC, "player was", "players were")} changed both here and on the live site: choose which version to keep for each.` : "None of your edits overlap with the live changes.");
+    $("rebase-bulk").hidden = nC < 2;
+    let html = "";
+    if (nC) {
+      html += `<h3>Changed here and on the live site<small>${REBASE.pick.size} of ${nC} chosen</small></h3>` + p.conflicts.map(x => {
+        const pk = REBASE.pick.get(x.key) || "";
+        return `<div class="rb-item" data-pick="${pk}"><div class="rb-who"><span class="sy-name">${esc(x.name)}</span><span class="sy-sub">${x.pos} · live: ${words(x.liveWhat)} · yours: ${words(x.what)}</span></div>`
+          + `<div class="seg rb-pick" role="radiogroup" aria-label="Version to keep for ${esc(x.name)}"><button type="button" role="radio" aria-checked="${pk === "live"}" data-rb="live" data-k="${esc(x.key)}">Keep live</button><button type="button" role="radio" aria-checked="${pk === "mine"}" data-rb="mine" data-k="${esc(x.key)}">Use mine</button></div>`
+          + `<dl class="rb-vers"><div><dt>Before</dt><dd>${spot(x.base, x.pos)}</dd></div><div class="rb-live"><dt>Live now</dt><dd>${spot(x.live, x.pos)}</dd></div><div class="rb-mine"><dt>Yours</dt><dd>${spot(x.mine, x.pos)}</dd></div></dl></div>`;
+      }).join("");
+    }
+    if (nA) {
+      html += `<h3>Carried over as ${nA === 1 ? "it is" : "they are"}<small>${plural(nA, "player", "players")} the live site didn't change</small></h3>`
+        + `<table><thead><tr><th>Player</th><th>Before</th><th>Yours</th></tr></thead><tbody>${p.auto.map(x => `<tr><td><span class="sy-name">${esc(x.name)}</span><span class="sy-sub">${x.pos} · ${words(x.what)}</span></td><td>${spot(x.base, x.pos)}</td><td class="sy-to">${spot(x.mine, x.pos)}</td></tr>`).join("")}</tbody></table>`;
+    }
+    const kept = p.tiers.filter(x => x.ok).length, left = p.tiers.filter(x => !x.ok);
+    if (p.same.length) html += `<p>Already live exactly as you have ${p.same.length === 1 ? "him" : "them"}: ${p.same.map(x => esc(x.name)).join(", ")}.</p>`;
+    if (kept) html += `<p>Your tier names and numbering carry over for ${plural(kept, "player", "players")} whose tier the live site didn't change.</p>`;
+    if (left.length) html += `<p class="ap-warn">The live site changed the tier of ${left.slice(0, 6).map(x => esc(x.name)).join(", ")}${left.length > 6 ? ` and ${left.length - 6} more` : ""}: ${left.length === 1 ? "his" : "their"} live tier is kept, so check your tier names and numbering there afterwards.</p>`;
+    if (p.gone.length) html += `<p class="ap-warn">No longer on the live board, so ${p.gone.length === 1 ? "this edit is" : "these edits are"} dropped: ${p.gone.map(x => esc(x.name)).join(", ")}.</p>`;
+    html += `<p>Your kept edits are placed on top of the live rankings and saved in this browser. A moved player goes behind the player he followed here, and his value is fitted between his live neighbours like any move. Nothing goes live until you review the board and publish.</p>`;
+    $("rebase-box").innerHTML = html;
+    const ready = REBASE.pick.size === nC;
+    $("rebase-confirm").disabled = !ready;
+    $("rebase-confirm").textContent = ready ? "Update my edits" : `Choose for ${plural(nC - REBASE.pick.size, "more player", "more players")}`;
+  }
+  function openRebase(ctx) {
+    REBASE.ctx = ctx; REBASE.pick = new Map(); $("rebase-error").textContent = "";
+    renderRebase();
+    const d = $("rebase-dialog"); if (!d.open) { if (d.showModal) d.showModal(); else d.setAttribute("open", ""); }
+  }
+  $("rebase-box").addEventListener("click", e => {
+    const b = e.target.closest("[data-rb]"); if (!b || !REBASE.ctx) return;
+    REBASE.pick.set(b.dataset.k, b.dataset.rb); const top = $("rebase-box").scrollTop;
+    renderRebase(); $("rebase-box").scrollTop = top;
+    const again = [...$("rebase-box").querySelectorAll("[data-rb]")].find(x => x.dataset.k === b.dataset.k && x.dataset.rb === b.dataset.rb); if (again) again.focus();
+  });
+  $("rebase-box").addEventListener("keydown", e => {   // a radio group: the arrows move between its two versions
+    const b = e.target.closest && e.target.closest("[data-rb]"); if (!b || !["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) return;
+    const o = [...b.parentNode.querySelectorAll("[data-rb]")].find(x => x !== b); if (o) { e.preventDefault(); o.click(); }
+  });
+  $("rebase-bulk").addEventListener("click", e => {
+    const b = e.target.closest("[data-rb-all]"); if (!b || !REBASE.ctx) return;
+    REBASE.ctx.plan.conflicts.forEach(x => REBASE.pick.set(x.key, b.dataset.rbAll)); renderRebase();
+  });
+  $("rebase-cancel").addEventListener("click", () => { $("rebase-dialog").close(); REBASE.ctx = null; toast("Nothing was published or changed. Your edits are still saved in this browser, on the board they were made on."); });
+  $("rebase-confirm").addEventListener("click", () => {
+    const ctx = REBASE.ctx; if (!ctx || REBASE.pick.size !== ctx.plan.conflicts.length) { renderRebase(); return; }
+    try { applyRebase(ctx, new Set([...REBASE.pick].filter(([, v]) => v === "mine").map(([k]) => k))); }
+    catch (err) { diag("publish", "reconcile failed: " + redact(err.message)); $("rebase-error").textContent = `Couldn't update your edits (${redact(err.message)}). Nothing was changed.`; return; }
+    $("rebase-dialog").close(); REBASE.ctx = null;
+  });
+  /* The live board becomes this browser's baseline and the kept edits are saved on top of it (as adoptPublished does
+     with edits made while a publish was in flight). Everything is worked out before any state is replaced, so a failure
+     leaves the browser's edits as they were. Nothing is sent anywhere. */
+  function applyRebase(ctx, mine) {
+    const res = rebaseBuild(ctx.plan, mine), nLive = ctx.plan.conflicts.length - mine.size;
+    const keep0 = { publishedCsv, savedCsv, draft, localEdits, touchSaved, touchDraft };
+    try {
+      publishedCsv = ctx.live; localEdits = {}; savedCsv = ctx.live; draft = res.table;
+      touchSaved = new Map(); touchDraft = res.touch;
+      if (res.typed.size) {   // a value you typed that was still exactly his value stays exact at his live spot
+        const cur = new Map(loadPlayers(tableToCsv(draft)).map(q => [valueKey(q), q.curve]));
+        res.typed.forEach(k => { const a = touchDraft.get(k), cv = cur.get(k); if (a && cv != null) touchDraft.set(k, { ...a, pv: cv }); });
+      }
+      const quiet = MIRRORING; MIRRORING = MIRRORING || {};
+      try { rebuild(); } finally { MIRRORING = quiet; }   // the players of the new draft, before the session reads them
+    } catch (err) { ({ publishedCsv, savedCsv, draft, localEdits, touchSaved, touchDraft } = keep0); PUB_STATE = { csv: null }; rebuild(); throw err; }
+    for (const k of Object.keys(TIER_EMPTY)) delete TIER_EMPTY[k];
+    TIER_DEL = TIER_REN = null; REVALUED.clear(); RECALC_TAG.clear(); hideEdWarn();
+    try { localStorage.removeItem(LOCAL_KEY); localStorage.removeItem(LOCAL_BASE_KEY); } catch (e) {}
+    writePending([]);   // the ranking-history notes of the edits as they were; saved again below as they are now
+    resetEditSession(true);
+    { const S = editSession(), ids = new Map(draft.rows.map((r, id) => [keyOf(draft, r), id])), own = new Set([...res.keep, ...res.tiersKept.map(x => x.key)].map(k => ids.get(k)));
+      S.kept = new Set([...S.kept].filter(id => own.has(id)));   // players who only shifted aren't edits
+      res.keep.forEach(k => { const a = touchDraft.get(k); if (a && !a.edit) REVALUED.add(ids.get(k)); }); }
+    if (ctx.hist) rankHistory = ctx.hist;
+    if (ctx.other) adoptOther(ctx.other.board, ctx.other.csv, ctx.other.hist, null);
+    rebuild();
+    const stored = persistEdits(), n = Object.keys(localEdits).length;
+    recordSave().catch(() => {});
+    updateEditorBar();
+    const problems = n ? validateRankings(savedCsv, ctx.live, new Set([...touchSaved.keys(), ...fitBreaks(LAST_FIT)])) : [];
+    const moved = ctx.plan.auto.concat(ctx.plan.conflicts.filter(x => mine.has(x.key))).filter(x => { const q = players.find(pl => valueKey(pl) === x.key); return q && q.value !== x.mine.value; }).length;
+    diag("publish", `reconciled: ${res.keep.size} kept, ${nLive} left as live, ${problems.length} problems`);
+    toast(!n ? "Your edits are all on the live site already or were left as live: nothing is left to publish. This browser now shows the live rankings."
+      : `Your edits are now on top of the live rankings: ${plural(res.keep.size, "player", "players")} kept as you had ${res.keep.size === 1 ? "him" : "them"}${nLive ? `, ${nLive} left as live` : ""}.`
+        + (moved ? ` ${plural(moved, "value was", "values were")} refitted between the live neighbours.` : "")
+        + (res.retiered.length ? ` ${res.retiered.map(x => `${x.name} is in Tier ${x.to}`).join(", ")} (the tier his live neighbours allow).` : "")
+        + (problems.length ? ` Before publishing, fix: ${problems.slice(0, 2).join("; ")}.` : " Review the board, then Publish to live site.")
+        + (stored ? "" : " This browser is blocking site storage, so they are on screen only."), 15000);
   }
 
   /* The ranking history that goes into the same commit as the rankings (Phase 1, on the Oct 11 history model below).
@@ -12844,8 +13102,22 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
         if (index.text == null) throw ghError("data", `${FILE} wasn't found on the ${BRANCH} branch of ${REPO}, so nothing was changed.`);
         const cur = extractRankings(index.text);
         const { csv, conflicts } = mergeInto(cur.csv);
+        const problems = conflicts.length ? [] : validateRankings(csv, cur.csv, new Set([...touchSaved.keys(), ...fitBreaks(LAST_FIT)]));   // nudged neighbours are part of the edit (Dec 7)
+        /* The live rankings moved on since these edits were made (Alan, Dec 9: usually his own later publish). The guard
+           stands: nothing is written. Instead of only refusing, the edits are reconciled with what is live (rebasePlan):
+           the publish stops here and the choice is shown. */
+        if (conflicts.length || problems.length) {
+          const ctx = rebaseOff() ? null : rebaseContext(cur.csv, conflicts);
+          if (ctx) {
+            ctx.hist = normalizeHistory(parseOr(base.files[HISTORY_FILE].text, HISTORY_FILE, null));
+            if (other) { const ocsv = extractRankings(index.text, other).csv;
+              if (ocsv !== String(boardCsv(other)).trim()) ctx.other = { board: other, csv: ocsv, hist: normalizeHistory(parseOr(await readAt(base, other.history), other.history, null)) }; }
+            editor.saving = false; updateEditorBar();
+            diag("publish", `stopped to reconcile: ${ctx.plan.conflicts.length} overlapping, ${ctx.plan.auto.length} carried over`);
+            openRebase(ctx); return;
+          }
+        }
         if (conflicts.length) throw conflictError(conflicts);
-        const problems = validateRankings(csv, cur.csv, new Set([...touchSaved.keys(), ...fitBreaks(LAST_FIT)]));   // nudged neighbours are part of the edit (Dec 7)
         if (problems.length) throw ghError("data", `the rankings didn't pass the pre-publish checks, so nothing was changed (${problems.slice(0, 3).join("; ")}${problems.length > 3 ? `; +${problems.length - 3} more` : ""}). Your edits are still saved in this browser.`);
         const ts = new Date().toISOString(), h = await historyUpdate(base, cur.csv, csv, ts);
         const hp = checkPublication(h, ts);
@@ -22969,7 +23241,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   const EDIT_API = { moveOverall, movePlayer, setValue, applyValue: (id, v) => applyValue(byId.get(id), v), sendOut: id => sendOut(byId.get(id)), recalcPlayer, recalcAuto, tierAction,
     touched: () => [...touchDraft.keys()], board: () => players.filter(p => p.pos !== "PICK" && p.rank != null).map(p => ({ id: p.id, sid: p.sleeperId, name: p.name, pos: p.pos, rank: p.rank, posNum: p.posNum, tier: String(p.tier), value: p.value, source: p.source, curve: p.curve, tail: p.tail })),
     save: () => saveLocal(), tierNotice: (id, oldTier, oldVal) => tierMoveNotice(byId.get(id), String(oldTier), oldVal, true), cancel: () => $("eb-cancel").click(), lastFit: () => LAST_FIT && { moved: LAST_FIT.moved } };
-  window.SPM = { syncPlan, formulaPreview, stateValues, scarcityIndex, rankingSnapshot, historyText, normalizeHistory, addSnapshot, recordPublish, boardSnapText, historyMessage, snapMonth, snapPath, valueAt, formatCheck, projectionCheck, scoringCheck, calculateFantasyPoints, valueCheck, extractRankings, replaceRankings, validateRankings, syncOrder, snapshotOf: (csv, bid) => rankingSnapshot(loadPlayers(csv, boardById(bid) || ACTIVE_BOARD)), diagnostics: () => DIAG.slice() };   // helpers for the scheduled snapshot and tests
+  window.SPM = { syncPlan, formulaPreview, stateValues, scarcityIndex, rankingSnapshot, historyText, normalizeHistory, addSnapshot, recordPublish, boardSnapText, historyMessage, snapMonth, snapPath, valueAt, formatCheck, projectionCheck, scoringCheck, calculateFantasyPoints, valueCheck, extractRankings, replaceRankings, validateRankings, syncOrder, rebasePlan, rebaseBuild, snapshotOf: (csv, bid) => rankingSnapshot(loadPlayers(csv, boardById(bid) || ACTIVE_BOARD)), diagnostics: () => DIAG.slice() };   // helpers for the scheduled snapshot and tests
   // Ranking sets, read only (tests and the console): the registry, the board loaded, the league's board, the Rankings board,
   // and the automatic pick for any Custom format fields (e.g. SPM.boards({ qb: "1", tep: 0 }))
   SPM.boards = f => ({ boards: BOARDS.map(b => ({ id: b.id, label: b.label, tierScope: b.tierScope, fmt: { ...b.fmt } })), active: ACTIVE_BOARD.id,

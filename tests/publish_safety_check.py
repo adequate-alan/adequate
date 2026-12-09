@@ -10,7 +10,8 @@ Checks:
  3. Offline right after the branch moved: "not confirmed", edits kept; the next publish finds the commit landed and adds
     no second commit and no duplicate history entries.
  4. Three-way conflict: someone else published a different value for a field edited here → stopped, nothing written,
-    edits kept; the same conflict is still caught after a reload (the edit's base is saved with it).
+    edits kept; the same conflict is still caught after a reload (the edit's base is saved with it). Since Dec 9 the
+    stop shows the conflict for a choice (tests/reconcile_check.py covers the choice and what is published after it).
  5. 401 (expired token): message, edits kept, token removed from storage. 403 (no write access): message, token kept.
     Rate limit: its own message. Timeout / no connection: message, edits kept, nothing written.
  6. A malformed history file on GitHub stops the publish (nothing written).
@@ -189,9 +190,10 @@ with sync_playwright() as p:
         repo.commit_file("index.html", html[:m.start(2)] + out.getvalue().rstrip("\n").encode() + html[m.end(2):], "Rankings edit by @someone (1 player)")
         head0 = repo.head
         pg.evaluate(f"() => localStorage.setItem('spm_editor_token', '{TOKEN}')"); pg.reload(); pg.wait_for_selector("#rank-body tr.player"); pg.wait_for_timeout(1500)
-        msg = publish(pg)
-        ok(msg.startswith("Publish stopped") and nm in msg and repo.head == head0 and local_edits(pg),
-           f"Conflict after a reload: stopped, names {nm}, nothing written, edits kept ({msg[:110]!r})")
+        # since Dec 9 the stopped publish shows the conflict for a choice (tests/reconcile_check.py) instead of only refusing
+        clear_toast(pg); pg.click("#eb-publish"); pg.wait_for_selector("#rebase-dialog[open]", timeout=30000); msg = pg.inner_text("#rebase-dialog")
+        ok("Nothing was published" in msg and nm in msg and repo.head == head0 and local_edits(pg) and not pg.is_enabled("#rebase-confirm"),
+           f"Conflict after a reload: stopped, names {nm}, nothing written, edits kept, nothing chosen for him ({msg[:110]!r})")
         h, rows = csv_rows(repo)
         ok(next(r for r in rows if r[h.index("player")] == nm)[h.index("value")] == str(v + 99 if nv > v else v - 99), "Conflict: the other editor's published value is untouched")
         pg.context.close()
