@@ -1801,6 +1801,27 @@ body.editing #panel-rankings td.val { min-width: 330px; }
 .verdict h2.win-A::before, .verdict h2.win-B::before { background: var(--text-secondary); }
 .verdict h2.fair::before { box-shadow: inset 0 0 0 2px var(--text-muted); }
 .verdict-main { min-width: 0; }
+.tc-sticky { display: none; }
+@media (max-width: 560px) {
+  .tc-sticky:not([hidden]) {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 10px; row-gap: 1px; position: fixed; left: 8px; right: 8px; bottom: max(8px, env(safe-area-inset-bottom)); z-index: 29;
+    min-height: 48px; padding: 8px 14px; border-radius: var(--radius); border: 1px solid var(--border-strong); background: var(--surface-2); color: var(--cream);
+    font: inherit; text-align: left; cursor: pointer; box-shadow: 0 16px 36px -14px var(--shadow-color);
+  }
+  .tcs-t { grid-column: 1; font-weight: 780; font-size: 0.92rem; line-height: 1.2; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  .tcs-g { grid-column: 1; font-size: 0.78rem; color: var(--ink-2); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tcs-g:empty { display: none; }
+  .tcs-go { grid-column: 2; grid-row: 1 / span 2; font-size: 0.72rem; font-weight: 650; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-muted); white-space: nowrap; }
+  #panel-trade:has(.tc-sticky:not([hidden])) { padding-bottom: 84px; }
+  /* The toast sits above the bar, but only while the bar is really on screen: not on another tab, and not under an
+     open dialog (the player drawer covers the bar, so the toast keeps its usual place there). (Alan, Dec 8) */
+  body:has(#panel-trade:not([hidden]) .tc-sticky:not([hidden])):not(:has(dialog[open])) .toast { bottom: calc(max(8px, env(safe-area-inset-bottom, 0px)) + var(--tcs-h, 54px) + 8px); }
+  /* It never covers what you're typing into: gone while a search's results are open, and on a screen the on-screen
+     keyboard has shortened (Android resizes the page; iOS draws the keyboard over a fixed bar). */
+  #panel-trade:has(.results:not([hidden])) .tc-sticky { display: none; }
+  #tc-verdict { scroll-margin-top: 110px; }
+}
+@media (max-width: 560px) and (max-height: 430px) { .tc-sticky:not([hidden]) { display: none; } }
 .verdict-gap { color: var(--ink-2); margin: 6px 0 0; font-size: 0.98rem; font-variant-numeric: tabular-nums; }
 .verdict-gap b { color: var(--cream); font-weight: 750; }
 .verdict-sub { color: var(--muted); margin: 4px 0 0; font-size: 0.86rem; max-width: 70ch; }
@@ -6028,7 +6049,8 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       </div>
     </div>
 
-    <div class="verdict" aria-live="polite">
+    <button class="tc-sticky" id="tc-sticky" type="button" hidden aria-label="Show the full verdict"><span class="tcs-t" id="tc-sticky-t"></span><span class="tcs-g" id="tc-sticky-g"></span><span class="tcs-go" aria-hidden="true">Details ↓</span></button>
+    <div class="verdict" id="tc-verdict" aria-live="polite">
       <div class="verdict-top">
         <div class="verdict-main">
           <div class="three-verdicts" id="three-verdicts" hidden></div>
@@ -9486,7 +9508,18 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       <p class="pp-note">AM is the verdict above. Market lines put FantasyCalc and Flock on AM's value scale (one scale factor for both, so the market's own price ratios are kept: FantasyCalc's trade values, and Flock's rank priced on FantasyCalc's curve as a Flock-implied market value; the consensus weights them FantasyCalc 60 / Flock 40 by default, then by format match and freshness), with the same package adjustment; they are never mixed into AM's number. A source reads the trade only when it prices every player in it; with one source complete, that source alone is the market line.${small ? ` Small values: every gap is measured against an average starter's value (${fmt(VF)}), like the AM verdict.` : ""} ${esc(mkFresh(all.srcs))} ${mkCredit(all.srcs)}</p></div></details>`;
     el.hidden = false;
   }
+  /* Phones: the verdict in a slim bar at the bottom while the verdict card is off screen (Alan, Dec 8, audit H5: at
+     390px the card starts ~1,300px below the search boxes, so every add meant scrolling down and back). It shows once
+     both sides have a player, repeats the card's own headline and deciding gap in neutral type, and a tap goes to
+     the card. Two-team trades only; never above 560px (CSS). */
+  function tcStickySync() {
+    const bar = $("tc-sticky"), k = TC_UI.stick, on = !!k && !TC3.on && sides.A.length > 0 && sides.B.length > 0 && !TC_UI.verdictSeen;
+    if (on) { $("tc-sticky-t").textContent = k.title; $("tc-sticky-g").textContent = k.gap; }
+    bar.hidden = !on;
+    if (on && bar.offsetHeight) document.documentElement.style.setProperty("--tcs-h", bar.offsetHeight + "px");   // a two-line headline makes a taller bar: the toast clears it
+  }
   function renderTrade() {
+    TC_UI.stick = null; queueMicrotask(tcStickySync);
     tradeStale = false;
     const three = TC3.on;
     document.querySelector(".trade-grid").classList.toggle("three", three);
@@ -9574,6 +9607,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     gapLine.innerHTML = valueGapHtml(res, vr, fair, pct, forWhom) + approx;
     gapLine.hidden = false;
     sub.textContent = advice;
+    TC_UI.stick = { title: head.title, gap: split || sens ? "" : fair ? pct + " apart" : pct + " more for " + forWhom(vAhead) };
 
     // League mode with both teams: the Roster Impact lens (no winner) next to the value verdict
     const ctx = TC_UI.ctx;
@@ -9938,6 +9972,11 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   }
 
   $("balance-btn").addEventListener("click", () => { TC_UI.balance = !TC_UI.balance; renderTrade(); });
+  if ("IntersectionObserver" in window) new IntersectionObserver(es => { TC_UI.verdictSeen = es[es.length - 1].isIntersecting; tcStickySync(); }, { rootMargin: "0px 0px -64px 0px" }).observe($("tc-verdict"));
+  $("tc-sticky").addEventListener("click", () => {
+    $("tc-verdict").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+    const h = $("verdict-title"); h.setAttribute("tabindex", "-1"); h.focus({ preventScroll: true });
+  });
   $("tc-lens").addEventListener("click", e => { const b = e.target.closest("[data-lens]"); if (b) { TC_UI.lens = b.dataset.lens; renderTrade(); } });
   $("balance-list").addEventListener("click", e => {
     const b = e.target.closest("button[data-ids]"); if (!b) return;
