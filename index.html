@@ -2118,7 +2118,7 @@ button.rs-card:focus-visible { outline: 2px solid var(--focus-ring); outline-off
 #league-body .pr-item.mine > .pr-row:hover, #league-body .pr-item.mine.open > .pr-row { background: color-mix(in srgb, var(--mine-accent) 10%, var(--row-hover)); }
 #league-body .pr-item.mine .pr-name .owner.mine { color: var(--mine-text); }
 #league-body .pr-stars .face[data-player]:hover { position: relative; z-index: 1; }
-#league-body .lg-toolbar .method-note { font-size: 0.74rem; color: color-mix(in srgb, var(--muted) 85%, transparent); }
+#league-body .lg-toolbar .method-note { font-size: 0.74rem; color: var(--text-muted); }   /* H12 (Dec 8): no alpha on muted text (3.66:1 in light) */
 
 .tf-second { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
 .tf-second .select { flex: 1 1 auto; min-width: 0; }
@@ -2301,6 +2301,7 @@ input[type="checkbox"]:disabled:checked { background-color: var(--disabled-borde
 .own-tag .own-by { font-weight: 500; margin-right: 4px; opacity: 0.8; }
 .own-tag.mine { color: var(--mine-text); font-weight: 750; }
 .own-tag.fa { color: color-mix(in srgb, var(--rb) 60%, var(--muted)); }
+.own-tag.fa.out, #rank-body .own-tag.fa.out { color: var(--text-muted); opacity: 1; }
 .own-tag.inline { display: inline; margin-top: 0; }
 #rank-body .own-tag { font-size: 0.57rem; margin-top: 2px; }
 #rank-body .own-tag:not(.mine):not(.fa) { opacity: 0.6; }
@@ -3040,7 +3041,7 @@ th.fa-proj { text-align: right; }
 .ro-row.inactive td.ro-num { color: var(--text-muted); }
 .ro-slot { width: 52px; padding-left: 10px !important; }
 .ro-sl { display: inline-flex; align-items: center; justify-content: center; min-width: 40px; height: 22px; padding: 0 5px; border-radius: 4px; font-size: 0.62rem; font-weight: 800; letter-spacing: 0.06em;
-  color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); box-shadow: inset 2px 0 0 var(--c); }
+  color: color-mix(in srgb, var(--c) 84%, var(--text-strong)); background: color-mix(in srgb, var(--c) 14%, transparent); box-shadow: inset 2px 0 0 var(--c); }   /* H12: the slot color as text reached 3.87:1 (FLEX, light); mixed toward the strong text color it clears 4.5:1, the edge and tint keep the pure color */
 .ro-row.bn .ro-sl, .ro-row.inactive .ro-sl { --c: var(--muted) !important; box-shadow: none; background: color-mix(in srgb, var(--muted) 10%, transparent); }
 .ro-pl .pl-cell { gap: 10px; }
 .ro-pl .face.sm { width: 30px; height: 30px; }
@@ -3575,7 +3576,7 @@ td.ro-num:last-child, th.ro-num:last-child { padding-right: 14px; }
 .pr-pos-label { width: 58px; font-size: 0.6rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
 .pr-pos .pos { min-width: 34px; height: 19px; font-size: 0.64rem; }
 .pr-place { font-size: 0.8rem; font-weight: 750; color: var(--text-strong); font-variant-numeric: tabular-nums; }
-.pr-pos-label { color: color-mix(in srgb, var(--muted) 85%, transparent); }
+.pr-pos-label { color: var(--text-muted); }   /* H12: was muted at 85% (3.84 light / 4.14 dark) */
 .pr-stars { display: flex; justify-content: flex-end; min-width: 0; }
 .pr-star-faces { display: flex; flex: none; }
 .pr-star-names { display: none; }
@@ -3917,6 +3918,7 @@ th.mk-col, td.mk-col { text-align: left; min-width: 0; }
 .tw-eyebrow { font-size: 0.6rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
 .tw-grade { font-size: 0.68rem; font-weight: 700; letter-spacing: 0.02em; padding: 2px 9px; border-radius: 999px; color: var(--tw); background: color-mix(in srgb, var(--tw) 12%, transparent); }
 .tw-card.neutral .tw-grade { color: var(--text-secondary); }
+.tw-card.good .tw-grade { color: var(--rb-text); } .tw-card.tough .tw-grade { color: var(--qb-text); }   /* H12: the 75% / 70% edge color as text was 2.96:1 (light); the text tokens at full strength, tint and edge unchanged */
 .tw-game { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin: 6px 0 12px; font-size: 0.84rem; color: var(--ink-2); }
 .tw-game b { font-size: 1.15rem; font-weight: 780; color: var(--cream); letter-spacing: -0.01em; }
 .tw-stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px 16px; padding-top: 12px; border-top: 1px solid var(--line-soft); }
@@ -4136,7 +4138,7 @@ th.mk-col, td.mk-col { text-align: left; min-width: 0; }
 .inj-ov { all: unset; cursor: pointer; margin-left: 6px; padding: 1px 6px; border: 1px dashed var(--line); border-radius: 4px; font-size: 0.58rem; font-weight: 650; letter-spacing: 0.04em; color: var(--muted); white-space: nowrap; }
 .inj-ov:hover { color: var(--ink); border-color: var(--focus-line); }
 .inj-ov:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
-.inj-star { color: color-mix(in srgb, var(--st-dnp) 75%, var(--muted)); font-weight: 800; margin-left: 1px; cursor: help; }
+.inj-star { color: var(--st-dnp-text); font-weight: 800; margin-left: 1px; cursor: help; }
 .inj-note { display: block; margin-top: 2px; font-size: 0.68rem; color: var(--muted); white-space: normal; }
 .wk-sum .inj-note { text-align: right; }
 .inj-tag { display: inline-block; padding: 1px 5px; border-radius: 4px; font-size: 0.6rem; font-weight: 750; letter-spacing: 0.04em; text-transform: uppercase;
@@ -7466,9 +7468,10 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     return m ? `<span class="pl-team pl-tm" title="${esc(m.name)}"><img src="${m.logo}" alt="" loading="lazy" decoding="async" onerror="this.parentNode.classList.add('nologo')"><span class="tm-abbr">${esc(team)}</span></span>` : nflTag(team); };
   // Fantasy owner: a separate pill ("Owned by X" / "My team" / "Free agent"), never styled like an NFL team.
   // o = a league team, or "fa"/null for a free agent. cls: "" (its own line under the name) or "inline" (inside a second line).
-  function ownPill(o, cls = "", nameOf = t => t.name) {
+  function ownPill(o, cls = "", nameOf = t => t.name, out = false) {
     const c = "own-tag" + (cls ? " " + cls : "");
-    if (!o || o === "fa") return `<span class="${c} fa">Free agent</span>`;
+    // M16 (Dec 8): green reads as an opportunity; a free agent who is Out for season gets the neutral owner color (display only)
+    if (!o || o === "fa") return `<span class="${c} fa${out ? " out" : ""}">Free agent</span>`;
     if (o.mine) return `<span class="${c} mine">My team</span>`;
     const shown = nameOf(o);   // the full name stays one tap away when a phone row truncates it (Alan, Oct 12)
     const mgr = shown !== o.name ? shown : o.manager && o.manager !== o.name ? o.manager : "";
@@ -7478,7 +7481,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   // used the manager's username until then). The manager stays in the tooltip.
   function ownerTag(p, cls = "") {
     if (!LG.active || !p.sleeperId) return "";
-    return ownPill(LG.ownerOf.get(p.id), cls);
+    return ownPill(LG.ownerOf.get(p.id), cls, undefined, Number(p.tier) >= 90);
   }
   function ownerMatch(p) {
     if (!LG.active || LG.ownerFilter === "all") return true;
