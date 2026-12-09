@@ -170,7 +170,7 @@ with sync_playwright() as p:
     pg.keyboard.press("Escape"); pg.wait_for_timeout(400)
     # Compare: a cut-short game inside the last three adds a "completed games" row, and the summary reads recent scoring from it
     pg.evaluate("sid => document.querySelector(`#myteam-body .pl-link[data-player='${sid}']`).click()", CASES["short"]["sid"]); pg.wait_for_timeout(1200)
-    pg.click("[data-pp-tab=compare]"); pg.wait_for_timeout(600)
+    pg.evaluate("() => document.querySelector('#player-body [data-pp-tab=compare]').click()"); pg.wait_for_timeout(600)
     pg.fill("#pm-pick", CASES["noise"]["name"].split()[-1]); pg.wait_for_timeout(500)
     pg.locator(f".pm-pick-list button:has-text('{CASES['noise']['name']}')").first.click(); pg.wait_for_timeout(1000)
     cm = pg.evaluate("""() => { const rows = [...document.querySelectorAll('.cmp-table tr')].map(r => [...r.children].map(c => c.textContent.trim()));
@@ -210,7 +210,7 @@ with sync_playwright() as p:
     pg.click("#tab-rankings"); pg.wait_for_timeout(800)
     pg.evaluate("i => document.querySelectorAll('#rank-body [data-player]')[i].click()", 5); pg.wait_for_timeout(1200)
     a_name = pg.evaluate("() => document.getElementById('pm-name').textContent")
-    pg.click("[data-pp-tab=compare]"); pg.wait_for_timeout(600)
+    pg.evaluate("() => document.querySelector('#player-body [data-pp-tab=compare]').click()"); pg.wait_for_timeout(600)
     st = pg.evaluate("() => ({ banner: !document.getElementById('cmp-banner').hidden, pick: !!document.querySelector('#pm-pick'), circles: document.querySelectorAll('#rank-body .cmp-pick, #rank-body [data-cmp-pick]').length })")
     ok(st["banner"] and st["pick"], f"Board drawer: the Compare tab opens the search and board pick mode (banner {st['banner']}, picks {st['circles']})")
     b_name = pg.evaluate("i => document.querySelectorAll('#rank-body [data-player]')[i].closest('tr').querySelector('.pl-name').textContent", 9)

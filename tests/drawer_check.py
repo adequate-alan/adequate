@@ -35,13 +35,17 @@ with sync_playwright() as p:
         first = pg.evaluate(NAME, 20); pg.evaluate(CLICK, 20); pg.wait_for_timeout(1500)
         s = pg.evaluate(STATE)
         ok(s["open"] and s["drawer"] and not s["modal"] and not s["locked"], f"{vw}px: opens as a non-modal drawer, page not scroll-locked")
-        ok(440 <= s["w"] <= 520 and abs(s["x"] + s["w"] - vw) < 2 and s["h"] >= 899, f"{vw}px: drawer {s['w']:.0f}px wide, full height, on the right edge")
-        ok(s["y"] == 600 and s["name"] == first and s["cur"] == [first], f"{vw}px: board scroll kept (600 -> {s['y']}), {first} highlighted on the board")
+        top = pg.evaluate("Math.round(document.getElementById('player-modal').getBoundingClientRect().top)")   # from 1280px it starts under the header (H11)
+        ok(440 <= s["w"] <= 520 and abs(s["x"] + s["w"] - vw) < 2 and s["h"] + top >= 899 and (top > 0) == (vw >= 1280), f"{vw}px: drawer {s['w']:.0f}px wide, to the bottom of the window, on the right edge")
+        # from 1280px the board narrows beside the drawer (H11): the row keeps its place on screen, which can take a few px of scroll
+        rowY = "n => Math.round([...document.querySelectorAll('#rank-body tr.player')].find(r => r.querySelector('.pl-name').textContent === n).getBoundingClientRect().top)"
+        y0 = s["y"]; r0 = pg.evaluate(rowY, first)
+        ok((s["y"] == 600 or vw >= 1280) and s["name"] == first and s["cur"] == [first], f"{vw}px: board scroll kept (600 -> {s['y']}), {first} highlighted on the board")
         second = pg.evaluate(NAME, 24); pg.evaluate(CLICK, 24); pg.wait_for_timeout(600)
         s = pg.evaluate(STATE)
-        ok(s["open"] and s["name"] == second and first in s["back"] and s["y"] == 600 and s["cur"] == [second], f"{vw}px: clicking {second} on the board swaps the drawer in place (back to {first})")
+        ok(s["open"] and s["name"] == second and first in s["back"] and s["y"] == y0 and pg.evaluate(rowY, first) == r0 and s["cur"] == [second], f"{vw}px: clicking {second} on the board swaps the drawer in place (back to {first})")
         pg.mouse.move(100, 500); pg.mouse.wheel(0, 500); pg.wait_for_timeout(400)
-        ok(pg.evaluate("scrollY") > 600 and pg.evaluate(STATE)["open"], f"{vw}px: the board still scrolls with the drawer open")
+        ok(pg.evaluate("scrollY") > y0 and pg.evaluate(STATE)["open"], f"{vw}px: the board still scrolls with the drawer open")
         if vw == 1440:
             # Weekly points chart (Alan, Oct 5): week + opponent labels, summary, avg line, BYE/OUT instead of 0.0,
             # projected weeks drawn differently from finals
@@ -121,110 +125,106 @@ with sync_playwright() as p:
         pg.click("[data-pp-tab=log]"); pg.wait_for_timeout(400)
         ok(pg.locator(".gl-table .inj-tag").count() >= 1 and "injury-shortened" in pg.inner_text(".gl-table tfoot"), "Injury context: Game Log tags the game and the footer counts it")
     pg.close()
-    # Section tab row (Alan, Nov 14): ten sections never fit the drawer and a regular mouse couldn't scroll the row, so
-    # reaching Practice Report meant clicking the last visible tab again and again. The wheel, a drag and the chevrons
-    # now scroll it; scrolling never selects a section; any section is one click away.
-    BAR = """() => { const b = document.querySelector('#player-body .pp-tabwrap > .pp-tabs'), w = b.parentElement, br = b.getBoundingClientRect();
-      const vis = c => { const e = w.querySelector('.pp-tabnav.' + c), cs = getComputedStyle(e); return cs.visibility === 'visible' && cs.opacity !== '0'; };
-      const sc = document.querySelector('#player-modal .pm-panel'), on = b.querySelector('[aria-selected=true]'), or = on.getBoundingClientRect(), f = document.activeElement, fr = f.getBoundingClientRect();
-      const L = w.classList.contains('more-l'), R = w.classList.contains('more-r'), lo = br.left + (L ? 52 : 0) - 1, hi = br.right - (R ? 52 : 0) + 1;
-      return { left: Math.round(b.scrollLeft), max: Math.round(b.scrollWidth - b.clientWidth), L, R, tab: on.dataset.ppTab, panel: Math.round(sc.scrollTop), page: Math.round(scrollY),
-        onIn: or.left >= lo && or.right <= hi, focus: f.dataset.ppTab || '', focusIn: fr.left >= lo && fr.right <= hi,
-        shown: [vis('l'), vis('r')], tabs: [...b.querySelectorAll('[role=tab]')].map(t => t.textContent.trim()), navTab: [...w.querySelectorAll('.pp-tabnav')].map(e => e.tabIndex),
-        selected: b.querySelectorAll('[aria-selected=true]').length, cx: br.left + br.width / 2, cy: br.top + br.height / 2 }; }"""
+    # Section row (Alan, Dec 8, audit H11; replaces the Nov 14 scrolling row and its wheel / drag / chevron checks): the
+    # drawer shows four leading sections and More at every width, nothing is hidden past an edge, and from 1280px the
+    # Rankings board sits beside the drawer instead of under it.
+    BAR = """() => { const b = document.querySelector('#player-body .pp-tabs'), m = document.getElementById('player-modal').getBoundingClientRect();
+      const sheet = document.querySelector('#player-body .pp-sheet'), scrim = document.querySelector('#player-body .pp-sheet-scrim'), more = b.querySelector('[data-pp-more]');
+      const sr = sheet.getBoundingClientRect(), mr = more.getBoundingClientRect(), f = document.activeElement, on = b.querySelector('[aria-selected=true]');
+      return { row: [...b.querySelectorAll('[role=tab]')].map(t => t.textContent.trim()), menu: [...sheet.querySelectorAll('[data-pp-tab]')].map(t => t.textContent.trim()),
+        over: b.scrollWidth - b.clientWidth, inside: [...b.querySelectorAll('button')].every(x => { const r = x.getBoundingClientRect(); return r.left >= m.left && r.right <= m.right + 0.5; }),
+        wrap: !!document.querySelector('#player-body .pp-tabwrap, #player-body .pp-tabnav'), tab: on ? on.dataset.ppTab : '', open: !sheet.hidden,
+        sheetIn: sr.left >= m.left && sr.right <= m.right + 0.5 && sr.top >= mr.bottom && sr.bottom <= innerHeight, scrimBg: getComputedStyle(scrim).backgroundColor,
+        more: more.textContent.trim(), morePressed: more.getAttribute('aria-pressed'), moreLabel: more.getAttribute('aria-label'), moreExp: more.getAttribute('aria-expanded'),
+        current: [...sheet.querySelectorAll('[aria-current=true]')].map(t => t.textContent.trim()), focus: f.dataset.ppTab || f.id || '', focusMore: f === more,
+        name: document.getElementById('pm-name').textContent, drawer: document.getElementById('player-modal').open, page: Math.round(scrollY) }; }"""
+    SIDE = """() => { const m = document.getElementById('player-modal').getBoundingClientRect(), main = document.querySelector('main.wrap').getBoundingClientRect();
+      const mast = document.querySelector('.masthead').getBoundingClientRect(), rail = document.getElementById('rk-rail'), open = document.getElementById('player-modal').open;
+      const rows = [...document.querySelectorAll('#rank-body tr.player')], vis = rows.find(r => r.getBoundingClientRect().top > mast.bottom + 60), val = vis.querySelector('td:last-child').getBoundingClientRect();
+      const hit = (a, b) => a.left < b.right - 1 && a.right > b.left + 1 && a.top < b.bottom - 1 && a.bottom > b.top + 1;
+      const covered = !open ? [] : [...document.querySelectorAll('a[href], button, input, select, [tabindex]')].filter(e => !e.closest('#player-modal') && e.tabIndex >= 0 && !e.disabled && e.getClientRects().length
+        && getComputedStyle(e).visibility === 'visible' && hit(e.getBoundingClientRect(), m)).map(e => e.id || e.className || e.tagName);
+      return { side: document.body.classList.contains('pp-side'), mainR: Math.round(main.right), mainW: Math.round(main.width), drawerL: Math.round(m.left), drawerT: Math.round(m.top), drawerW: Math.round(m.width),
+        mastB: Math.round(mast.bottom), valR: Math.round(val.right), rail: rail ? getComputedStyle(rail).display : 'none', sw: document.documentElement.scrollWidth, iw: innerWidth,
+        covered, row: vis.querySelector('.pl-name').textContent, rowY: Math.round(vis.getBoundingClientRect().top), cols: vis.querySelectorAll('td').length,
+        trans: getComputedStyle(document.querySelector('main.wrap')).transitionDuration }; }"""
     ALL = ["Overview", "Game Log", "Schedule", "Stats", "Fantasy Performance", "Ranking History", "Trade Value", "Depth Chart", "Practice Report", "Compare"]
-    for vw, theme in ((1440, "dark"), (1024, "light"), (900, "dark")):
+    LEAD = ["Overview", "Game Log", "Schedule", "Trade Value"]
+    for vw, theme in ((1440, "dark"), (1280, "light"), (1024, "light"), (900, "dark")):
         pg = br.new_page(viewport={"width": vw, "height": 900}); pg.on("pageerror", lambda e: errs.append(str(e)))
         pg.route(re.compile(r"https://(sleepercdn\.com|a\.espncdn\.com|api\.sleeper\.app|api\.github\.com)/.*"), lambda r: r.abort())
         pg.add_init_script(f"try {{ localStorage.setItem('spm_theme', '{theme}'); }} catch (e) {{}}")
         pg.goto(URL); pg.wait_for_timeout(3500)
-        pg.evaluate(CLICK, 5); pg.wait_for_timeout(1500)
+        pg.evaluate("window.scrollTo(0, 500)"); pg.wait_for_timeout(200)
         T = f"Tabs {vw}px {theme}: "
-        s = pg.evaluate(BAR)
-        ok(s["tabs"] == ALL and s["max"] > 100, T + f"all ten sections are in the row, which is wider than the drawer by {s['max']}px")
-        ok(s["tab"] == "overview" and s["left"] == 0 and s["R"] and not s["L"] and s["shown"] == [False, True], T + "at the start only the right chevron shows")
-        ok(s["navTab"] == [-1, -1] and pg.locator("#player-body [role=tablist] .pp-tabnav").count() == 0, T + "the chevrons are outside the tablist and the keyboard's tab order")
-        # mouse wheel over the row scrolls it sideways, to the end, without selecting anything or moving the page
-        pg.mouse.move(s["cx"], s["cy"]); pg.wait_for_timeout(400)
-        pg.mouse.wheel(0, 120); pg.wait_for_timeout(150)
+        before = pg.evaluate(SIDE)
+        pg.evaluate(CLICK, 12); pg.wait_for_timeout(1500)
+        s = pg.evaluate(BAR); d = pg.evaluate(SIDE)
+        ok(s["row"] == LEAD and s["more"] == "More" and sorted(s["row"] + s["menu"]) == sorted(ALL), T + f"four leading sections and More, the other six in its menu ({s['row']} + {len(s['menu'])})")
+        ok(s["over"] <= 1 and s["inside"] and not s["wrap"], T + f"the row fits the {d['drawerW']}px drawer: nothing to scroll, no chevrons")
+        ok(s["tab"] == "overview" and s["morePressed"] == "false" and not s["open"], T + "Overview is selected, More is closed and not marked")
+        if vw >= 1280:
+            ok(d["side"] and d["mainR"] <= d["drawerL"] and d["valR"] <= d["drawerL"] and d["sw"] <= d["iw"], T + f"the board sits beside the drawer (board ends at {d['mainR']}, drawer starts at {d['drawerL']}), Value column in view, no sideways scroll")
+            ok(d["rail"] == "none" and d["covered"] == [], T + f"the summary rail is hidden and no control that takes keyboard focus is under the drawer ({d['covered'][:3]})")
+            ok(d["drawerT"] == d["mastB"], T + f"the drawer starts under the header ({d['drawerT']}px), so the league chip stays clear")
+            ok(d["cols"] == before["cols"] and d["row"] == before["row"] and abs(d["rowY"] - before["rowY"]) <= 1, T + f"the same row stays where it was ({before['row']}: {before['rowY']} -> {d['rowY']}px), with every column")
+            ok(d["trans"] in ("0s", ""), T + "the board changes width at once, no animation")
+        else:
+            ok(not d["side"] and d["mainW"] == before["mainW"] and d["drawerT"] == 0, T + "under 1280px the board keeps its width and the drawer lies over it, as before")
+        # More opens a menu inside the drawer, with no scrim over the board; Escape closes only the menu
+        pg.click("#player-body [data-pp-more]"); pg.wait_for_timeout(350)
         a = pg.evaluate(BAR)
-        ok(0 < a["left"] < a["max"] and a["L"] and a["R"] and a["tab"] == "overview", T + f"one wheel notch scrolls the row ({a['left']}px), both chevrons show, Overview stays selected")
-        for _ in range(8): pg.mouse.wheel(0, 120); pg.wait_for_timeout(60)
+        ok(a["open"] and a["moreExp"] == "true" and a["sheetIn"] and a["scrimBg"] in ("rgba(0, 0, 0, 0)", "transparent"), T + "More opens a menu under the button, inside the drawer, with no scrim")
+        ok(a["focus"] == "stats", T + f"the menu takes the focus on its first section ({a['focus']})")
+        pg.keyboard.press("ArrowDown"); pg.keyboard.press("ArrowDown"); pg.wait_for_timeout(100)
+        ok(pg.evaluate(BAR)["focus"] == "history", T + "arrow keys walk the menu")
+        pg.keyboard.press("Escape"); pg.wait_for_timeout(300)
         a = pg.evaluate(BAR)
-        ok(a["left"] == a["max"] and a["L"] and not a["R"], T + "the wheel reaches the end: only the left chevron shows")
-        ok(a["tab"] == "overview" and a["selected"] == 1 and a["panel"] == 0 and a["page"] == s["page"], T + "scrolling the row selected nothing and moved neither the drawer nor the page")
-        # at the end the wheel is handed back (after the spin that got there has stopped): the drawer scrolls
-        pg.wait_for_timeout(600); pg.mouse.wheel(0, 240); pg.wait_for_timeout(250)
-        b = pg.evaluate(BAR)
-        ok(b["panel"] > 0 and b["left"] == b["max"], T + f"at the row's end the wheel scrolls the drawer again ({b['panel']}px)")
-        pg.evaluate("document.querySelector('#player-modal .pm-panel').scrollTop = 0"); pg.wait_for_timeout(400)
-        # one click from Overview to Practice Report, and the row doesn't jump back
-        pg.click("#player-body [data-pp-tab=practice]"); pg.wait_for_timeout(500)
+        ok(not a["open"] and a["drawer"] and a["focusMore"] and a["tab"] == "overview", T + "Escape closes the menu only: the drawer stays, the focus returns to More, nothing was selected")
+        # Overview to Practice Report is two clicks, and More says which section is open
+        pg.click("#player-body [data-pp-more]"); pg.wait_for_timeout(300); pg.click("#player-body .pp-sheet [data-pp-tab=practice]"); pg.wait_for_timeout(500)
         c = pg.evaluate(BAR)
-        ok(c["tab"] == "practice" and c["onIn"], T + "Overview to Practice Report is one click after scrolling")
-        ok(abs(c["left"] - c["max"]) <= 60, T + f"selecting it keeps the row where it was ({a['left']} -> {c['left']}), not back at the start")
-        pg.click("#player-body [data-pp-tab=compare]"); pg.wait_for_timeout(500)
-        c = pg.evaluate(BAR)
-        ok(c["tab"] == "compare" and c["onIn"] and c["left"] == c["max"], T + "Compare, the last section, is selected and fully in view")
-        # wheel up scrolls back; at the start it's handed back too
-        pg.mouse.move(c["cx"], c["cy"]); pg.wait_for_timeout(400)
-        for _ in range(10): pg.mouse.wheel(0, -120); pg.wait_for_timeout(60)
-        d = pg.evaluate(BAR)
-        ok(d["left"] == 0 and d["tab"] == "compare" and not d["L"] and d["R"], T + "wheeling back reaches the start with Compare still selected")
-        # the chevron pages the row without selecting
-        pg.click("#player-body .pp-tabnav.r"); pg.wait_for_timeout(700)
+        ok(c["tab"] == "" and not c["open"] and c["morePressed"] == "true" and "Practice" in c["more"] and "Practice Report" in c["moreLabel"], T + f"Practice Report is two clicks away and More names it ('{c['more']}', {c['moreLabel']})")
+        ok(c["over"] <= 1 and c["inside"] and c["focusMore"], T + "the row still fits with the section's name on More, and the focus is on it")
+        ok(pg.evaluate("(() => { const p = document.getElementById('pp-panel'), l = document.getElementById(p.getAttribute('aria-labelledby')); return !!l && l.id === 'pp-tab-more' && p.textContent.trim().length > 20; })()"), T + "the section's panel is shown and labelled by More")
+        pg.click("#player-body [data-pp-more]"); pg.wait_for_timeout(300)
+        c2 = pg.evaluate(BAR)
+        ok(c2["current"] == ["Practice Report"] and c2["focus"] == "practice", T + "reopened, the menu marks Practice Report as the open section and starts there")
+        pg.keyboard.press("Escape"); pg.wait_for_timeout(250)
+        # another player from the board keeps the section
+        other = pg.evaluate(NAME, 14); pg.evaluate(CLICK, 14); pg.wait_for_timeout(700)
         e = pg.evaluate(BAR)
-        ok(e["left"] > 100 and e["tab"] == "compare" and e["L"], T + f"the right chevron pages the row ({e['left']}px) and selects nothing")
-        e1 = e["left"]
-        while e["L"]:
-            pg.click("#player-body .pp-tabnav.l"); pg.wait_for_timeout(700); e = pg.evaluate(BAR)
-        pg.wait_for_timeout(300); e = pg.evaluate(BAR)
-        ok(e["left"] == 0 and e["tab"] == "compare" and e["shown"] == [False, True], T + f"the left chevron pages back ({e1} -> 0) and then hides")
-        # a mouse drag pans the row and its release selects nothing; a plain click still selects
-        box = pg.locator("#player-body [data-pp-tab=schedule]").bounding_box(); x0, y0 = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
-        pg.mouse.move(x0, y0); pg.mouse.down(); pg.mouse.move(x0 - 60, y0, steps=4); pg.mouse.move(x0 - 150, y0 + 3, steps=6)
-        mid = pg.evaluate("document.querySelector('#player-body .pp-tabs').classList.contains('dragging')")
-        pg.mouse.up(); pg.wait_for_timeout(300)
+        ok(e["name"] == other and "Practice" in e["more"] and e["morePressed"] == "true", T + f"switching to {other} keeps Practice Report open")
+        pg.click("#player-body [data-pp-tab=value]"); pg.wait_for_timeout(500)
         g = pg.evaluate(BAR)
-        ok(mid and 140 <= g["left"] <= 160 and g["tab"] == "compare", T + f"dragging the row pans it ({g['left']}px) and doesn't select the tab under the pointer")
-        ok(not pg.evaluate("document.querySelector('#player-body .pp-tabs').classList.contains('dragging')"), T + "the drag ends on release")
-        pg.click("#player-body [data-pp-tab=stats]"); pg.wait_for_timeout(500)
-        g2 = pg.evaluate(BAR)
-        ok(g2["tab"] == "stats" and g2["onIn"], T + "a plain click after a drag selects as usual")
-        box = pg.locator("#player-body [data-pp-tab=perf]").bounding_box(); x0, y0 = box["x"] + 6, box["y"] + box["height"] / 2
-        pg.mouse.move(x0, y0); pg.mouse.down(); pg.mouse.move(x0 + 3, y0); pg.mouse.up(); pg.wait_for_timeout(500)
-        ok(pg.evaluate(BAR)["tab"] == "perf", T + "a press that moves under 5px is still a click")
-        # keyboard: arrows move the focus, the focused tab is brought fully into view, Enter selects
-        if pg.locator("#player-body [data-pm-compare][aria-pressed=true]").count(): pg.click("#player-body [data-pm-compare]"); pg.wait_for_timeout(300)   # close the compare search: it takes the focus on every redraw
+        ok(g["tab"] == "value" and g["more"] == "More" and g["morePressed"] == "false", T + "Trade Value is one click, and More goes back to plain More")
+        # keyboard: arrows move across the leading sections, Enter selects
         pg.focus("#player-body [role=tab][aria-selected=true]")
-        seen = []
-        for _ in range(5):
-            pg.keyboard.press("ArrowRight"); pg.wait_for_timeout(120); k = pg.evaluate(BAR); seen.append((k["focus"], k["focusIn"], k["tab"]))
-        ok([f for f, _, _ in seen] == ["history", "value", "depth", "practice", "compare"] and all(i and t == "perf" for _, i, t in seen), T + f"arrow keys walk the tabs, each fully in view, without selecting ({seen})")
-        pg.keyboard.press("Home"); pg.wait_for_timeout(120); k = pg.evaluate(BAR)
-        ok(k["focus"] == "overview" and k["focusIn"] and k["left"] == 0, T + "Home focuses Overview and the row returns to the start")
+        pg.keyboard.press("Home"); pg.wait_for_timeout(100); k0 = pg.evaluate(BAR)["focus"]
         pg.keyboard.press("ArrowRight"); pg.keyboard.press("Enter"); pg.wait_for_timeout(500); k = pg.evaluate(BAR)
-        ok(k["tab"] == "log" and k["focus"] == "log", T + f"Enter selects the focused tab and the focus stays on it ({k['tab']}, {k['focus']})")
-        # the page under the drawer is unaffected
-        pg.mouse.move(100, 500); pg.wait_for_timeout(400); y = pg.evaluate("scrollY"); pg.mouse.wheel(0, 400); pg.wait_for_timeout(400)
+        ok(k0 == "pp-tab-overview" or k0 == "overview", T + f"Home focuses Overview ({k0})")
+        ok(k["tab"] == "log" and k["focus"] == "log", T + f"arrow then Enter selects Game Log and keeps the focus on it ({k['tab']}, {k['focus']})")
+        # the board still scrolls under the pointer, and closing gives it its width back at once
+        pg.mouse.move(100, 500); pg.wait_for_timeout(300); y = pg.evaluate("scrollY"); pg.mouse.wheel(0, 400); pg.wait_for_timeout(400)
         ok(pg.evaluate("scrollY") > y, T + "the board still scrolls under the pointer")
+        mid = pg.evaluate(SIDE)
+        pg.keyboard.press("Escape")
+        z = pg.evaluate(SIDE)
+        ok(not z["side"] and z["mainW"] == before["mainW"] and z["row"] == mid["row"] and abs(z["rowY"] - mid["rowY"]) <= 1, T + f"closing restores the board at once ({z['mainW']}px wide, {z['row']} stays at {z['rowY']}px)")
+        if vw >= 1280:
+            pg.evaluate(CLICK, 12); pg.wait_for_timeout(700); pg.click("#tab-trade"); pg.wait_for_timeout(500)
+            ok(not pg.evaluate("document.body.classList.contains('pp-side')"), T + "leaving Rankings with the drawer open gives the page its full width back")
         pg.close()
-    # a touch swipe scrolls the row natively and selects nothing (tablet drawer)
+    # touch (tablet drawer): the same row, a tap opens the menu and picks a section
     ctx = br.new_context(viewport={"width": 820, "height": 1100}, has_touch=True); pg = ctx.new_page(); pg.on("pageerror", lambda e: errs.append(str(e)))
     pg.route(re.compile(r"https://(sleepercdn\.com|a\.espncdn\.com|api\.sleeper\.app|api\.github\.com)/.*"), lambda r: r.abort())
     pg.goto(URL); pg.wait_for_timeout(3500)
     pg.evaluate(CLICK, 5); pg.wait_for_timeout(1500)
-    s = pg.evaluate(BAR)
-    cdp = ctx.new_cdp_session(pg); x0 = s["cx"] + 120
-    cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": x0, "y": s["cy"]}]})
-    for i in range(1, 11):
-        cdp.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": [{"x": x0 - i * 25, "y": s["cy"]}]}); pg.wait_for_timeout(16)
-    cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []}); pg.wait_for_timeout(500)
     t = pg.evaluate(BAR)
-    ok(t["left"] > 150 and t["tab"] == "overview" and t["L"], f"Tabs touch 820px: a swipe scrolls the row natively ({t['left']}px) and selects nothing")
-    pg.tap("#player-body [data-pp-tab=practice]"); pg.wait_for_timeout(500)
+    ok(t["row"] == LEAD and t["over"] <= 1 and t["inside"], "Tabs touch 820px: the four sections and More fit without scrolling")
+    pg.tap("#player-body [data-pp-more]"); pg.wait_for_timeout(300); pg.tap("#player-body .pp-sheet [data-pp-tab=practice]"); pg.wait_for_timeout(500)
     t = pg.evaluate(BAR)
-    ok(t["tab"] == "practice" and t["onIn"], "Tabs touch 820px: a tap selects Practice Report, fully in view")
+    ok("Practice" in t["more"] and t["morePressed"] == "true" and not t["open"], "Tabs touch 820px: two taps open Practice Report")
     ctx.close()
     pg = br.new_page(viewport={"width": 390, "height": 844}); pg.on("pageerror", lambda e: errs.append(str(e)))
     pg.route(re.compile(r"https://(sleepercdn\.com|a\.espncdn\.com|api\.sleeper\.app|api\.github\.com)/.*"), lambda r: r.abort())
