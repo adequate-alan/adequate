@@ -359,6 +359,26 @@ with sync_playwright() as p:
             ok("hypothetical" in hyp.lower() and "12 of 12" in hyp, f"{tag}: picks labelled Hypothetical ({hyp[:60]!r})")
             seeds1 = pg.eval_on_selector_all(".ps-table tbody tr", "rs => rs.map(r => r.dataset.standingTeam)")
             ok(seeds1 != seeds0, f"{tag}: the standings follow the picks")
+            # what a pick changed (audit M6, Alan Dec 8): moved teams carry a labelled reference to today's standings,
+            # and the rows the last pick moved flash once (not at all under reduced motion)
+            was = pg.eval_on_selector_all(".ps-table tbody tr", "rs => Object.fromEntries(rs.map(r => [r.dataset.standingTeam, (r.querySelector('.ps-was') || {}).textContent || '']))")
+            ordn = lambda n: f"{n}{'th' if 10 <= n % 100 <= 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th')}"
+            want = {rid: (f"Today: {ordn(seeds0.index(rid) + 1)}" if seeds0.index(rid) != i else "") for i, rid in enumerate(seeds1)}
+            ok(was == want and any(want.values()), f"{tag}: teams the picks moved say where they stand today, the others say nothing ({[v for v in was.values() if v][:3]})")
+            flashed = None
+            for k in range(12):
+                g = pg.locator(".ps-sim-g").nth(k); off = 0 if g.locator(".ps-pick").nth(1).get_attribute("aria-pressed") == "true" else 1
+                g.locator(".ps-pick").nth(off).click(); pg.wait_for_function("!document.querySelector('.ps-busy')", timeout=20000); pg.wait_for_timeout(120)
+                now = pg.eval_on_selector_all(".ps-table tbody tr", "rs => rs.map(r => [r.dataset.standingTeam, r.classList.contains('flash'), getComputedStyle(r.cells[0]).animationName])")
+                moved = {r[0] for i, r in enumerate(now) if seeds1[i] != r[0]}
+                if moved:
+                    flashed = ({r[0] for r in now if r[1]} == moved, {r[2] for r in now if r[1]}, len(moved))
+                    pg.emulate_media(reduced_motion="reduce"); still = pg.eval_on_selector_all(".ps-table tbody tr.flash", "rs => rs.map(r => getComputedStyle(r.cells[0]).animationName)"); pg.emulate_media(reduced_motion="no-preference")
+                g.locator(".ps-pick").nth(1 - off).click(); pg.wait_for_function("!document.querySelector('.ps-busy')", timeout=20000); pg.wait_for_timeout(120)
+                if moved: break
+            ok(bool(flashed) and flashed[0] and flashed[1] == {"rowFlash"}, f"{tag}: exactly the rows a pick moved flash once ({flashed})")
+            ok(bool(flashed) and all(a == "none" for a in still), f"{tag}: no flash under reduced motion ({flashed and still[:2]})")
+            ok(pg.eval_on_selector_all(".ps-table tbody tr", "rs => rs.map(r => r.dataset.standingTeam)") == seeds1, f"{tag}: undoing that pick puts the standings back")
             rec12 = pg.inner_text('.ps-table tr[data-standing-team="12"]')
             ok("3-8" in rec12, f"{tag}: picked results added to the record (team 12 now 3-8: {rec12!r})")
             gr = pg.eval_on_selector_all(".ps-table .ps-gap-row", "els => els.map(e => e.textContent.trim())")
