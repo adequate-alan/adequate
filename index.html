@@ -14492,6 +14492,24 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     toast(`${IM.leagueId ? "Updated" : "Connected"} ${name} with ${teams.length} team${teams.length === 1 ? "" : "s"}.${missing}`);
   });
 
+  /* The league menu behaves like the menu it says it is (Alan, Dec 8, audit L8): from the chip ArrowDown / ArrowUp open
+     it on the first / last item; inside, the arrows move with wrap-around, Home and End jump, and Tab leaves and
+     closes it. Escape (below) closes it; here it also hands focus back to the chip. */
+  $("league-pick").addEventListener("keydown", e => {
+    const menu = $("league-menu"), chip = $("league-chip"), k = e.key;
+    const items = () => [...menu.querySelectorAll('[role="menuitem"]')].filter(b => !b.disabled && b.offsetParent);
+    if (e.target === chip && menu.hidden && (k === "ArrowDown" || k === "ArrowUp")) {
+      e.preventDefault(); toggleMenu(true); const it = items(); if (it.length) it[k === "ArrowDown" ? 0 : it.length - 1].focus(); return;
+    }
+    if (menu.hidden) return;
+    if (k === "Escape") { if (menu.contains(document.activeElement)) chip.focus(); return; }
+    if (k === "Tab") { toggleMenu(false); return; }
+    if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(k)) return;
+    const it = items(); if (!it.length) return;
+    e.preventDefault();
+    const i = it.indexOf(document.activeElement);
+    it[k === "Home" ? 0 : k === "End" ? it.length - 1 : k === "ArrowDown" ? (i + 1) % it.length : (i <= 0 ? it.length : i) - 1].focus();
+  });
   $("league-chip").addEventListener("click", () => toggleMenu());
   document.addEventListener("click", e => { if (!e.target.closest("#league-pick")) toggleMenu(false); });
   document.addEventListener("keydown", e => { if (e.key === "Escape") toggleMenu(false); });
