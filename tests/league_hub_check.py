@@ -793,7 +793,7 @@ with sync_playwright() as p:
     pg.evaluate(f"() => document.querySelector('[data-player=\"{qb['sleeper_id']}\"]').click()"); pg.wait_for_timeout(800)
     tabs_pm = [t.strip() for t in pg.locator("#player-modal [data-pp-tab], #player-modal .pp-tabs button").all_inner_texts()]
     ok("Depth Chart" in tabs_pm and tabs_pm.index("Depth Chart") == tabs_pm.index("Practice Report") - 1, f"Player modal has a Depth Chart tab before Practice Report: {tabs_pm}")
-    pg.locator("#player-modal button", has_text="Depth Chart").first.click(); pg.wait_for_timeout(800)
+    pg.evaluate("() => document.querySelector('#player-modal [data-pp-tab=depth]').click()")   # under More in the drawer (H11); pg.wait_for_timeout(800)
     body = pg.inner_text("#player-modal")
     ok("2nd on the depth chart" in body and "Behind Backup Starter" in body, "Depth chart: his slot and who's ahead of him")
     ok(pg.locator("#player-modal .dc-me").count() == 1 and "Big Tackle" not in body and "Corner One" not in body, "Offense by default with him highlighted; line and defense hidden")
