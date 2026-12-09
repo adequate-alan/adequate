@@ -77,6 +77,9 @@ with sync_playwright() as pw:
         pg.keyboard.press("Tab")
         for _ in range(60):
             if pg.evaluate("() => { const a = document.activeElement; return !!a && a.matches(':focus-visible') && (a.hasAttribute('title') || a.hasAttribute('data-info') || !!a.closest('[data-hc]')) && !a.matches('input, textarea, select'); }"): break
+            # board values left the Tab order (L4, #225): from a player's name, Right arrow moves focus to his value
+            if pg.evaluate("() => { const a = document.activeElement; return !!a && !!a.closest('#rank-body') && a.matches('.pl-link'); }"):
+                pg.wait_for_timeout(250); pg.keyboard.press("ArrowRight"); pg.wait_for_timeout(100); continue
             pg.keyboard.press("Tab")
         pg.wait_for_timeout(150)
         check(f"[{tag}] keyboard focus opens a tooltip at once", bool(pg.evaluate(OPEN)), ok)
