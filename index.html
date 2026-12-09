@@ -15855,7 +15855,10 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     const open = []; G.forEach((g, i) => { if (!g.res) open.push(i); });
     const w0 = new Float64Array(n); T.forEach((t, i) => { w0[i] = t.w; });
     G.forEach(g => { if (g.res === "a") w0[g.a] += 1; else if (g.res === "b") w0[g.b] += 1; else if (g.res === "t") { w0[g.a] += 0.5; w0[g.b] += 0.5; } });
-    const done = T.map((t, i) => t.done || !open.some(k => G[k].a === i || G[k].b === i));
+    // a team's points are final once its games are really over. A what-if pick decides a game's winner, not its score:
+    // both teams are still scoring (`live`), so a tie on record with them stays open (Alan, Dec 9: picking a winner
+    // showed the loser's division rival as clinched on points that weren't final)
+    const done = T.map((t, i) => t.done || (!t.live && !open.some(k => G[k].a === i || G[k].b === i)));
     const pf = T.map(t => t.pf || 0), div = T.map(t => t.div || 0);
     const week = open.length ? Math.min(...open.map(k => G[k].wk)) : null;
     const wkGames = open.filter(k => G[k].wk === week), later = open.filter(k => G[k].wk !== week);
@@ -16125,7 +16128,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       if (!final) { busy.add(a); busy.add(b); }
       return { a, b, wk: w, mid, key, pa, pb, final: !!final, started, pick: pick || null, res: final ? (pa > pb ? "a" : pb > pa ? "b" : "t") : pick || null };
     });
-    teams.forEach((t, i) => { t.done = !busy.has(i); });
+    teams.forEach((t, i) => { t.done = !busy.has(i); t.live = busy.has(i); });
     return { teams, games, rules: { spots: R.spots, divs: R.divs ? R.divs.map(x => x.id) : null, byes: R.byes, tb: R.tb }, budget: 1594323 };
   }
   // the engine's answer for this input: from the cache, else worked out in a background worker (the page re-renders when
@@ -16437,7 +16440,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     const id = d.league.league_id, P = poSeeds(d), seedOf = new Map(P.seeds.map(r => [r.rid, r]));
     const picked = inp.games.some(g => g.pick);
     const note = picked ? `<p class="ps-hypo"><span class="ps-hypo-k">Hypothetical</span> These scenarios assume your ${inp.games.filter(g => g.pick).length} picked result${inp.games.filter(g => g.pick).length === 1 ? "" : "s"} from the what-if simulator. <button class="linkish" type="button" data-ps-reset>Reset</button></p>` : "";
-    if (!res.open) return note + `<p class="method-note">The regular season is over: every playoff spot is settled. The bracket has the matchups.</p>` + psTableHtml(inp, res, R, P);
+    if (!res.open) return note + `<p class="method-note">${picked ? "Every game left has a picked winner, so the records are set. Teams level on record still come down to the tiebreaker, which a pick doesn't decide." : "The regular season is over: every playoff spot is settled. The bracket has the matchups."}</p>` + psTableHtml(inp, res, R, P);
     const bounds = res.mode !== "exact";
     const k = res.wkGames.length, wk = res.week;
     const mine = LG.myRosterId != null ? inp.teams.findIndex(t => String(t.id) === String(LG.myRosterId)) : -1;

@@ -534,6 +534,16 @@ with sync_playwright() as p:
         ok(pg.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth"), f"final week {theme} {width}: fits without sideways scroll")
         if SHOTS: mine.screenshot(path=f"{SHOTS}/final_week_mine_{theme}_{width}.png")
         if theme == "dark":
+            # a what-if pick decides the winner, not the score: level on record after the pick, both teams stay open
+            # (picking the 49.50-point underdog used to show its rival as clinched and it as eliminated)
+            pg.click('.st-view [data-ps-mode="sim"]'); pg.wait_for_selector(".ps-pick")
+            pg.locator('.ps-pick:has-text("My Team L3-7")').click()
+            pg.wait_for_function("!document.querySelector('.ps-busy') && document.querySelector('.ps-pick.on')", timeout=20000); pg.wait_for_timeout(300)
+            st7 = pg.inner_text('.ps-table tr[data-standing-team="7"] .ps-st'); st8 = pg.inner_text('.ps-table tr[data-standing-team="8"] .ps-st')
+            ok("Alive" in st7 and "Alive" in st8, f"what-if: a picked win leaves teams level on record open, points aren't final (7: {st7!r}, 8: {st8!r})")
+            pg.click("[data-ps-reset]"); pg.wait_for_function("!document.querySelector('.ps-busy') && !document.querySelector('.ps-pick.on')", timeout=20000)
+            pg.click('.st-view [data-ps-mode="scen"]'); pg.wait_for_selector(".ps-card", timeout=20000)
+        if theme == "dark":
             # the league's own tiebreaker: no points-for requirement is presented as decisive, anywhere on the page
             pg.click("[data-ps-rules]"); pg.click('[data-ps-tb="custom"]'); pg.wait_for_timeout(300)
             pg.wait_for_function("!document.querySelector('.ps-busy') && document.querySelector('.ps-card')", timeout=20000)
