@@ -121,12 +121,16 @@ with sync_playwright() as p:
         # scroll (Alan, Dec 9, section memory): each section remembers where it was left. A first visit starts at the
         # top, coming back returns to the same place, and a click on the open section's own tab returns to its top.
         # (Until Dec 9 the sections shared one page scroll: a short tab clamped it and the board came back clamped.)
+        # The checks above already opened Trade and may have left it scrolled (the keyboard pass does on phones), so
+        # leave it at its top first: section memory would otherwise bring that place back, correctly.
+        pg.click("#tab-trade"); pg.wait_for_timeout(400); pg.evaluate("scrollTo(0, 0)"); pg.wait_for_timeout(200)
+        pg.click("#tab-rankings"); pg.wait_for_timeout(400)
         pg.evaluate("scrollTo(0, 2500)"); pg.wait_for_timeout(200)
         pg.click("#tab-trade"); pg.wait_for_timeout(400); y1 = pg.evaluate("scrollY")
         short = pg.evaluate("document.documentElement.scrollHeight - innerHeight"); part = min(300, short)
         pg.evaluate(f"scrollTo(0, {part})"); pg.wait_for_timeout(200)
         pg.click("#tab-rankings"); pg.wait_for_timeout(600); y2 = pg.evaluate("scrollY")
-        ok(y1 <= 2 and abs(y2 - 2500) <= 2 and pg.evaluate(BOARD)["rowSeen"], f"{w}px: a first visit to Trade starts at the top and Rankings comes back where it was left ({y1}, {y2}, short tab max {short})")
+        ok(y1 <= 2 and abs(y2 - 2500) <= 2 and pg.evaluate(BOARD)["rowSeen"], f"{w}px: Trade left at its top opens at the top (not at the board's 2,500) and Rankings comes back where it was left ({y1}, {y2}, short tab max {short})")
         pg.click("#tab-trade"); pg.wait_for_timeout(600); y3 = pg.evaluate("scrollY")
         ok(abs(y3 - part) <= 2, f"{w}px: Trade comes back where it was left ({y3} of {part})")
         pg.click("#tab-trade"); pg.wait_for_timeout(1200); y4 = pg.evaluate("scrollY")
