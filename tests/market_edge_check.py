@@ -179,7 +179,15 @@ with sync_playwright() as p:
     pg.reload(wait_until="domcontentloaded"); pg.wait_for_timeout(4000)
     ok(pg.evaluate("() => document.querySelectorAll('#rank-body tr.mkrow').length") > 100, "After a reload the board comes back in the saved Market edge sort")
     ok("Flock" in pg.inner_text("#mk-bar"), "Flock rankings and the Market edge sort survive a reload")
-    pg.click("[data-mk-flock]"); pg.wait_for_timeout(300); pg.click("[data-mk-clear]"); pg.wait_for_timeout(600)
+    # Discard draft needs a second tap (audit A8, Alan Dec 8): the first turns the button into "Discard N rows?" for 4 s
+    pg.click("[data-mk-flock]"); pg.wait_for_timeout(300)
+    DB = "() => { const b = document.querySelector('[data-mk-clear]'); return { t: b.textContent.trim(), danger: b.classList.contains('danger'), focus: document.activeElement === b, kept: localStorage.getItem('spm_flock:sf') !== null }; }"
+    d0 = pg.evaluate(DB); pg.focus("[data-mk-clear]"); pg.keyboard.press("Enter"); pg.wait_for_timeout(150); d1 = pg.evaluate(DB)
+    ok(d0["t"] == "Discard draft" and not d0["danger"] and re.fullmatch(r"Discard \d+ rows\?", d1["t"]) and d1["danger"] and d1["kept"], f"Discard draft: the first tap asks 'Discard N rows?' in the danger style and discards nothing ({d1['t']!r})")
+    ok(d1["focus"], "The asking button keeps keyboard focus (changed in place, not re-rendered)")
+    pg.wait_for_timeout(4300); d2 = pg.evaluate(DB)
+    ok(d2["t"] == "Discard draft" and not d2["danger"] and d2["kept"], "Left alone for 4 s it goes back to Discard draft with the draft intact")
+    pg.click("[data-mk-clear]"); pg.wait_for_timeout(150); pg.click("[data-mk-clear]"); pg.wait_for_timeout(600)
     ok(pg.evaluate("() => localStorage.getItem('spm_flock:sf')") is None and pg.evaluate("() => localStorage.getItem('spm_flock:ppr')") is not None, "Remove clears this browser's Superflex list only; the Regular PPR list stays")
     confirm_fmt(pg)
     pg.set_input_files("#mk-file", csv_path); pg.wait_for_timeout(1000)

@@ -21416,7 +21416,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     else {
       const fv = k => k === "qb" && !FM.fmt.qb ? (m.qb === "sf" ? "sf" : "1qb") : String(FM.fmt[k]);
       const sel = (id, lab, k, opts) => `<select class="select" id="${id}" aria-label="${lab}">${opts.map(([v, t]) => `<option value="${v}"${fv(k) === v ? " selected" : ""}>${t}</option>`).join("")}</select>`;
-      h += `<div class="fm-actions">${D ? `<button class="btn" type="button" data-fm-edit="draft">Edit draft</button>${fmPubBtn(m)}<button class="btn" type="button" data-mk-clear>Discard draft</button>` : pub ? `${fbState("fm-publish:" + m.id) !== "idle" ? fmPubBtn(m) : ""}<button class="btn" type="button" data-fm-edit="pub">Edit the published list</button>` : ""}</div>
+      h += `<div class="fm-actions">${D ? `<button class="btn" type="button" data-fm-edit="draft">Edit draft</button>${fmPubBtn(m)}${fmDiscardBtn(m, D)}` : pub ? `${fbState("fm-publish:" + m.id) !== "idle" ? fmPubBtn(m) : ""}<button class="btn" type="button" data-fm-edit="pub">Edit the published list</button>` : ""}</div>
         <div class="fm-imp"><p class="fm-k">Import a new version of ${esc(m.label)}</p>
         <p class="pp-note">A Flock CSV export (player_id, Rank, Name, Team, Position, Tier) or a pasted ranked list. Confirm the list's format first: ${m.qb === "sf" ? "this list takes Superflex / 2QB exports only" : "this list takes 1QB exports only"}. You'll see a preview before anything is saved.</p>
         <div class="mk-imp-row">
@@ -21615,7 +21615,14 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     let b;
     if ((b = t("[data-fm-set]"))) { FM.set = b.dataset.fmSet; FM.fmt.qb = ""; FM.msg = ""; FM.pick = FM.mv = -1; return fmRender(); }
     if (t("[data-mk-import]")) { const ta = $("mk-paste"); if (ta) FM.paste = ta.value; return mkImport(FM.paste, ""); }
-    if (t("[data-mk-clear]")) {
+    if ((b = t("[data-mk-clear]"))) {
+      // a second tap confirms (Alan, Dec 8, audit A8): the first turns the button into "Discard N rows?" for 4 s, in place
+      if (!(FM.arm && FM.arm.id === m.id)) {
+        if (FM.arm) clearTimeout(FM.arm.t);
+        FM.arm = { id: m.id, t: setTimeout(() => { FM.arm = null; const x = document.querySelector("[data-mk-clear]"); if (x) fmDiscardSet(x, m, FLOCK[m.id]); }, 4000) };
+        return fmDiscardSet(b, m, FLOCK[m.id]);
+      }
+      clearTimeout(FM.arm.t); FM.arm = null;
       flockClear(m); FM.force = "";
       FM.msg = `${m.label}: this browser's draft discarded${fmPub(m) ? "; the published list is back" : ""}.`; FM.err = false;
       return renderRankings();
@@ -21657,6 +21664,10 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     else if (e.key === "Escape" && (FM.pick >= 0 || FM.mv >= 0)) { e.stopPropagation(); FM.pick = FM.mv = -1; fmRender(); }
   }
   var MK_READY = true;
+  // Discard draft / "Discard N rows?": the armed look is the editor's own guard (discardLocal), with the count that would go
+  const fmDiscardLabel = (m, D) => { const n = D && D.rows ? D.rows.length : 0; return FM.arm && FM.arm.id === m.id ? `Discard ${n ? plural(n, "row", "rows") : "draft"}?` : "Discard draft"; };
+  const fmDiscardBtn = (m, D) => `<button class="btn${FM.arm && FM.arm.id === m.id ? " danger" : ""}" type="button" data-mk-clear>${esc(fmDiscardLabel(m, D))}</button>`;
+  function fmDiscardSet(b, m, D) { b.textContent = fmDiscardLabel(m, D); b.classList.toggle("danger", !!(FM.arm && FM.arm.id === m.id)); }
   function flockClear(m) { FLOCK[m.id] = null; try { localStorage.removeItem(flockKey(m)); localStorage.setItem(FLOCK_KEY + ":moved", "1"); } catch (e) {} MK_CACHE.key = ""; }
   // A team's strong rooms (top third of the league) and needs (bottom third)
   function roomSummary(K, t) {
