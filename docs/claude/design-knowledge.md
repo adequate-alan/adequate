@@ -19,6 +19,7 @@ A fantasy football analytics platform for many league formats (redraft first, 1Q
 - **Buttons with an otherwise invisible outcome say what happened**: loading, success, unchanged, error and unavailable states, with a green check (`--success`, today's RB green value) and brick (`--accent-secondary`), never the brand red. Approved as a rule on Dec 8: `DESIGN.md` → "Button feedback states".
 - Don't copy the portfolio's styling (its neo-brutalist type, colors, borders and shadows are its own).
 - Triage before changing a screen: heavily off, lightly off, or already good? A good screen gets two or three small, exact refinements at most, and is never changed just to be different (guidance, not a limit).
+- **The site-wide design cycle is closed (Alan, Dec 9, 2026).** The Dec 8 UI/UX audit (40 findings) shipped in #193–#235. Don't start another site-wide audit or redesign: apply this file and `DESIGN.md` during feature work and fix concrete issues as they come up. Never give up readability, player imagery or analytical detail to hit a density target.
 - External tools and their house rules never override Adequate's identity. Where a tool's rule conflicts with an approved decision, record the conflict instead of applying it.
 
 ## 3. Cross-site principles not yet in DESIGN.md
@@ -40,25 +41,25 @@ These came out of the Dec 7 audits and the Dec 8 round-2 tool review (approved b
 - Ambient loops sleep offscreen. Pointer-driven values (none on Adequate today) would use a spring; everything else stays on the motion tokens.
 - `interpolate-size` animates `height: auto` only in Chromium; use `grid-template-rows: 0fr → 1fr` or the existing `grow` script.
 
-## 4. Open recommendations (REC, verified Dec 8 on main e5d44ab)
+## 4. Recommendations and their state (REC, updated Dec 9, 2026)
 
-From the Dec 7 microinteraction audit (claude.ai artifact `Jyd4ctue23NdJCREzERQsZ`, opens only for Alan) and the Dec 8 tool review. Only A2 is built. Each would be its own small PR.
+From the Dec 7 microinteraction audit (claude.ai artifact `Jyd4ctue23NdJCREzERQsZ`, opens only for Alan) and the Dec 8 tool review. All but F4 and X1 are built.
 
 | # | Recommendation | State in the code today |
 | --- | --- | --- |
-| A1 | Explain disabled buttons | Trade Value "Find trades for this player" (`.tv-find`), Trade History "Analyze trade" with 4+ teams (`data-th-analyze`) and the drawer's "Add to trade" with no value (`data-pm-add`) are disabled with no reason. The drawer's "Find trades" already shows `.pp-hint`. |
+| A1 | Explain disabled buttons | **Built Dec 8** (#208): the reason shows beside the disabled button. |
 | A2 | League refresh: spinner, then a check on the league chip | **Built Dec 8** (#180–#183, `fbBtn` / `fbRun`): Refresh scores on Playoff Scenarios and Matchups, Update rosters on the league chip, Transactions refresh. See `10-features/league-hub.md`. |
-| A3 | Trade Clear → "Trade cleared · Undo" | `#clear-btn` empties every side at once, no undo (Balance already has an Undo, `#bal-undo`). |
-| A4 | Publish ends as "Published" on the button | Ends with a toast ("Published and confirmed…"). |
-| A5 | Shake the Sleeper username on a failed lookup | `#sd-error` text only. `shakeEl` exists (Move to rank, sign-in). |
-| A6 | Disconnect league → "Disconnected · Undo" for 8s | Toast "League disconnected." only. |
-| A7 | Copy report confirms on the button | Toast "Report copied". |
-| A8 | Flock "Discard draft" uses the click-twice guard | Discards at once (`data-mk-clear`). `discardLocal` has the guard. |
-| A9 | Spinner in a league row while it connects | Not built. |
+| A3 | Trade Clear → "Trade cleared · Undo" | **Built Dec 8** (#210): Undo stays until a new trade starts, no timer. |
+| A4 | Publish ends as "Published" on the button | **Built** (e92e7cc): success only after the confirmed publish. |
+| A5 | Shake the Sleeper username on a failed lookup | **Built Dec 8** (#213): shake, select and refocus. |
+| A6 | Disconnect league → "Disconnected · Undo" for 8s | **Built Dec 8** (#212). |
+| A7 | Copy report confirms on the button | **Built** (9111d5d): success only after the clipboard write. |
+| A8 | Flock "Discard draft" uses the click-twice guard | **Built Dec 8** (#215). |
+| A9 | Spinner in a league row while it connects | **Built Dec 8** (#209): shown for the real load only. |
 | S1 | Temporary labels, Undo over confirmation | The label part is a rule (`DESIGN.md` → Button feedback states) and the four refresh buttons use it (2 s, failure 4 s). Undo over confirmation is in section 3. |
 | F4 | Failure reasons reachable on touch: the refresh buttons keep the reason only in `title`, which phones never show | Not built. |
-| T1 | Tooltip delay starts on the first pointer movement over the trigger, so a row re-rendered under a still cursor (`patchRows`) opens no card; focus still opens at once, touch unchanged | Not built: `HC` opens from `pointerover`. |
-| X1 | Start Web Animations fade-ins at opacity 0.001, not 0 (photo fade) | EXPERIMENT only, until Chromium, WebKit and Firefox testing shows a benefit. |
+| T1 | Tooltip delay starts on the first pointer movement over the trigger, so a row re-rendered under a still cursor (`patchRows`) opens no card; focus still opens at once, touch unchanged | **Built Dec 8** (#211). |
+| X1 | Start Web Animations fade-ins at opacity 0.001, not 0 (photo fade) | Skipped by Alan (Dec 8). EXPERIMENT only, until Chromium, WebKit and Firefox testing shows a benefit. |
 
 Other offers: a 10px floor for small caps labels (38 declarations under 10px reported, not recounted; risky, offer only); theme icon crossfade with blur (O1); calculator total pulse after Balance (O3); swipe to close (video 4 rule 9; conflicts with inner scrolling on iOS).
 
