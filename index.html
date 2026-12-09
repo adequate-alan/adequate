@@ -2665,7 +2665,6 @@ th.mt-wk { text-align: right; }
 .mv-tag.waiver { color: var(--tx-gold-text); border-color: color-mix(in srgb, var(--tx-gold) 45%, transparent); background: color-mix(in srgb, var(--tx-gold) 8%, transparent); }
 .mv-tag.free_agent { color: var(--rb-text); border-color: color-mix(in srgb, var(--rb) 45%, transparent); background: color-mix(in srgb, var(--rb) 8%, transparent); }
 .mv-tag.drop { color: var(--st-dnp-text); border-color: color-mix(in srgb, var(--st-dnp, var(--accent-primary)) 45%, transparent); background: color-mix(in srgb, var(--st-dnp, var(--accent-primary)) 7%, transparent); }
-.tx-feed, .tx-older, .tx-feed ~ .count { max-width: 960px; }
 .tx-feed { display: flex; flex-direction: column; gap: 22px; }
 .tx-week { display: flex; flex-direction: column; gap: 10px; }
 .tx-week-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
@@ -2699,9 +2698,8 @@ th.mt-wk { text-align: right; }
 }
 .tx-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px 28px; align-items: start; }
 @media (min-width: 1320px) {
-  /* feed + rail as one balanced block, centered in the page */
-  .tx-wrap { max-width: 1326px; margin-inline: auto; }
-  .tx-layout { grid-template-columns: minmax(0, 960px) 330px; gap: 20px 36px; }
+  /* feed + rail fill the hub's width (Alan, Dec 8, audit M4: every League sub-tab shares one content width) */
+  .tx-layout { grid-template-columns: minmax(0, 1fr) 330px; gap: 20px 36px; }
   .tx-rail { position: sticky; top: calc(var(--mast-h, 120px) + 12px); max-height: calc(100vh - var(--mast-h, 120px) - 24px); overflow-y: auto; scrollbar-width: thin; }
 }
 @media (max-width: 1319px) { .tx-rail { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; max-width: 960px; } }
@@ -2752,7 +2750,8 @@ dialog.bids-dialog::backdrop { background: var(--backdrop); }
 .bids-note { margin: 10px 0 0; font-size: 0.72rem; line-height: 1.45; color: var(--muted); }
 .mv-team { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .mv-name { font-weight: 650; font-size: 0.86rem; color: var(--cream); }
-/* Matchups use the desktop width (Alan, Oct 4): one centered 1200px column; the source line sits beside the week controls */
+/* Matchups use the desktop width (Alan, Oct 4): one centered 1200px column; the source line sits beside the week controls.
+   It is the one League sub-tab narrower than the hub: the others fill the hub's width (Dec 8, audit M4). */
 .mx-wrap { max-width: 1200px; margin-inline: auto; }
 .mx-list { display: flex; flex-direction: column; gap: 14px; }
 .mx-filters { justify-content: flex-start; }
@@ -2828,7 +2827,6 @@ dialog.bids-dialog::backdrop { background: var(--backdrop); }
 .mx-livetag { font-size: 0.56rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--rb-text); }
 .mx-table :is(tr.bye, tr.out) :is(.face, img) { opacity: 0.65; }   /* dimmed, still readable: photos and badges fade, text goes muted */
 .mx-table :is(tr.bye, tr.out) :is(.mx-name, .mx-pts:not(.off), .mx-pts:not(.off) b) { color: var(--text-muted); }
-#fa-wrap { max-width: 1180px; margin-inline: auto; }
 /* Waiver upgrades (Oct 22): a compact discovery card above the Waiver Wire's filters */
 .lg-cnt { display: inline-block; margin-left: 6px; min-width: 16px; padding: 0 5px; border-radius: 8px; background: var(--fill-2, rgba(127,127,127,.14)); color: var(--ink-2); font-size: 0.66rem; font-weight: 600; line-height: 16px; text-align: center; font-variant-numeric: tabular-nums; vertical-align: 1px; }
 #fa-upg:empty { display: none; }
@@ -2995,7 +2993,6 @@ th.fa-proj { text-align: right; }
   .mx-pts.up b { font-size: 0.86rem; }
 }
 /* League → Rosters: team picker, team header with week nav, dense roster table + season schedule */
-.ro-wrap { max-width: 1326px; margin-inline: auto; }
 .ro-picker { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: thin; padding: 2px 2px 8px; margin-bottom: 12px; border-bottom: 1px solid var(--line-soft); }
 .ro-pick { all: unset; box-sizing: border-box; flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; gap: 4px; width: 92px; padding: 7px 4px 6px; border-radius: var(--radius-sm); cursor: pointer; border: 1px solid transparent; }
 .ro-pick span:last-child { max-width: 100%; font-size: 0.66rem; line-height: 1.2; font-weight: 600; text-align: center; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
@@ -3367,7 +3364,6 @@ td.ro-num:last-child, th.ro-num:last-child { padding-right: 14px; }
 .ps-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 0; margin: 10px 0 0; font-size: 0.74rem; color: var(--muted); }
 .ps-legend > span { margin: 0 2px 0 8px; } .ps-legend > span:first-child { margin-left: 0; }
 .ps-legend .ps-tag { margin-left: 6px; }
-.ps-wrap { max-width: 1240px; }
 .ps-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px 20px; flex-wrap: wrap; margin-bottom: 12px; }
 .ps-head > div:first-child { flex: 1 1 420px; }
 .ps-head .br-lede { max-width: 72ch; }

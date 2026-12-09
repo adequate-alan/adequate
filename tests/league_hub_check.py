@@ -656,7 +656,8 @@ with sync_playwright() as p:
     ranks = [int(t) for t in pg.locator("#fa-body td.rk").all_inner_texts() if t.strip().isdigit()]
     ok(ranks == sorted(ranks), "Sorted by AM rank by default")
     fw = pg.evaluate("() => document.getElementById('fa-wrap').getBoundingClientRect().width")
-    ok(fw <= 1180, f"Waiver table stays compact on desktop ({fw:.0f}px)")
+    hubw = pg.evaluate("() => document.querySelector('.lg-subtabs').getBoundingClientRect().width")
+    ok(abs(fw - hubw) <= 2, f"Waiver table uses the hub's width, like the other sub-tabs ({fw:.0f}px of {hubw:.0f}px)")
     for opt in ["proj", "form", "ppg", "matchup", "posrank"]:
         pg.evaluate(f"() => {{ const s = document.getElementById('fa-sort'); s.value = '{opt}'; s.dispatchEvent(new Event('change', {{ bubbles: true }})); }}"); pg.wait_for_timeout(250)
         ok(pg.locator("#fa-body tr.player").count() == n_fa, f"Sort by {opt}")
