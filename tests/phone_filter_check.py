@@ -25,7 +25,7 @@ def ok(cond, msg):
 STATE = """() => { const vis = e => !!e && !e.hidden && getComputedStyle(e).display !== 'none' && e.getClientRects().length > 0;
   const top = e => (vis(e) ? Math.round(e.getBoundingClientRect().top + scrollY) : null), $ = id => document.getElementById(id);
   const row = document.querySelector('#rank-body tr.player'), sum = $('rk-sum');
-  return { btn: vis($('rk-more')), open: $('rk-more').getAttribute('aria-expanded'), sum: vis(sum) ? sum.textContent : null, strong: [...sum.querySelectorAll('b')].map(b => b.textContent),
+  return { btn: vis($('rk-more')), open: $('rk-more').getAttribute('aria-expanded'), sum: vis(sum) ? (sum.querySelector('.rk-sum-t') || sum).textContent : null, strong: [...sum.querySelectorAll('b')].map(b => b.textContent),
     week: vis($('rk-week-lab')), sort: vis($('rk-sort-lab')), show: vis($('owner-filter-wrap')), search: vis($('rank-search')), chips: vis($('pos-chips')),
     rowTop: row ? top(row) : null, chipsTop: top($('pos-chips')), searchTop: top($('rank-search')), btnTop: top($('rk-more')), btnH: vis($('rk-more')) ? $('rk-more').offsetHeight : 0,
     rows: document.querySelectorAll('#rank-body tr.player').length, head: $('rk-head-row').textContent.replace(/\\s+/g, ' ').trim(),

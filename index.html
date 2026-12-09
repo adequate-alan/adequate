@@ -7645,7 +7645,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     btn.hidden = !parts.length; sum.hidden = !parts.length;
     let offer = false; try { offer = edOffer(); } catch (e) {}   // H1: a visitor's Edit rankings, in this line on phones
     document.body.classList.toggle("ed-in-sum", offer && parts.length > 0);
-    const html = (offer ? `<span class="rk-sum-ed"><button class="btn link inline" type="button" data-ed-reveal>Edit rankings</button></span>` : "") + parts.map(([t, on]) => (on ? `<b>${esc(t)}</b>` : esc(t))).join(" · ");
+    const html = (offer ? `<span class="rk-sum-ed"><button class="btn link inline" type="button" data-ed-reveal>Edit rankings</button></span><span class="rk-sum-t">` : "") + parts.map(([t, on]) => (on ? `<b>${esc(t)}</b>` : esc(t))).join(" · ") + (offer ? "</span>" : "");
     if (sum._html !== html) { sum.innerHTML = html; sum._html = html; }
     const n = parts.filter(x => x[1]).length, badge = btn.querySelector(".rk-more-n");   // how many choices aren't the default: on the button itself, so a folded filter shows even before the line is read
     if (badge) { badge.hidden = !n; badge.textContent = n || ""; }
