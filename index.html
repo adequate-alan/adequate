@@ -5217,7 +5217,6 @@ td.rk, .valbar .num, .num-btn, .num-2, .rail-v, .mx-score { font-weight: 700; fo
     #panel-rankings .controls .rk-more-l { display: none; }
     #panel-rankings .controls .rk-more-s { display: inline; }
     #panel-rankings .controls .rk-more:not([hidden]) { padding: 0 10px; }
-    #pos-chips .chip-btn { padding: 0 9px; }
   }
   #panel-rankings .controls:not(.rk-open) > .rk-sort, #panel-rankings .controls:not(.rk-open) #owner-filter-wrap { display: none; }
 }
@@ -5227,6 +5226,13 @@ td.rk, .valbar .num, .num-btn, .num-2, .rail-v, .mx-score { font-weight: 700; fo
 #pos-chips .chip-btn::after { left: 11px; right: 11px; bottom: 2px; height: 2px; border-radius: 2px; box-shadow: none; }
 #pos-chips .chip-btn:hover { background: none; }
 #pos-chips .chip-btn[aria-pressed="true"] { background: none; box-shadow: none; }
+@media (max-width: 380px) {
+  /* Reserve space for the disclosure (including its active-count badge) before sizing the position chips. */
+  #panel-rankings .controls { column-gap: 6px; }
+  #panel-rankings .controls #pos-chips { flex-basis: 0; }
+  #pos-chips .chip-btn { padding-inline: 6px; }
+  #pos-chips .chip-btn::after { left: 6px; right: 6px; }
+}
 #panel-rankings .controls .search, #panel-rankings .controls .select, #panel-rankings .rk-dir, #panel-rankings .controls .dd-btn {
   height: 34px; border-radius: var(--r-md); border: 1px solid transparent; background-color: var(--fill-1); box-shadow: none; }
 #panel-rankings .controls .search:hover, #panel-rankings .controls .dd-btn:hover, #panel-rankings .rk-dir:hover { background-color: var(--fill-2); border-color: transparent; }

@@ -30,6 +30,13 @@ STATE = """() => { const vis = e => !!e && !e.hidden && getComputedStyle(e).disp
     rowTop: row ? top(row) : null, chipsTop: top($('pos-chips')), searchTop: top($('rank-search')), btnTop: top($('rk-more')), btnH: vis($('rk-more')) ? $('rk-more').offsetHeight : 0,
     rows: document.querySelectorAll('#rank-body tr.player').length, head: $('rk-head-row').textContent.replace(/\\s+/g, ' ').trim(),
     doc: document.documentElement.scrollWidth - innerWidth }; }"""
+FIT = """() => {
+  const b = document.getElementById('rk-more').getBoundingClientRect();
+  const chips = [...document.querySelectorAll('#pos-chips button')].map(e => e.getBoundingClientRect());
+  return chips.length > 0 && chips.every(c => Math.abs(c.top - b.top) <= 4 && c.right <= b.left && c.left >= 0)
+    && b.right <= innerWidth && b.height >= 40;
+}"""
+
 SEL = "([id, v]) => { const s = document.getElementById(id); s.value = v; s.dispatchEvent(new Event('change')); }"
 
 port = serve()
@@ -133,7 +140,7 @@ with sync_playwright() as p:
         badge: n && !n.hidden ? n.textContent : null, aria: b.getAttribute('aria-label'), h: Math.round(r.height), 
         vals: { week: $('rk-week').value, sort: $('rk-sort').value, wsort: ($('rk-wsort') || {}).value, dir: $('rk-dir').textContent, show: $('owner-filter').value, q: $('rank-search').value,
           pos: document.querySelector('#pos-chips [aria-pressed=true]').dataset.pos } }; }"""
-    for w in (320, 390):
+    for w in (320, 360, 390):
         pg = page(w, theme="dark", league=True)
         f = pg.evaluate(FULL)
         ok(f["badge"] is None and f["aria"] == "Sort & filter" and f["h"] >= 40 and pg.evaluate("() => document.getElementById('rk-more').offsetWidth") >= (64 if w <= 350 else 88), f"{w}px: the button is a comfortable touch target ({f['h']}px tall) and shows no count at the defaults")
@@ -145,6 +152,7 @@ with sync_playwright() as p:
         f = pg.evaluate(FULL); s = pg.evaluate(STATE)
         ok(s["open"] == "false" and not f["cut"] and f["inside"] and f["right"] <= f["vw"] and s["doc"] <= 0 and len(s["strong"]) == 2,
            f"{w}px: a long line is shown in full on {f['lines']} line(s), nothing cut off ({s['sum']!r})")
+        ok(pg.evaluate(FIT), f"{w}px: with the active-count badge, all chips and the button fit without overlap")
         ok(f["badge"] == "2" and f["aria"] == "Sort & filter, 2 changed from the default", f"{w}px: folded, the button itself counts the choices that aren't the default ({f['badge']!r}, {f['aria']!r})")
         ok(f["vals"] == before["vals"] and s["rows"] == s_open["rows"] and s["sum"] == s_open["sum"], f"{w}px: closing keeps the sort, direction, Show, position and search ({f['vals']})")
         pg.tap("#rk-more"); pg.wait_for_timeout(250)
@@ -154,11 +162,11 @@ with sync_playwright() as p:
         pg.context.close()
 
     # ---- sampled widths ----
-    for w in (320, 360, 414, 560):
+    for w in (320, 360, 375, 414, 560):
         pg = page(w, theme="dark" if w % 40 else "light")
         s = pg.evaluate(STATE)
         ok(s["btn"] and not s["week"] and s["doc"] <= 0 and s["sum"] == "Full season · AM Rank", f"{w}px: folded, no sideways overflow ({s['btnTop']} / {s['chipsTop']}, doc {s['doc']})")
-        ok(abs(s["btnTop"] - s["chipsTop"]) <= 4 and pg.evaluate("() => document.getElementById('rk-more').getAttribute('aria-label')") == "Sort & filter", f"{w}px: the button stays on the chips' row, named Sort & filter ({s['btnTop']} / {s['chipsTop']})")
+        ok(pg.evaluate(FIT) and pg.evaluate("() => document.getElementById('rk-more').getAttribute('aria-label')") == "Sort & filter", f"{w}px: the button stays on the chips' row, named Sort & filter ({s['btnTop']} / {s['chipsTop']})")
         pg.tap("#rk-more"); pg.wait_for_timeout(200)
         ok(pg.evaluate(STATE)["doc"] <= 0 and pg.evaluate(STATE)["week"], f"{w}px: open, no sideways overflow")
         pg.context.close()
