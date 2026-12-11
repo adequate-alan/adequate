@@ -1742,6 +1742,11 @@ body.editing #panel-rankings td.val { min-width: 330px; }
    his row is tinted once; a side total that changed is tinted once. Neutral fills, never brand red; nothing waits on
    them. Reduced motion: the global kill turns both off. */
 .side-total b.tc-tick { animation: tc-tick var(--dur-confirm) linear; border-radius: 4px; }
+/* Counting numbers (Alan, Dec 11, motion audit #3; numRoll): the real figure keeps its exact text but is drawn transparent
+   while an aria-hidden copy over it counts to the new value. Reduced motion: never started. */
+:root { --dur-count: 260ms; }
+.num-rolling { -webkit-text-fill-color: transparent; }
+.num-roll { position: absolute; z-index: 1; pointer-events: none; user-select: none; white-space: nowrap; font-variant-numeric: tabular-nums; overflow: visible; }
 @keyframes tc-tick { 0%, 30% { background: var(--fill-2); box-shadow: 0 0 0 4px var(--fill-2); } 100% { background: transparent; box-shadow: 0 0 0 4px transparent; } }
 .roster li.tc-pl.tc-new { animation: tc-new-in var(--dur-pop) var(--ease-out), tc-new-tint var(--dur-confirm) linear; }
 @keyframes tc-new-in { from { opacity: 0; transform: translateY(-4px); } }
@@ -8963,9 +8968,56 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     const el = $("total-" + side);
     if (!el || el.textContent === text) return;
     const had = el.textContent !== "" && el.dataset.drawn;
+    const from = numShown(el.parentElement, "t", el.textContent);
     el.textContent = text; el.dataset.drawn = "1";
     if (!had) return;
     el.classList.remove("tc-tick"); void el.offsetWidth; el.classList.add("tc-tick");
+    numRoll(el, from, el.parentElement, "t");
+  }
+  /* Counting numbers (Alan, Dec 11, motion audit #3: "Sorts + trade totals"). When a trade side's total or the verdict's
+     gap changes after its first draw, the figure counts from what was on screen to the new value over --dur-count
+     (260ms, ease-out). The element itself holds the exact new text at once (screen readers, the live region, copy and
+     tests only ever see the final value); an aria-hidden copy laid over it shows the in-between numbers, drawn with the
+     element's own font and color (its text is only made transparent while the copy is up). A new change mid-count starts
+     from the number on screen. Counts only between two numbers of the same shape (same words around them, same sign
+     and decimals): "even", a different team or a sign flip changes at once. Off under reduced motion; ends at once on a
+     redraw that replaces the element or changes its text. */
+  const NUM_RE = /^(.*?)(\d[\d,]*(?:\.\d+)?)(\D*)$/;
+  function numParse(t) { const m = NUM_RE.exec(t || ""); if (!m) return null; return { pre: m[1], v: parseFloat(m[2].replace(/,/g, "")), dec: (m[2].split(".")[1] || "").length, sep: m[2].includes(","), post: m[3] }; }
+  function numShown(host, key, text) { const r = host && host._numRoll && host._numRoll[key]; return r && r.live ? r.ov.textContent : text; }
+  function numRoll(el, fromText, host, key) {
+    if (!el || !host || matchMedia("(prefers-reduced-motion: reduce)").matches || document.hidden) return;
+    const rolls = host._numRoll = host._numRoll || {};
+    const old = rolls[key]; if (old) old.end();
+    const a = numParse(fromText), b = numParse(el.textContent);
+    if (!a || !b || a.pre !== b.pre || a.post !== b.post || a.dec !== b.dec || a.v === b.v) return;
+    const fmtN = v => b.pre + v.toLocaleString("en-US", { minimumFractionDigits: b.dec, maximumFractionDigits: b.dec, useGrouping: b.sep || a.sep }) + b.post;
+    const target = el.textContent, ms = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--dur-count")) || 260;
+    const ov = document.createElement("span");
+    ov.className = "num-roll"; ov.setAttribute("aria-hidden", "true");
+    if (getComputedStyle(host).position === "static") host.style.position = "relative";
+    host.appendChild(ov);
+    el.classList.add("num-rolling");
+    const r = { ov, live: true };
+    const place = () => {
+      const cs = getComputedStyle(el), hr = host.getBoundingClientRect(), er = el.getBoundingClientRect();
+      Object.assign(ov.style, { fontFamily: cs.fontFamily, fontSize: cs.fontSize, fontWeight: cs.fontWeight, fontStretch: cs.fontStretch, fontStyle: cs.fontStyle, letterSpacing: cs.letterSpacing, color: cs.color, textAlign: /right|end/.test(cs.textAlign) ? "right" : "left",
+        left: er.left - hr.left - host.clientLeft + "px", top: er.top - hr.top - host.clientTop + "px", width: er.width + "px", height: er.height + "px", lineHeight: er.height + "px" });
+    };
+    r.end = () => { if (!r.live) return; r.live = false; cancelAnimationFrame(r.raf); ov.remove(); el.classList.remove("num-rolling"); if (rolls[key] === r) delete rolls[key]; };
+    rolls[key] = r;
+    const t0 = performance.now();
+    const step = now => {
+      if (!r.live) return;
+      if (!el.isConnected || el.textContent !== target || matchMedia("(prefers-reduced-motion: reduce)").matches) return r.end();
+      const k = Math.min(1, (now - t0) / ms), e = 1 - Math.pow(1 - k, 3);
+      if (k >= 1) return r.end();
+      place();
+      ov.textContent = fmtN(a.v + (b.v - a.v) * e);
+      r.raf = requestAnimationFrame(step);
+    };
+    place(); ov.textContent = fmtN(a.v);
+    r.raf = requestAnimationFrame(step);
   }
   function renderRoster(side) {
     const ids = sides[side];
@@ -9877,8 +9929,11 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       advice = afterFirst(youMode() ? youVerdictText(tierIdx, vAhead, pct).text : tier.text(names[vAhead], names[vLoser], pct));
     }
     const approx = histOn() && TC.histApprox ? ` <span class="fit-tag approx">Approximate rosters</span>` : "";
+    // the gap's figures count from what was on screen (numRoll), never on the first draw
+    const gapWas = gapLine.hidden ? null : [...gapLine.querySelectorAll(":scope > b")].map((x, i) => numShown(gapLine.parentElement, "g" + i, x.textContent));
     gapLine.innerHTML = valueGapHtml(res, vr, fair, pct, forWhom) + approx;
     gapLine.hidden = false;
+    if (gapWas) { const bs = [...gapLine.querySelectorAll(":scope > b")]; if (bs.length === gapWas.length) bs.forEach((x, i) => numRoll(x, gapWas[i], gapLine.parentElement, "g" + i)); }
     sub.textContent = advice;
     TC_UI.stick = { title: head.title, gap: split || sens ? "" : fair ? pct + " apart" : pct + " more for " + forWhom(vAhead) };
 
