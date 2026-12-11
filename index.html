@@ -2295,7 +2295,7 @@ input[type="checkbox"]:disabled:checked { background-color: var(--disabled-borde
 .sw-run { position: relative; isolation: isolate; }
 .sw-run > :not(.sw-ind) { position: relative; z-index: 1; }
 .sw-ind { position: absolute; left: 0; top: 0; z-index: 0; pointer-events: none; }
-.sw-run .vt-btn, .sw-run .chip-btn, .sw-run .tab, .sw-run .chip-btn::after, .sw-run .tab::after { transition: color .16s var(--ease) !important; }
+.sw-run .vt-btn, .sw-run .chip-btn, .sw-run .tab, .sw-run .chip-btn::after, .sw-run .tab::after, .sw-run.seg > button, .sw-run .ro-pick, .sw-run .mv-mode, .sw-run .rv-tab { transition: color .16s var(--ease) !important; }
 .sw-run .sw-hold { background: transparent !important; box-shadow: none !important; }
 .sw-run .sw-hold::after { background: transparent !important; }
 .sw-in { animation: sw-in var(--dur-swap) var(--ease-out); }
@@ -24392,9 +24392,11 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
    bars are redrawn by their click handler, so the bar is found again after the render by id or aria-label (the
    nearest match), and the copy is placed inside it. The section the bar switches fades in (SW_CONTENT). */
 (() => {
-  const STRIP = ".view-toggle, .masthead .tabs, .chips";
-  const ITEM = ".vt-btn, .tab, .chip-btn";
-  const onSel = '[aria-pressed="true"], [aria-selected="true"]';
+  // Dec 11 (motion audit #2): also the single-choice groups that still snapped: League settings format switches (.seg),
+  // the Rosters team picker, and the editor's Move to rank (.mv-seg) and Review tool tabs (.rv-tabs)
+  const STRIP = ".view-toggle, .masthead .tabs, .chips, .seg, .ro-picker, .mv-seg, .rv-tabs";
+  const ITEM = ".vt-btn, .tab, .chip-btn, .seg > button, .ro-pick, .mv-mode, .rv-tab";
+  const onSel = '[aria-pressed="true"], [aria-selected="true"], [aria-checked="true"]';
   const RM = matchMedia("(prefers-reduced-motion: reduce)");
   // the section a bar switches: faded in once the selection moved (sections only: never a sort, filter or table re-order)
   const SW_CONTENT = [
@@ -24406,11 +24408,13 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   ];
   function sibsAfter(el) { const out = []; for (let x = el && el.nextElementSibling; x; x = x.nextElementSibling) out.push(x); return out; }
   const keyOf = s => s.id ? "#" + CSS.escape(s.id) : s.getAttribute("aria-label") ? `[aria-label="${CSS.escape(s.getAttribute("aria-label"))}"]` : null;
-  const kind = (s, it) => it.classList.contains("vt-btn") || s.classList.contains("view-toggle") ? "pill" : "line";
+  // pill: the whole option is the highlight; line: its ::after underline; edge: its own bottom border (.rv-tab)
+  const kind = (s, it) => it.classList.contains("rv-tab") ? "edge" : it.matches(".vt-btn, .seg > button, .ro-pick, .mv-mode") || s.classList.contains("view-toggle") ? "pill" : "line";
   // the highlight's box in viewport coordinates: the whole option for a pill, its ::after bar for an underline
   function box(it, k) {
     const r = it.getBoundingClientRect();
     if (k === "pill") return { x: r.left, y: r.top, w: r.width, h: r.height };
+    if (k === "edge") { const bw = parseFloat(getComputedStyle(it).borderBottomWidth) || 2; return { x: r.left, y: r.bottom - bw, w: r.width, h: bw }; }
     const a = getComputedStyle(it, "::after"), L = parseFloat(a.left) || 0, R = parseFloat(a.right) || 0, B = parseFloat(a.bottom) || 0, H = parseFloat(a.height) || 2;
     return { x: r.left + L, y: r.bottom - B - H, w: Math.max(0, r.width - L - R), h: H };
   }
@@ -24423,9 +24427,10 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     const it = s && single(s);
     if (!it) { stop(); return; }
     s.classList.add("sw-run"); it.classList.add("sw-hold"); s.appendChild(run.ind);
+    it.style.borderColor = run.hold.style.borderColor; it.style.borderBottomColor = run.hold.style.borderBottomColor;
     run.strip = s; run.hold = it; run.sr = s.getBoundingClientRect();
   });
-  function stop() { watch.disconnect(); if (!run) return; const r = run; run = null; r.anim && r.anim.cancel(); r.ind.remove(); r.strip.classList.remove("sw-run"); r.hold.classList.remove("sw-hold"); }
+  function stop() { watch.disconnect(); if (!run) return; const r = run; run = null; r.anim && r.anim.cancel(); r.ind.remove(); r.strip.classList.remove("sw-run"); r.hold.classList.remove("sw-hold"); r.hold.style.borderColor = r.hold.style.borderBottomColor = ""; }
   const single = s => { const on = s.querySelectorAll(onSel); return on.length === 1 && on[0].matches(ITEM) ? on[0] : null; };   // one selection only: never a multi-select group
   function begin(it, key0) {
     if (RM.matches) return;
@@ -24468,7 +24473,14 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     const ind = document.createElement("span");
     ind.className = "sw-ind";
     ind.setAttribute("aria-hidden", "true");
-    if (b.k === "pill") { ind.style.background = cs.backgroundColor; ind.style.boxShadow = cs.boxShadow; ind.style.borderRadius = cs.borderRadius; }
+    if (b.k === "pill") {
+      ind.style.background = cs.backgroundColor; ind.style.boxShadow = cs.boxShadow; ind.style.borderRadius = cs.borderRadius;
+      ind.style.border = `${cs.borderTopWidth} ${cs.borderTopStyle} ${cs.borderTopColor}`; ind.style.boxSizing = "border-box";
+      // the held option shows an unselected border until the copy lands (a .seg option's red border would mark it early)
+      const other = [...s.querySelectorAll(ITEM)].find(x => x !== it && !x.matches(onSel));
+      if (other) it.style.borderColor = getComputedStyle(other).borderTopColor;
+    }
+    else if (b.k === "edge") { ind.style.background = cs.borderBottomColor; it.style.borderBottomColor = "transparent"; }
     else { ind.style.background = ca.backgroundColor; ind.style.borderRadius = ca.borderRadius; }
     s.classList.add("sw-run");
     it.classList.add("sw-hold");
