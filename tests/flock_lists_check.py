@@ -55,10 +55,36 @@ sys.path.insert(0, os.path.join(ROOT, "pipeline"))
 import flock_v2_migrate as MIG
 page_src = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
 page_alias = dict(re.findall(r'"([a-z0-9 ]+\|(?:QB|RB|WR|TE))": "(\d+)"', re.search(r"const FLOCK_ALIASES = \{(.*?)\};", page_src, re.S).group(1)))
-ok(page_alias == MIG.ALIASES and len(page_alias) == 8, f"The page and the migration share the same {len(page_alias)} verified aliases")
+ok(page_alias == MIG.ALIASES and len(page_alias) == 9, f"The page and the migration share the same {len(page_alias)} verified aliases")
 ok(not MIG.same_player("Kyle Allen", "QB", "Josh Allen", "QB", "4984") and not MIG.same_player("Joshua Palmer", "WR", "Josh Palmer", "WR", "1")
    and MIG.same_player("Joshua Palmer", "WR", "Josh Palmer", "WR", "7670") and MIG.same_player("Marvin Harrison Jr.", "WR", "Marvin Harrison", "WR"),
    "Migration: a shared surname is not the same player; an alias counts only for its own Sleeper ID; suffixes are ignored")
+
+# Dec 11 (Alan, the import's Unmatched panel): today's files re-match the frozen export. Emmett Johnson (Flock ID 13253 is
+# Sleeper's JayVian Farr) is the AM boards' "Emmet Johnson", 13337: the verified alias matches him. Nothing else changes.
+def rows_of(text):
+    rd = list(csv.reader(io.StringIO(text))); H = {h: i for i, h in enumerate(rd[0])}
+    return sorted([{"id": r[H["player_id"]].strip(), "rank": int(r[H["Rank"]]), "name": r[H["Name"]], "team": r[H["Team"]], "pos": r[H["Position"]]}
+                   for r in rd[1:] if r[H["Position"]] in ("QB", "RB", "WR", "TE")], key=lambda r: r["rank"])
+REM = MIG.match(rows_of(SNAP["csv"]), MIG.known_players())
+was = {r[C["rank"]]: r[C["sleeper_id"]] for r in SF["rows"]}
+now = {r["rank"]: r["sid"] for r in REM if r["sid"]}
+changed = sorted(k for k in set(was) | set(now) if was.get(k) != now.get(k))
+ej = next(r for r in REM if r["name"] == "Emmett Johnson")
+ok([(k, was.get(k), now.get(k)) for k in changed] == [(ej["rank"], None, "13337")] and ej["match"] == "name",
+   f"Re-matching the frozen export: only Emmett Johnson changes (unmatched -> 13337), every other row as published: {[(k, was.get(k), now.get(k)) for k in changed]}")
+
+# the reported rows (Dec 11 Superflex list): each intended player matches exactly once, the second Klubnik row stays a
+# duplicate, the Flock ID nobody verified stays unmatched; identical in the migration and the page (checked below)
+REPORTED = [("2025011", 98, "Cade Klubnik", "", "QB"), ("7437", 101, "Kyle Williams", "", "WR"), ("13253", 117, "Emmett Johnson", "KC", "RB"),
+            ("13233", 309, "Cade Klubnik", "NYJ", "QB"), ("2025009", 325, "Kyle Williams", "NE", "WR"), ("4984", 2, "Josh Allen", "BUF", "QB")]
+REP_KNOWN = {"13303": ("Cade Klubnik", "QB", "NYJ"), "13337": ("Emmet Johnson", "RB", "KC"), "12547": ("Kyle Williams", "WR", "NE"),
+             "638": ("Kyle Williams", "WR", "DEN"), "4984": ("Josh Allen", "QB", "BUF"), "13253": ("JayVian Farr", "DB", "")}
+REP_WANT = {2: "4984", 98: "13303", 101: None, 117: "13337", 309: None, 325: "12547"}
+rep_rows = MIG.match(sorted([{"id": i, "rank": k, "name": n, "team": t, "pos": p} for i, k, n, t, p in REPORTED], key=lambda r: r["rank"]), REP_KNOWN)
+rep_got = {r["rank"]: r["sid"] for r in rep_rows}
+ok(rep_got == REP_WANT and next(r for r in rep_rows if r["rank"] == 309)["match"].startswith("a second row"),
+   f"Migration, reported rows: Klubnik #98 once (#309 a duplicate), Emmett Johnson once, Kyle Williams #101 unresolved: {rep_got}")
 
 def serve():
     class Quiet(http.server.SimpleHTTPRequestHandler):
@@ -99,10 +125,10 @@ with sync_playwright() as p:
     ok(lists["flock-sf"]["loaded"] and lists["flock-sf"]["rows"] == len(SF["rows"]) and lists["flock-sf"]["site"] and not lists["flock-ppr"]["loaded"],
        f"Both lists registered separately: {[(x['id'], x['loaded'], x['rows']) for x in m['lists']]}")
     parsed = pg.evaluate("t => SPM.flockParse(t)", SNAP["csv"])
-    want = [[r[C["sleeper_id"]], r[C["rank"]]] for r in SF["rows"]]
+    want = [[r["sid"], r["rank"]] for r in REM if r["sid"]]
     got = [[str(r[0]), r[1]] for r in parsed["rows"]]
     ok(got == want, f"The page's import matches the snapshot CSV exactly as the migration did ({len(got)} vs {len(want)} rows)")
-    ok(parsed["total"] == len(src_rows) and len(parsed["missed"]) == len(SF["unmatched"]),
+    ok(parsed["total"] == len(src_rows) and len(parsed["missed"]) == sum(1 for r in REM if not r["sid"]),
        f"The page lists the same unmatched rows: {parsed['missed']}")
     syn = pg.evaluate("""async () => {
       const csv = "player_id,Rank,Name,Team,Position,Tier\\n9001,1,Kyle Allen,BUF,QB,A\\n99999,2,Kyle Williams,,WR,B\\n5848,3,Hollywood Brown,PHI,WR,B\\n9002,4,Jaylen Wright,MIA,RB,C";
@@ -117,6 +143,12 @@ with sync_playwright() as p:
     ok(any("Kyle Allen" in x and "9001" in x for x in syn["am"]) and any("Kyle Williams" in x and "Flock ID 99999" in x and "unresolved" in x for x in syn["am"]) and syn["unk"] == 1,
        f"Import: the unmatched rows keep their Flock IDs and reasons: {syn['am']}")
     ok(any("Kyle Williams" in x and "belongs to Kyle Pitts" in x for x in syn["bm"]), f"Import: once the ID belongs to someone else it is still not his: {syn['bm']}")
+    rep_csv = "player_id,Rank,Name,Team,Position,Tier\n" + "\n".join(f"{i},{k},{n},{t},{p},A" for i, k, n, t, p in REPORTED)
+    rp = pg.evaluate("([t, k]) => SPM.flockParse(t, k)", [rep_csv, [[s, list(v)] for s, v in REP_KNOWN.items()]])
+    page_got = {k: None for k in REP_WANT}; page_got.update({r[1]: str(r[0]) for r in rp["rows"]})
+    ok(page_got == REP_WANT and len(rp["rows"]) == len({str(r[0]) for r in rp["rows"]}) and any("Cade Klubnik" in x and "13233" in x and "second row" in x for x in rp["missed"])
+       and any("Kyle Williams" in x and "7437" in x and "unresolved" in x for x in rp["missed"]),
+       f"Import, reported rows: each player priced once, as the migration does: {page_got} · {rp['missed']}")
     snap0 = pg.evaluate("() => SPM.rankingSnapshot()")
     pg.close()
 
