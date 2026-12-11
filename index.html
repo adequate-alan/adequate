@@ -17006,10 +17006,13 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       .then(d => { S.files[m] = d && Array.isArray(d.snapshots) ? d : { snapshots: [] }; delete S.loading[m]; return S.files[m]; });
     return S.loading[m];
   }
+  // The last item, in the file's order, stamped at or before ms (when(x) = its time), as { t, x }. History files are
+  // append-only in publish order, which decides "latest", not the largest stamp: a data PR stamped 16:30 and merged at
+  // 16:21 must not stay "current" over the editor publishes at 16:28 and 16:29 that came after it (Dec 10, red main Dec 11).
+  const lastAtOrBefore = (items, ms, when) => { let best = null; (items || []).forEach(x => { const t = when(x); if (t <= ms) best = { t, x }; }); return best; };
   function snapEventAt(ms, b = histBoard()) {   // the latest publish with an exact snapshot at or before ms
-    let best = null;
-    (histNow(b).events || []).forEach(e => { if (!e.snap) return; const t = Date.parse(e.ts); if (t <= ms && (!best || t >= best.t)) best = { t, e }; });
-    return best;
+    const r = lastAtOrBefore((histNow(b).events || []).filter(e => e.snap), ms, e => Date.parse(e.ts));
+    return r && { t: r.t, e: r.x };
   }
   // load the snapshot months the league's trades need (on the league's board), then redraw
   function needSnaps(b = LG.board || leagueBoard()) {
@@ -17023,9 +17026,8 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     if (se && !f) loadSnapMonth(se.e.snap, b).then(() => { if (txOn()) renderLeague(); if (currentTab === "trade") renderTrade(); });
     const list = histNow(b).players[sid];
     if (!list || !list.length) return null;
-    let best = null;
-    list.forEach(e => { const t = whenDate(e[0]).getTime(); if (t <= ms && (!best || t >= best.t)) best = { t, ts: e[0], rank: e[1], pr: e[2], tier: e[3], v: e[4] }; });
-    return best;   // only a value published at or before the trade counts, never an update from after it
+    const r = lastAtOrBefore(list, ms, e => whenDate(e[0]).getTime()), e = r && r.x;
+    return e ? { t: r.t, ts: e[0], rank: e[1], pr: e[2], tier: e[3], v: e[4] } : null;   // only a value published at or before the trade counts, never an update from after it
   }
   // one Sleeper call with a time limit, so a request that never answers can't leave the view stuck
   const slGetTimed = (path, ms = 12000) => Promise.race([slGet(path), new Promise((_, rej) => setTimeout(() => rej(new Error("Sleeper took too long to answer")), ms))]);
@@ -23610,6 +23612,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   // league-adjusted values of one board in a Custom format, by Sleeper ID (tests): f = Custom format fields, bid = board id
   if (window.__SPM_TEST_HOOKS === true) SPM.adjFor = async (f, bid) => { await loadStatic(); await Promise.all(STATS_SEASONS.slice(0, 2).map(loadSeason)); adjCache.clear(); const b = boardById(bid), m = adjMapFor(fmtLeague({ ...FMT_DEFAULT, ...f }), b);
     return withBoard(b, () => players.filter(q => EDIT_POS.includes(q.pos) && q.posNum != null && q.sleeperId).map(q => ({ sid: q.sleeperId, name: q.name, pos: q.pos, pn: q.posNum, tier: String(q.tier), src: q.source, v: q.value, adj: m.get(q.id) }))); };
+  if (window.__SPM_TEST_HOOKS === true) SPM.lastAtOrBefore = (items, ms) => { const r = lastAtOrBefore(items, ms, x => Date.parse(x.ts)); return r && r.x.id; };
   if (window.__SPM_TEST_HOOKS === true) SPM.adjAt = ms => { const bd = LG.board || leagueBoard(), m = adjBoardAt(bd, ms); return m ? Object.fromEntries(m.bySid) : null; };
   if (window.__SPM_TEST_HOOKS === true) SPM.acceptance = a => acceptance(a);   // the shared Acceptance read on given inputs (tests)
   if (window.__SPM_TEST_HOOKS === true) SPM.hcVs = (am, v, who, lead) => hcVs(am, v, who, lead);   // AM vs a market price as shown in the cards

@@ -44,7 +44,10 @@ def stats(monday_in, wk=13, change=None):
             if late and change: change(r)
     for pl in d["players"].values(): pl["g"] = [g for g in pl["g"] if g[wi] <= wk]
     d["through_week"] = wk; d["updated"] = "2026-12-08T09:30Z" if monday_in else "2026-12-08T03:55Z"
-    d["injuries"]["week"] = wk   # the newest practice report is still the finished week's
+    # the newest practice report is still the finished week's: one synthetic report for every team that played Week wk,
+    # never the live file's (a later week's report has other teams, e.g. Week 14's leaves out DAL on its bye; Dec 11)
+    d["injuries"] = {"week": wk, "cols": ["name", "pos", "sid", "status", "practice", "injury", "wed", "thu", "fri"], "day": "fri", "undated": [],
+                     "teams": {t: [["Test Player", "WR", None, None, "LP", "Ankle", "DNP", "LP", "LP"]] for t, rows in d["schedule"].items() if any(r[0] == wk for r in rows)}}
     return json.dumps(d)
 ET = lambda s: datetime.datetime.fromisoformat(s + "-05:00")   # December: EST
 
