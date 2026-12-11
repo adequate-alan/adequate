@@ -2286,7 +2286,7 @@ input[type="checkbox"]:disabled:checked { background-color: var(--disabled-borde
    --dur-slide on one absolutely placed copy (.sw-ind, see swSlide in the last script); the real highlight is held
    back until it lands. The section the bar switches fades in over --dur-swap, opacity only, no delay. Sorts,
    filters and data tables never fade. Reduced motion: no slide, no fade. */
-:root { --dur-slide: 180ms; --dur-swap: 160ms; }
+:root { --dur-slide: 180ms; --dur-swap: 160ms; --dur-sort: 200ms; }
 .sw-run { position: relative; isolation: isolate; }
 .sw-run > :not(.sw-ind) { position: relative; z-index: 1; }
 .sw-ind { position: absolute; left: 0; top: 0; z-index: 0; pointer-events: none; }
@@ -7629,7 +7629,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     try { if (RANK_BOARD) localStorage.setItem("spm_rk_board", RANK_BOARD.id); else localStorage.removeItem("spm_rk_board"); } catch (err) {}
     renderLeagueUI(); renderRankings();
   });
-  $("rk-sort").addEventListener("change", e => { RK.sort = e.target.value; syncRkControls(); saveRk(); renderRankings(); });
+  $("rk-sort").addEventListener("change", e => { RK.sort = e.target.value; syncRkControls(); saveRk(); sortMotion(renderRankings); });
   $("rk-min").addEventListener("change", e => { RK.min = Number(e.target.value); saveRk(); renderRankings(); });
   // game count: − / +, arrow keys, or type a number; a valid number applies as it's typed, anything else on leaving the box
   $("rk-n-dec").addEventListener("click", () => setRkN(RK.n - 1));
@@ -7654,22 +7654,22 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     else if (w == null && RK.wsort === "rppg") RK.sort = "recent";
     RK.week = w; syncRkControls(); saveRk(); renderRankings();
   });
-  $("rk-wsort").addEventListener("change", e => { RK.wsort = e.target.value; RK.dir = "desc"; syncRkControls(); saveRk(); renderRankings(); });
+  $("rk-wsort").addEventListener("change", e => { RK.wsort = e.target.value; RK.dir = "desc"; syncRkControls(); saveRk(); sortMotion(renderRankings); });
   // the week view's column headers sort too (click again to flip the direction)
   $("rk-head-row").addEventListener("click", e => {
     const r = e.target.closest("[data-rk-sort]");
     if (r && !wkOn()) {   // the board's ROS PPG header: sort by it; in that view the header flips the direction
       if (RK.sort === r.dataset.rkSort) RK.dir = RK.dir === "desc" ? "asc" : "desc"; else { RK.sort = r.dataset.rkSort; RK.dir = "desc"; }
-      syncRkControls(); saveRk(); renderRankings();
+      syncRkControls(); saveRk(); sortMotion(renderRankings);
       const again = $("rk-head-row").querySelector("[data-rk-sort]"); if (again) again.focus({ preventScroll: true });
       return;
     }
     const b = e.target.closest("[data-wk-sort]"); if (!b || !wkOn()) return;
     const k = b.dataset.wkSort;
     if (RK.wsort === k) RK.dir = RK.dir === "desc" ? "asc" : "desc"; else { RK.wsort = k; RK.dir = "desc"; }
-    syncRkControls(); saveRk(); renderRankings();
+    syncRkControls(); saveRk(); sortMotion(renderRankings);
   });
-  $("rk-dir").addEventListener("click", () => { RK.dir = RK.dir === "desc" ? "asc" : "desc"; syncRkControls(); saveRk(); renderRankings(); });
+  $("rk-dir").addEventListener("click", () => { RK.dir = RK.dir === "desc" ? "asc" : "desc"; syncRkControls(); saveRk(); sortMotion(renderRankings); });
   // Rail risers/fallers: jump to that player's row on the board (All players, no search or owner filter) and flash it
   document.addEventListener("click", e => {
     const j = e.target.closest("[data-jump]"); if (!j) return;
@@ -7903,6 +7903,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
      and the drag stopped hearing the pointer and the release, so auto-scroll kept going at the last pointer position.
      The redraw waits and runs once the drag ends. */
   const DRAG_STATE = { on: false, pending: false };
+  const SORT_MV = { anims: [], inSort: false };   // the sort glide in flight (sortMotion)
   const MV = { id: null, mode: "overall", btn: null };   // Move to rank: the open popover's player (see mvOpen)
   // Another board on the Rankings tab (AM PPR): drawn with that board's players in place, read-only (no editor, no
   // movement arrows: it has no history yet); the editor bar and rail are drawn for it afterwards
@@ -7971,8 +7972,55 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       if ($("player-modal").open) markCurrent();
     }, 0));
   }
+  /* Animated sorting (Alan, Dec 11, motion audit #10; replaces "sorts change instantly" for sorts only). A sort the
+     user picks (the Sort menu, the direction button, a sortable column header, the week view's stat sort) reorders the
+     board at once, then the rows on screen glide from where they were to their new place (FLIP: transform only,
+     --dur-sort, the on-screen move curve; a row that comes from off screen starts just past that edge of the screen).
+     A gliding row is drawn on the board's surface color, so two rows crossing never print over each other. The order, the rows and every
+     number are final before the first frame; nothing waits on the motion. Filters, search, position chips, week changes,
+     refreshes and edits never come through here, so they stay instant. Rows are matched by data-id, so a row patchRows
+     had to redraw still moves. A sort during a glide starts from where each row is drawn now (getBoundingClientRect
+     includes the transform). Skipped under reduced motion, mid-drag, on a hidden page, or when the board isn't shown. */
+  function sortMotionStop() { const a = SORT_MV.anims; SORT_MV.anims = []; for (const x of a) x.cancel(); }
+  function sortMotion(render) {
+    const tb = $("rank-body");
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const shown = tb && tb.isConnected && (!tb.checkVisibility || tb.checkVisibility());
+    if (still || !shown || DRAG_STATE.on || document.hidden || typeof tb.animate !== "function") { sortMotionStop(); render(); return; }
+    // where every row is drawn now: its place on the board plus what is left of a glide still running (taken from the
+    // glide's own progress, since WebKit's getBoundingClientRect can lag a running transform by a frame or two)
+    const left = new Map();
+    for (const a of SORT_MV.anims) { const pr = a.effect && a.effect.getComputedTiming().progress; left.set(a.effect.target, (a._dy || 0) * (1 - (pr == null ? 1 : pr))); }
+    sortMotionStop();
+    const was = new Map(), vh = innerHeight;
+    for (const r of tb.children) if (r.dataset.id) was.set(r.dataset.id, r.getBoundingClientRect().top + (left.get(r) || 0));
+    SORT_MV.inSort = true;
+    try { render(); } finally { SORT_MV.inSort = false; }
+    const root = getComputedStyle(document.documentElement), ms = parseFloat(root.getPropertyValue("--dur-sort")) || 200;
+    const bg = root.getPropertyValue("--surface").trim() || "transparent";   // a gliding row is opaque, so two rows crossing never print over each other
+    const moves = [];
+    for (const r of tb.children) {
+      if (!r.dataset.id) continue;
+      const b = r.getBoundingClientRect();
+      if (b.top > vh) break;
+      if (b.bottom < 0) continue;   // above the screen after the sort: nothing to see
+      const y0 = was.get(r.dataset.id);
+      if (y0 == null) continue;   // not on the board before (never the case for a sort): it is simply there
+      // a row that comes from off screen starts just past the edge it comes from, so nothing travels further than a screen
+      const dy = Math.max(-(b.top + b.height), Math.min(vh - b.top, y0 - b.top));
+      if (Math.abs(dy) >= 1) moves.push([r, dy, [{ transform: `translateY(${dy}px)`, backgroundColor: bg }, { transform: "none", backgroundColor: bg }]]);
+    }
+    if (moves.length > 80) return;   // a very tall screen: the order is already final, so skip the motion
+    for (const [r, dy, kf] of moves) {
+      const a = r.animate(kf, { duration: ms, easing: "cubic-bezier(.4, 0, .2, 1)" });
+      a._dy = dy;
+      SORT_MV.anims.push(a);
+      a.onfinish = a.oncancel = () => { const i = SORT_MV.anims.indexOf(a); if (i >= 0) SORT_MV.anims.splice(i, 1); };
+    }
+  }
   function renderRankingsIn() {
     RK_TAIL.gen++;   // a redraw replaces any rows still waiting to be added
+    if (!SORT_MV.inSort) sortMotionStop();   // any other redraw (a filter, a search, data arriving) lands rows in place at once
     if (DRAG_STATE.on) { DRAG_STATE.pending = true; return; }
     renderBoardPick();
     DRAG_STATE.pending = false;
@@ -17013,10 +17061,13 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       .then(d => { S.files[m] = d && Array.isArray(d.snapshots) ? d : { snapshots: [] }; delete S.loading[m]; return S.files[m]; });
     return S.loading[m];
   }
+  // The last item, in the file's order, stamped at or before ms (when(x) = its time), as { t, x }. History files are
+  // append-only in publish order, which decides "latest", not the largest stamp: a data PR stamped 16:30 and merged at
+  // 16:21 must not stay "current" over the editor publishes at 16:28 and 16:29 that came after it (Dec 10, red main Dec 11).
+  const lastAtOrBefore = (items, ms, when) => { let best = null; (items || []).forEach(x => { const t = when(x); if (t <= ms) best = { t, x }; }); return best; };
   function snapEventAt(ms, b = histBoard()) {   // the latest publish with an exact snapshot at or before ms
-    let best = null;
-    (histNow(b).events || []).forEach(e => { if (!e.snap) return; const t = Date.parse(e.ts); if (t <= ms && (!best || t >= best.t)) best = { t, e }; });
-    return best;
+    const r = lastAtOrBefore((histNow(b).events || []).filter(e => e.snap), ms, e => Date.parse(e.ts));
+    return r && { t: r.t, e: r.x };
   }
   // load the snapshot months the league's trades need (on the league's board), then redraw
   function needSnaps(b = LG.board || leagueBoard()) {
@@ -17030,9 +17081,8 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     if (se && !f) loadSnapMonth(se.e.snap, b).then(() => { if (txOn()) renderLeague(); if (currentTab === "trade") renderTrade(); });
     const list = histNow(b).players[sid];
     if (!list || !list.length) return null;
-    let best = null;
-    list.forEach(e => { const t = whenDate(e[0]).getTime(); if (t <= ms && (!best || t >= best.t)) best = { t, ts: e[0], rank: e[1], pr: e[2], tier: e[3], v: e[4] }; });
-    return best;   // only a value published at or before the trade counts, never an update from after it
+    const r = lastAtOrBefore(list, ms, e => whenDate(e[0]).getTime()), e = r && r.x;
+    return e ? { t: r.t, ts: e[0], rank: e[1], pr: e[2], tier: e[3], v: e[4] } : null;   // only a value published at or before the trade counts, never an update from after it
   }
   // one Sleeper call with a time limit, so a request that never answers can't leave the view stuck
   const slGetTimed = (path, ms = 12000) => Promise.race([slGet(path), new Promise((_, rej) => setTimeout(() => rej(new Error("Sleeper took too long to answer")), ms))]);
@@ -23617,6 +23667,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   // league-adjusted values of one board in a Custom format, by Sleeper ID (tests): f = Custom format fields, bid = board id
   if (window.__SPM_TEST_HOOKS === true) SPM.adjFor = async (f, bid) => { await loadStatic(); await Promise.all(STATS_SEASONS.slice(0, 2).map(loadSeason)); adjCache.clear(); const b = boardById(bid), m = adjMapFor(fmtLeague({ ...FMT_DEFAULT, ...f }), b);
     return withBoard(b, () => players.filter(q => EDIT_POS.includes(q.pos) && q.posNum != null && q.sleeperId).map(q => ({ sid: q.sleeperId, name: q.name, pos: q.pos, pn: q.posNum, tier: String(q.tier), src: q.source, v: q.value, adj: m.get(q.id) }))); };
+  if (window.__SPM_TEST_HOOKS === true) SPM.lastAtOrBefore = (items, ms) => { const r = lastAtOrBefore(items, ms, x => Date.parse(x.ts)); return r && r.x.id; };
   if (window.__SPM_TEST_HOOKS === true) SPM.adjAt = ms => { const bd = LG.board || leagueBoard(), m = adjBoardAt(bd, ms); return m ? Object.fromEntries(m.bySid) : null; };
   if (window.__SPM_TEST_HOOKS === true) SPM.acceptance = a => acceptance(a);   // the shared Acceptance read on given inputs (tests)
   if (window.__SPM_TEST_HOOKS === true) SPM.hcVs = (am, v, who, lead) => hcVs(am, v, who, lead);   // AM vs a market price as shown in the cards
