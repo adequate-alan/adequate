@@ -7743,7 +7743,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   // Rankings rows only (Alan, Oct 13 trial): the NFL team as a tiny logo after the name instead of the abbreviation (teamMeta, the same
   // ESPN logos as everywhere else); the abbreviation comes back when the logo can't load, and an unknown team or no team is shown as before.
   const nflMark = team => { const m = team ? teamMeta(team) : null;
-    return m ? `<span class="pl-team pl-tm" title="${esc(m.name)}"><img src="${m.logo}" alt="" loading="lazy" decoding="async" onerror="this.parentNode.classList.add('nologo')"><span class="tm-abbr">${esc(team)}</span></span>` : nflTag(team); };
+    return m ? `<span class="pl-team pl-tm" title="${esc(m.name)}"><img src="${m.logo}" alt="" loading="lazy" decoding="async" onerror="this.parentNode?.classList.add('nologo')"><span class="tm-abbr">${esc(team)}</span></span>` : nflTag(team); };
   // Fantasy owner: a separate pill ("Owned by X" / "My team" / "Free agent"), never styled like an NFL team.
   // o = a league team, or "fa"/null for a free agent. cls: "" (its own line under the name) or "inline" (inside a second line).
   /* A1 (Alan, Dec 8, UI/UX audit): a control that can't act says why. whyOff(reason) marks a button aria-disabled with its
@@ -15809,6 +15809,27 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     if (LT.sub === "standings") ensureStandings();
     if (LT.sub === "rosters") { ensureRosters(); ensureTrades(); }
     if (faOn) renderFA();
+    weekSlideFlush();
+  }
+  // Ordered week flows (Alan, Dec 11, motion audit #9): any week change on Rosters or Matchups (‹ ›, the Week menu,
+  // Current week) brings the new week in from the side it moved toward. The week's content may still be loading:
+  // the slide waits for the first draw that has it (within 3s), and runs once. Refreshes, team picks and filters
+  // never slide. Reduced motion: none (slideIn).
+  let WK_SLIDE = null;
+  const WK_CONTENT = { rosters: ".ro-main .ro-table", matchups: ".mx-list" };
+  function weekSlide(sub, from, to) {
+    const dir = Math.sign(Number(to) - Number(from));
+    WK_SLIDE = dir ? { sub, dir, until: Date.now() + 3000 } : null;
+  }
+  function weekSlideFlush() {
+    const w = WK_SLIDE;
+    if (!w) return;
+    if (Date.now() > w.until || LT.sub !== w.sub) { WK_SLIDE = null; return; }
+    const d = activeData(), wk = w.sub === "rosters" ? LT.rWeek : LT.mWeek;
+    const el = document.querySelector(WK_CONTENT[w.sub]);
+    if (!el || !d || !LT.mx[mxKey(d.league.league_id, wk)]) return;   // that week's scores still loading: the draw that has them
+    WK_SLIDE = null;
+    slideIn(el, w.dir);
   }
 
   /* Power Rankings: compact rows that expand into a roster board */
@@ -18093,7 +18114,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     const rt = e.target.closest("[data-ro-team]");
     if (rt) { LT.rTeam = rt.dataset.roTeam; LT.rOpen = new Set(); renderLeague(); return; }
     const rw = e.target.closest("[data-ro-week]");
-    if (rw) { const from = LT.rWeek; LT.rPick = true; LT.rWeek = Math.max(1, Math.min(18, Number(rw.dataset.roWeek))); LT.rOpen = new Set(); renderLeague(); slideIn(document.querySelector(".ro-main .ro-table"), Math.sign(LT.rWeek - from)); return; }
+    if (rw) { const from = LT.rWeek; LT.rPick = true; LT.rWeek = Math.max(1, Math.min(18, Number(rw.dataset.roWeek))); LT.rOpen = new Set(); weekSlide("rosters", from, LT.rWeek); renderLeague(); return; }
     const rm = e.target.closest("[data-ro-mx]");
     if (rm) { const d = activeData(), [w, mid] = rm.dataset.roMx.split("|"); LT.sub = "matchups"; LT.mPick = true; LT.mWeek = Number(w); LT.mOpen = new Set([mxKey(d.league.league_id, Number(w)) + "|" + mid]);
       renderLeague(); window.scrollTo({ top: 0 }); return; }
@@ -18101,7 +18122,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     const ro = e.target.closest("[data-ro-open]");
     if (ro && !e.target.closest("button, a, [data-player]")) { const k = ro.dataset.roOpen; if (LT.rOpen.has(k)) LT.rOpen.delete(k); else LT.rOpen.add(k); renderLeague(); return; }
     const mw = e.target.closest("[data-mx-week]");
-    if (mw) { LT.mPick = true; LT.mWeek = Number(mw.dataset.mxWeek); LT.mOpen = new Set(); renderLeague(); return; }
+    if (mw) { const from = LT.mWeek; LT.mPick = true; LT.mWeek = Number(mw.dataset.mxWeek); LT.mOpen = new Set(); weekSlide("matchups", from, LT.mWeek); renderLeague(); return; }
     if (e.target.closest("[data-mx-refresh]")) { const d = activeData(); if (d) { const w = LT.mWeek; LT.mxError[d.league.league_id] = "";
       // the button reports what Sleeper sent (Alan, Dec 8); a failure keeps the matchups already on screen
       fbRun("mx-refresh|" + mxKey(d.league.league_id, w), async () => mxOutcome(await loadMatchups(w, true), "The scores on screen are unchanged.")); } return; }
@@ -18165,8 +18186,8 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     if (e.target.id === "lg-keep") LT.keep = e.target.checked;
     if (e.target.id === "tx-week") { LT.txWeek = e.target.value; renderLeague(); }
     if (e.target.id === "tx-team") { LT.txTeam = e.target.value; LT.txShow = 1; renderLeague(); }
-    if (e.target.id === "ro-week") { LT.rPick = true; LT.rWeek = Number(e.target.value); LT.rOpen = new Set(); renderLeague(); return; }
-    if (e.target.id === "mx-week") { LT.mPick = true; LT.mWeek = Number(e.target.value); LT.mOpen = new Set(); renderLeague(); }
+    if (e.target.id === "ro-week") { const from = LT.rWeek; LT.rPick = true; LT.rWeek = Number(e.target.value); LT.rOpen = new Set(); weekSlide("rosters", from, LT.rWeek); renderLeague(); return; }
+    if (e.target.id === "mx-week") { const from = LT.mWeek; LT.mPick = true; LT.mWeek = Number(e.target.value); LT.mOpen = new Set(); weekSlide("matchups", from, LT.mWeek); renderLeague(); }
   });
   // open/close a team in place, keeping the clicked row where it was on screen
   function toggleTeam(rid, keepOthers) {

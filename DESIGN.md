@@ -254,7 +254,7 @@ Approved by Alan on Dec 7, 2026 ("Recommended set") for all three sites; each si
 1. **Entrance:** menus, popovers and tips grow from `scale(.97)` plus a fade, from the trigger side. In-page reveals don't scale.
 2. **Press:** buttons only scale to .97, 100ms in and 160ms back. Never chips, tabs, rows or cards.
 3. **Shake:** only on a failed submit, ±4px over 240ms, once, never while typing. The error message is the signal; the shake is extra.
-4. **Steppers:** ‹ › controls slide the new content 14px in the direction of travel over 160ms.
+4. **Steppers:** ‹ › controls slide the new content 14px in the direction of travel over 160ms. Since Dec 11 (motion audit #9, ordered flows only) every way of changing the week on League → Rosters and League → Matchups slides the same way (‹ ›, the Week menu, Current week), once, on the draw that has the new week; a team pick, subtab switch, refresh or the same week never slides.
 5. **Disclosure:** a section the user opens grows from 0 to its height over 180ms (`grid-template-rows`, not `interpolate-size`); closing is instant; table rows only fade.
 6. **Transform, not layout:** animate `transform` and `opacity`, never `width`, `height`, `top` or `left`, or other layout properties. Two intentional exceptions: the disclosure height in rule 5 (`grid-template-rows`, opening only) and Draft's sidebar marker, where profiling showed no cost.
 7. **Theme:** one 200ms View Transition crossfade.
