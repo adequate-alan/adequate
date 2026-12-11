@@ -92,7 +92,7 @@ def validate(text):
         if bad is not None: errs.append(f"{pos} position ranks don't follow the overall order ({lst[bad][c('player')]} is {pos}{lst[bad][c('pos_rank')]}, expected {pos}{bad + 1})")
         if "price_tier" in head:   # pricing tiers (Dec 11, CLAUDE.md §2.16d): all or none per position, whole numbers, blocks in one piece
             pt = c("price_tier")
-            live = [r for r in lst if re.fullmatch(r"\d+", r[c("tier")]) and int(r[c("tier")]) < 90 and r[c("value")] not in ("", "0") and float(r[c("value")]) > 0]
+            live = [r for r in lst if re.fullmatch(r"\d+", r[c("tier")]) and int(r[c("tier")]) < 90 and re.fullmatch(r"\d+(\.\d+)?", r[c("value")]) and float(r[c("value")]) > 0]   # an invalid value is reported above, never a crash here
             bad = [r[c("player")] for r in lst if r[pt] and (not re.fullmatch(r"\d+", r[pt]) or r not in live)]
             have = [r for r in live if r[pt]]
             if bad: errs.append(f"{pos} pricing tier on a row that can't have one (a whole number, ranked players valued above 0 only): {bad[:3]}")
