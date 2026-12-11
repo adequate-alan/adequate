@@ -462,9 +462,9 @@ try:
         open(os.path.join(d, "data/board_overrides.json"), "w").write(json.dumps({"version": 1, "note": "test", "overrides": []}))
         # the two boards as a consistent pair (§2.16d), so these checks never depend on whether today's live boards agree
         page = open(os.path.join(ROOT, "index.html")).read()
-        for name, fx in (("RANKINGS_CSV", "after.csv"), ("RANKINGS_CSV_PPR", "ppr.csv")):
+        for name, fx in (("RANKINGS_CSV", "tests/fixtures/board-consistent/sf.csv"), ("RANKINGS_CSV_PPR", "tests/fixtures/sf-tier-follow-w12/ppr.csv")):
             mm = re.search(r"const " + name + r" = `\n([\s\S]*?)\n`;", page)
-            page = page[:mm.start(1)] + open(os.path.join(ROOT, "tests/fixtures/sf-tier-follow-w12", fx)).read().strip() + page[mm.end(1):]
+            page = page[:mm.start(1)] + open(os.path.join(ROOT, fx)).read().strip() + page[mm.end(1):]
         open(os.path.join(d, "index.html"), "w").write(page)
         # the live board overrides describe the live boards, not this fixture pair (whose boards agree): recorded
         # differences there would read as resolved here and fail the copy for a reason unrelated to the check

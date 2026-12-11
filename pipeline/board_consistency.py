@@ -1,7 +1,7 @@
 """Consistency between the two AM boards (Alan, Dec 2, 2026; CLAUDE.md §2.16d).
 
-Rule: positional order is the same on AM PPR and AM SF PPR TE+ by default, and RB / WR tier membership is the same;
-QB / TE tiers, values and overall ranks are each board's own. A difference is allowed only when Alan recorded it as an
+Rule: positional order is the same on AM PPR and AM SF PPR TE+ by default, and tier membership at QB / RB / WR / TE is the
+same (RB / WR since Dec 2, QB / TE since Dec 11, 2026); values, overall ranks and tier numbers / names are each board's own. A difference is allowed only when Alan recorded it as an
 intentional override in data/board_overrides.json (the editor's "<board> only" choice writes one; nothing else does).
 
 What is compared (the same rules as boardDiffs() in index.html; tests/board_consistency_check.py keeps the two equal):
@@ -9,9 +9,9 @@ What is compared (the same rules as boardDiffs() in index.html; tests/board_cons
            who is Out for season (a tag tier, 90+) or valued 0 on either board is a status, not an order, and is left out
            (Out for season is set on each board by hand). Every pair the boards order differently is a difference unless
            an "order" override records that exact pair with its direction.
-  tiers  : at RB / WR, over that common order, every pair of neighbours a, b where AM PPR ranks a himself (source
+  tiers  : at QB / RB / WR / TE, over that common order, every pair of neighbours a, b where AM PPR ranks a himself (source
            manual): "same tier" must read the same on both boards. AM PPR's tier is its overall tier; that's the
-           grouping the SF board's positional RB / WR tiers follow. A tier override covers exactly one pair and reading.
+           grouping the SF board's positional tiers follow (only "same tier" / "new tier" is compared, never a number). A tier override covers exactly one pair and reading.
            Below AM PPR's ranked players (Not on updated list, Provisional) nothing is compared, except that the first
            unranked player must start a new SF tier too.
 
@@ -19,7 +19,10 @@ An override pair whose recorded difference no longer exists is stale and fails t
 an intentional difference silently; Alan removes it (the editor's publish that ends it says so, or the Review panel).
 
 Usage:  python3 pipeline/board_consistency.py [index.html] [--overrides data/board_overrides.json] [--list]
+        python3 pipeline/board_consistency.py [index.html] --align-tiers QB,TE [--write]
 Exit 1 when there is an unrecorded difference or a stale override. --list prints every override and its status.
+--align-tiers prints (and with --write applies to index.html) AM SF PPR TE+ tier groupings at those positions following
+AM PPR's (align_tiers): tier numbers and names only, never a rank, value or status; review the pricing before publishing.
 """
 import csv, io, json, os, re, sys
 
@@ -27,7 +30,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SF_RE = re.compile(r"const RANKINGS_CSV = `\n([\s\S]*?)\n`;")
 PPR_RE = re.compile(r"const RANKINGS_CSV_PPR = `\n([\s\S]*?)\n`;")
 POSITIONS = ("QB", "RB", "WR", "TE")
-TIER_POSITIONS = ("RB", "WR")
+TIER_POSITIONS = ("QB", "RB", "WR", "TE")   # QB / TE added Dec 11, 2026 (Alan: "Match QB and TE tiers")
 OVERRIDES = "data/board_overrides.json"
 
 
@@ -166,6 +169,79 @@ def retire(overrides, stale):
     return out
 
 
+def align_tiers(sf_csv, ppr_csv, positions=("QB", "TE"), overrides=()):
+    """AM SF PPR TE+ with its tiers at `positions` grouped as AM PPR groups them (Alan, Dec 11, 2026: the weekly tool for
+    the tier part of §2.16d). Changes only the tier and tier_name columns of those positions, never a rank, value,
+    source or status, and never AM PPR. Over the stretch the check compares (AM PPR's ranked players, then the first
+    unranked one), SF's groups follow AM PPR's "same tier" / "new tier", numbered on from SF's first tier at the
+    position; a group drawn from more than one SF tier takes the tier name most of its players already had (the first
+    such name on a tie; a blank name stays blank), players already in one tier keep theirs. A player only SF lists there joins the group of the player above him. The tail below keeps its
+    own breaks, renumbered only as far as it must to stay below. Out for season / value 0 rows keep their tier.
+    A recorded tier override keeps its SF reading. Returns (csv, [(sid, name, pos, (tier, name) before, after)]);
+    raises ValueError when the order differs at a position (sync the order first)."""
+    lines = sf_csv.strip("\n").split("\n")
+    head = next(csv.reader([lines[0]]))
+    ix = {c: head.index(c) for c in ("player", "pos", "rank", "tier", "tier_name", "sleeper_id", "value")}
+    R = [next(csv.reader([ln])) for ln in lines[1:]]
+    S = {r[ix["sleeper_id"]]: r for r in R}
+    P = {r["sleeper_id"]: r for r in rows(ppr_csv)}
+    stat = lambda r: _num(r[ix["tier"]]) >= 90 or _num(r[ix["value"]]) <= 0
+    keep_sf = {(str(o.get("sid")), str(o.get("other"))): o.get("sf") for o in overrides or ()
+               if isinstance(o, dict) and o.get("kind") == "tier"}
+    changes = []
+    for pos in positions:
+        g = sorted((r for r in R if r[ix["pos"]] == pos and not stat(r)), key=lambda r: _num(r[ix["rank"]]))
+        if not g:
+            continue
+        common = [r for r in g if r[ix["sleeper_id"]] in P and P[r[ix["sleeper_id"]]]["pos"] == pos and not _status(P[r[ix["sleeper_id"]]])]
+        po = [x["sleeper_id"] for x in sorted(P.values(), key=lambda x: _num(x["rank"]))
+              if x["sleeper_id"] in S and x["pos"] == pos and S[x["sleeper_id"]] in common]
+        if po != [r[ix["sleeper_id"]] for r in common]:
+            raise ValueError(f"{pos}: the two boards order this position differently; sync the order before aligning tiers")
+        # the stretch the check compares: AM PPR's ranked players, then the first unranked one
+        end = next((i for i, s in enumerate(po) if P[s]["source"] != "manual"), len(po))
+        last = po[end] if end < len(po) else None
+        new_group, prev = {}, None   # sid -> starts a new group (True) / joins the one above (False)
+        for s in po[:end + 1]:
+            if prev is not None:
+                same = P[s]["source"] == "manual" and P[prev]["tier"] == P[s]["tier"]
+                ov = keep_sf.get((s, prev))
+                if ov is not None:
+                    same = ov == "same tier"
+                new_group[s] = not same
+            prev = s
+        stop = g.index(S[last]) if last else len(g)   # rows from here on are the tail (the first unranked one starts it)
+        groups, cur = [], None
+        for r in g[:stop]:
+            s = r[ix["sleeper_id"]]
+            if cur is None or new_group.get(s, False):
+                cur = []; groups.append(cur)
+            cur.append(r)
+        t0 = min(_num(r[ix["tier"]]) for r in g)
+        plan = {}
+        for k, grp in enumerate(groups):
+            names = [r[ix["tier_name"]] for r in grp if r[ix["tier_name"]]]
+            nm = max(names, key=lambda n: (names.count(n), -names.index(n))) if names else ""
+            whole = len({r[ix["tier"]] for r in grp}) == 1   # players already in one tier keep their names
+            for r in grp:
+                plan[id(r)] = (str(t0 + k), r[ix["tier_name"]] if whole or not r[ix["tier_name"]] else nm)
+        num, old = t0 + len(groups) - 1, None
+        for r in g[stop:]:   # the tail keeps its own breaks, renumbered only as far as it must
+            if r[ix["tier"]] != old:
+                num = max(_num(r[ix["tier"]]), num + 1); old = r[ix["tier"]]
+            plan[id(r)] = (str(num), r[ix["tier_name"]])
+        for r in g:
+            was = (r[ix["tier"]], r[ix["tier_name"]])
+            if plan[id(r)] != was:
+                r[ix["tier"]], r[ix["tier_name"]] = plan[id(r)]
+                changes.append((r[ix["sleeper_id"]], r[ix["player"]], pos, was, plan[id(r)]))
+    out = [lines[0]]
+    for ln, r in zip(lines[1:], R):
+        b = io.StringIO(); csv.writer(b, lineterminator="").writerow(r)
+        out.append(b.getvalue() if b.getvalue() != ln and next(csv.reader([ln])) != r else ln)
+    return "\n".join(out), changes
+
+
 def diffs(sf_csv, ppr_csv, overrides=()):
     """[{kind: 'order'|'tier', pos, sid, name, ...}]: every unrecorded difference (see analyse)."""
     return analyse(sf_csv, ppr_csv, overrides)["diffs"]
@@ -187,11 +263,22 @@ def describe(d):
 
 
 def main(argv):
-    args = [a for a in argv if not a.startswith("--")]
+    args = [a for i, a in enumerate(argv) if not a.startswith("--") and not (i and argv[i - 1] in ("--overrides", "--align-tiers"))]
     ov_path = argv[argv.index("--overrides") + 1] if "--overrides" in argv else None
     html = open(args[0] if args else os.path.join(ROOT, "index.html"), encoding="utf-8").read()
     sf, ppr = blocks(html)
     ovs = load_overrides(ov_path)
+    if "--align-tiers" in argv:
+        pos = tuple(p.strip().upper() for p in argv[argv.index("--align-tiers") + 1].split(",") if p.strip())
+        new, changes = align_tiers(sf, ppr, pos, ovs)
+        for sid, name, p, was, now in changes:
+            print(f"TIER {p} {name}: Tier {was[0]} {was[1]!r} -> Tier {now[0]} {now[1]!r}")
+        print(f"{len(changes)} AM SF PPR TE+ row(s) regrouped at {', '.join(pos)}")
+        if "--write" in argv:
+            path = args[0] if args else os.path.join(ROOT, "index.html")
+            m = SF_RE.search(html)
+            open(path, "w", encoding="utf-8").write(html[:m.start(1)] + new + html[m.end(1):])
+        return 0
     res = analyse(sf, ppr, ovs)
     if "--list" in argv:
         names = {r["sleeper_id"]: r["player"] for r in rows(ppr)}

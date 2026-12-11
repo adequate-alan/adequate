@@ -10398,7 +10398,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
         + `</span></li>`; };
     const unrec = st.diffs.map(d => `<li class="rv-wrow"><span class="rv-wk">${d.kind === "order" ? "Order" : "Tier"}</span>${esc(diffText(d))}</li>`);
     return `<div class="rv-summary"><p class="rv-lead">${BOARD_OV.length ? `${plural(BOARD_OV.length, "intentional difference", "intentional differences")} between AM PPR and AM SF PPR TE+` : "The boards agree: no intentional differences recorded."}</p>
-        <p class="rv-note">Positional order and RB / WR tier groupings match by default. Each record covers one exact difference; any other needs a new choice when you publish.</p></div>`
+        <p class="rv-note">Positional order and tier groupings match by default. Each record covers one exact difference; any other needs a new choice when you publish.</p></div>`
       + rvSec("ov-list", "Recorded differences", BOARD_OV.map(li), "", 50)
       + (unrec.length ? rvSec("ov-unrec", "Not recorded", unrec, "Differences the release checks stop until they are recorded or fixed.") : "");
   }
@@ -12779,17 +12779,18 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
      The optional full position order sync (SYNC, "spots stay") is a separate tool and unchanged. */
   const otherBoard = () => BOARDS.find(b => b !== ACTIVE_BOARD && !b.readOnly && b.history) || null;
   /* Board consistency (Alan, Dec 2, 2026; CLAUDE.md 2.16d): positional order is the same on both boards by default and
-     RB / WR tier membership is the same; QB / TE tiers, values and overall ranks are each board's own. A difference is
+     tier membership at every position is the same (RB / WR since Dec 2, QB / TE since Dec 11); values, overall ranks and
+     tier numbers / names are each board's own. A difference is
      allowed only when it is recorded in data/board_overrides.json, which the "<board> only" publish choice writes. The
      same rules as pipeline/board_consistency.py (tests/board_consistency_check.py keeps the two equal):
      - order: at QB / RB / WR / TE, the players both boards list there, in each board's rank order; Out for season (a tag
        tier) or value 0 on either board is a status and left out; every pair ordered differently is a difference unless an
        "order" override names that exact pair.
-     - tiers: at RB / WR, along that order, each pair of neighbours a, b where AM PPR ranks a himself (manual): "same
+     - tiers: at QB / RB / WR / TE, along that order, each pair of neighbours a, b where AM PPR ranks a himself (manual): "same
        tier" reads the same on both boards (AM PPR's overall tier against SF's positional tier); a "tier" override covers
        one pair and reading; below AM PPR's ranked players nothing is compared except that the first one starts a new SF tier.
      Returns [{ kind, pos, sid, name, vs?, other_sid?, other?, ppr, sf }]. */
-  const BOARD_OV_FILE = "data/board_overrides.json", CONSIST_POS = ["QB", "RB", "WR", "TE"], CONSIST_TIER_POS = ["RB", "WR"];
+  const BOARD_OV_FILE = "data/board_overrides.json", CONSIST_POS = ["QB", "RB", "WR", "TE"], CONSIST_TIER_POS = ["QB", "RB", "WR", "TE"];
   let BOARD_OV = [];
   const orderKeep = () => BOARD_OV.filter(o => o.kind === "order").map(o => String(o.sid));   // the full order sync leaves these in place
   fetch(BOARD_OV_FILE, { cache: "no-cache" }).then(r => (r.ok ? r.json() : null)).then(d => { if (d && Array.isArray(d.overrides)) BOARD_OV = d.overrides; try { renderOvCheck(); } catch (e) {} }).catch(() => {});
@@ -12964,7 +12965,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
           }
         }
       }
-      /* RB / WR tier membership (Alan, Dec 2): the edited board's groupings carried onto b, only where b's tiers are
+      /* Tier membership (Alan, Dec 2 for RB / WR, Dec 11 for QB / TE): the edited board's groupings carried onto b, only where b's tiers are
          positional (AM PPR → AM SF PPR TE+); AM PPR's tiers are overall tiers, so a tier change made on SF can't be
          carried there. Each step is the same-rank tier move a hand edit makes (movePlayer with a tier): the mover keeps
          his rank, his value follows that board's curve for his new tier, nobody else's tier or value changes. Only
@@ -12974,7 +12975,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
         const pair = () => fromB === sfBoard() ? [srcCsv, tableToCsv(draft)] : [tableToCsv(draft), srcCsv];
         const introduced = () => { const was = new Set((ch.tierBefore || []).map(dKey)); return boardDiffs(...pair(), ov).filter(d => d.kind === "tier" && !was.has(dKey(d))); };
         let d0 = introduced();
-        if (d0.length && b.tierScope !== "position") res.tierBlocked = `${b.label}'s tiers are overall tiers, so an RB / WR tier change made on ${fromB.label} can't be carried there. Make it on ${b.label}, where RB and WR tiers are set for both boards.`;
+        if (d0.length && b.tierScope !== "position") res.tierBlocked = `${b.label}'s tiers are overall tiers, so ${d0[0].pos === "RB" ? "an" : "a"} ${d0[0].pos} tier change made on ${fromB.label} can't be carried there. Make it on ${b.label}, where tier groupings are set for both boards.`;
         else if (d0.length) {
           const P = csvToTable(srcCsv), ix = c => P.head.findIndex(h => h.toLowerCase() === c), srcTier = new Map(P.rows.map(r => [String(r[ix("sleeper_id")]).trim(), String(r[ix("tier")]).trim()]));
           const bySid = () => new Map(players.filter(p => p.sleeperId).map(p => [String(p.sleeperId), p]));
@@ -13000,7 +13001,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
             const after = introduced()[0];
             if (after && dKey(after) === key0) { res.tierBlocked = `${d.name}'s tier couldn't be carried onto ${b.label} (${diffText(d)}).`; break; }
           }
-          if (!res.tierBlocked && introduced().length) res.tierBlocked = `${b.label}'s RB / WR tiers couldn't be matched in a few moves.`;
+          if (!res.tierBlocked && introduced().length) res.tierBlocked = `${b.label}'s tiers couldn't be matched in a few moves.`;
         }
       }
       { const byK = new Map(); for (const x of done) { const y = byK.get(x.key); if (y) y.note = [y.note, x.note].filter(Boolean).join(" · "); else byK.set(x.key, x); } done.splice(0, done.length, ...byK.values()); }
@@ -13073,7 +13074,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     const tierPos = [...new Set((plan.onlyDiffs || []).filter(d => d.kind === "tier").map(d => d.pos))].join(" / ");
     const what = [pos.length ? `${list} positional order` : "", tierPos ? `${tierPos} tier groupings` : ""].filter(Boolean).join(" and "), ovs = plan.onlyOv || [];
     const blocked = applyBlocked(plan), both = !blocked && APPLY.where === "both", n = plan.mirror.applied.length;
-    $("apply-intro").textContent = `You've changed the ${what} on ${A.label}. Choose where to apply it. ${tierPos ? "The order and the RB / WR tier groupings are applied; each board keeps its own values (a moved player's value follows that board's own curve) and its own QB / TE tiers." : "Only the order is applied: each board keeps its own values and tiers."}`;
+    $("apply-intro").textContent = `You've changed the ${what} on ${A.label}. Choose where to apply it. ${tierPos ? `The order and the ${tierPos} tier groupings are applied; each board keeps its own values (a moved player's value follows that board's own curve) and its own tier numbers and names.` : "Only the order is applied: each board keeps its own values and tiers."}`;
     $("apply-both-sub").textContent = `Apply the ${what} change to ${A.label} and ${o.label}.`;
     $("apply-only-label").textContent = `${A.label} only`;
     $("apply-only-sub").textContent = ovs.length ? `Keep ${o.label} unchanged and record ${plural(ovs.length, "intentional difference", "intentional differences")} between the boards.` : `Keep ${o.label} unchanged.`;
@@ -13091,7 +13092,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     const tbl = (rows, off) => `<table><thead><tr><th>Player</th><th>Before</th><th>After</th></tr></thead><tbody>${rows.map(m => row(m, off)).join("")}</tbody></table>`;
     let html = `<h3>${esc(A.label)}<small>your changes</small></h3>${plan.ch.movers.length ? tbl(plan.ch.movers, false) : ""}`;
     const tierNotes = (plan.onlyDiffs || []).filter(d => d.kind === "tier");
-    if (tierNotes.length) html += `<p>RB / WR tier groupings that now differ from ${esc(o.label)}: ${tierNotes.slice(0, 6).map(d => esc(diffText(d))).join("; ")}${tierNotes.length > 6 ? "; …" : ""}.</p>`;
+    if (tierNotes.length) html += `<p>Tier groupings that now differ from ${esc(o.label)}: ${tierNotes.slice(0, 6).map(d => esc(diffText(d))).join("; ")}${tierNotes.length > 6 ? "; …" : ""}.</p>`;
     html += `<h3>${esc(o.label)}<small>${both ? "with Both formats" : blocked ? "unchanged" : "unchanged with " + esc(A.label) + " only"}</small></h3>`;
     if (n) html += tbl(plan.mirror.applied, !both);
     else html += `<p>${esc(blocked || `${o.label} already has this order.`)}</p>`;
@@ -13208,7 +13209,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
             twin = { board: other, csv: plan.mirror.csv, h: h2, n: plan.mirror.applied.length };
           }
         }
-        /* The boards agree on positional order and RB / WR tier membership (Dec 2): what this publish would leave different
+        /* The boards agree on positional order and tier membership (Dec 2; QB / TE since Dec 11): what this publish would leave different
            is worked out again from this same commit. Both formats must leave nothing new; this board only records each new
            difference as an intentional override in data/board_overrides.json, in this same commit, exactly as previewed. */
         let ovFile = null, ovNew = [], ovGone = [];

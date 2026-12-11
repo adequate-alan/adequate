@@ -1,19 +1,21 @@
 """Consistency between the two AM boards (Alan, Dec 2, 2026; CLAUDE.md §2.16d).
 
-Rule: positional order is the same on AM PPR and AM SF PPR TE+, and RB / WR tier membership is the same, unless Alan
-recorded the difference as an intentional override (data/board_overrides.json, written only by the editor's
-"<board> only" answer). QB / TE tiers, values and overall ranks are each board's own.
+Rule: positional order is the same on AM PPR and AM SF PPR TE+, and tier membership at QB / RB / WR / TE is the same
+(QB / TE since Dec 11), unless Alan recorded the difference as an intentional override (data/board_overrides.json,
+written only by the editor's "<board> only" answer). Values, overall ranks and tier numbers / names are each board's own.
 
 Runs the real editor and publishing code against an in-memory GitHub repository (tests/gh_mock.py) holding this
-checkout's page with both rankings blocks replaced by a consistent pair (tests/fixtures/sf-tier-follow-w12: SF after
-the Week 12 RB / WR alignment and AM PPR as it was then). Nothing touches GitHub or the files on disk.
+checkout's page with both rankings blocks replaced by a consistent pair (tests/fixtures/board-consistent/sf.csv: SF after
+the Week 12 RB / WR alignment with its QB / TE groupings following AM PPR, and tests/fixtures/sf-tier-follow-w12/ppr.csv,
+AM PPR as it was then). Nothing touches GitHub or the files on disk.
 
 Run from the repo root:  CHROMIUM=/path/to/chromium python3 tests/board_consistency_check.py     (SHOTS=dir saves screenshots)
 
 Checks:
 A. pipeline/board_consistency.py and the page's boardDiffs() agree on every variant (the consistent pair, a swapped
-   order, an RB / WR tier change on either board, today's live boards); QB / TE tiers, values, Out for season and value 0
-   never count; an override covers exactly the difference it records (Dec 3: RB4 / RB5 recorded doesn't cover RB4 /
+   order, an RB / WR / QB / TE tier change on either board, today's live boards); QB / TE tier groupings count (Dec 11),
+   tier numbers and names, values, Out for season and value 0 never count; align_tiers makes a QB / TE grouping
+   difference agree without touching a rank or value; an override covers exactly the difference it records (Dec 3: RB4 / RB5 recorded doesn't cover RB4 /
    RB15), an override whose difference is gone is stale, in both; the module exits 1 / 0 and 1 on a stale override.
 B. An AM PPR RB tier change (same rank, no order change) asks at publish. Both formats moves SF's RB tier boundary with
    SF's own editor code: only that RB's tier and value change on SF, every QB and TE row and every other value stays;
@@ -41,7 +43,7 @@ import board_consistency as BC
 
 SHOTS = os.environ.get("SHOTS")
 FIX = os.path.join(ROOT, "tests/fixtures/sf-tier-follow-w12")
-SF0, PPR0 = open(os.path.join(FIX, "after.csv")).read().strip(), open(os.path.join(FIX, "ppr.csv")).read().strip()
+SF0, PPR0 = open(os.path.join(ROOT, "tests/fixtures/board-consistent/sf.csv")).read().strip(), open(os.path.join(FIX, "ppr.csv")).read().strip()
 OVF = "data/board_overrides.json"
 
 def rd(p): return open(os.path.join(ROOT, p), "rb").read()
@@ -93,11 +95,23 @@ def variant_order():      # two SF WRs swap ranks (values swapped too, so the bl
         if r["sleeper_id"] == a["sleeper_id"]: r["rank"], r["value"] = b["rank"], b["value"]
         elif r["sleeper_id"] == b["sleeper_id"]: r["rank"], r["value"] = a["rank"], a["value"]
     return to_csv(h, rows), PPR0, b["sleeper_id"]
-def variant_qbte():       # QB / TE tiers and every value differ: no difference counts
+def variant_qbte():       # QB / TE tier numbers and names shifted, groupings kept: no difference counts
     h, rows = table(SF0)
     for r in rows:
-        if r["pos"] in ("QB", "TE") and int(float(r["tier"])) < 90: r["tier"] = str(int(float(r["tier"])) + 1)
+        if r["pos"] in ("QB", "TE") and int(float(r["tier"])) < 90: r["tier"] = str(int(float(r["tier"])) + 1); r["tier_name"] = (r["tier_name"] + " renamed") if r["tier_name"] else ""
     return to_csv(h, rows), PPR0, None
+def variant_qb_split():   # an SF QB starts a new tier inside an AM PPR tier (Allen / Burrow, Dec 11): a tier difference
+    h, rows = table(SF0); qb = pos_rows(SF0, "QB"); ppr = by_sid(PPR0)
+    a, b = next((x, y) for x, y in zip(qb, qb[1:]) if x["tier"] == y["tier"] and ppr[x["sleeper_id"]]["source"] == "manual")
+    for r in rows:
+        if r["pos"] == "QB" and int(float(r["tier"])) < 90 and int(r["rank"]) >= int(b["rank"]): r["tier"] = str(int(float(r["tier"])) + 1)
+    return to_csv(h, rows), PPR0, b["sleeper_id"]
+def variant_te_merge():   # two SF TEs AM PPR keeps in separate tiers share one on SF: a tier difference
+    h, rows = table(SF0); te = pos_rows(SF0, "TE"); ppr = by_sid(PPR0)
+    a, b = next((x, y) for x, y in zip(te, te[1:]) if x["tier"] != y["tier"] and ppr[x["sleeper_id"]]["source"] == "manual" and ppr[y["sleeper_id"]]["source"] == "manual")
+    for r in rows:
+        if r["pos"] == "TE" and int(float(r["tier"])) < 90 and int(r["rank"]) >= int(b["rank"]): r["tier"] = str(int(float(r["tier"])) - 1)
+    return to_csv(h, rows), PPR0, b["sleeper_id"]
 
 class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
@@ -161,7 +175,15 @@ ok(len(rv["diffs"]) == 1 and rv["diffs"][0]["pairs"] and len(rv["stale"]) == 1 a
    "P: the same two players reversed (above on SF, below on AM PPR) is an uncovered difference, and the old record is stale")
 rv2 = BC.analyse(SF0, ppr5, rec + ov_from(rv["diffs"]))
 ok(rv2["diffs"] == [] and len(rv2["stale"]) == 1 and rv2["stale"][0]["ov"] is rec[0], "P: once the reversal is approved it is covered, and the record of the old direction still has to be retired")
-ok(BC.diffs(*variant_qbte()[:2]) == [], "A: QB / TE tiers never count")
+ok(BC.diffs(*variant_qbte()[:2]) == [], "A: QB / TE tier numbers and names never count, only the groupings")
+for nm, fn in (("an SF QB tier split inside an AM PPR tier", variant_qb_split), ("two SF TEs merged across an AM PPR tier break", variant_te_merge)):
+    sfv, pprv, sid = fn(); d = BC.diffs(sfv, pprv)
+    ok(len(d) == 1 and d[0]["kind"] == "tier" and d[0]["sid"] == sid and BC.diffs(sfv, pprv, ov_from(d)) == [], f"A: {nm} is one tier difference, covered by an override of that pair")
+    al, chg = BC.align_tiers(sfv, pprv, (d[0]["pos"],))
+    keep = lambda t: {r["sleeper_id"]: {k: v for k, v in r.items() if k not in ("tier", "tier_name")} for r in table(t)[1]}
+    ok(BC.diffs(al, pprv) == [] and keep(al) == keep(sfv) and chg, f"A: align_tiers makes {nm} agree, changing tier numbers and names only ({len(chg)} rows)")
+    ok(BC.align_tiers(sfv, pprv, (d[0]["pos"],), ov_from(d))[1] == [], f"A: align_tiers keeps a recorded tier override's reading ({nm})")
+ok(BC.align_tiers(SF0, PPR0, ("QB", "RB", "WR", "TE"))[1] == [], "A: align_tiers changes nothing on boards that already agree")
 with tempfile.TemporaryDirectory() as t:
     for name, html, want, ovs in (("ok", PAGE, 0, []), ("bad", put(PAGE, "ppr", variant_tier_ppr()[1]), 1, []), ("stale-override", PAGE, 1, rec)):
         p = os.path.join(t, name + ".html"); open(p, "w").write(html); ov = os.path.join(t, "ov.json"); open(ov, "w").write(json.dumps({"version": 1, "overrides": ovs}))

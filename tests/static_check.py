@@ -14,7 +14,7 @@ Checks:
     columns, every row the header's width, names and positions, ranks 1..N with no gaps or duplicates, whole-number tiers,
     numeric or blank values, manual/auto source, a Sleeper ID for every player and none repeated, no player twice,
     position ranks following the overall order, and no character that would break index.html.
- 2b. The two boards agree on positional order and RB / WR tier groupings (CLAUDE.md §2.16d, pipeline/board_consistency.py)
+2b. The two boards agree on positional order and tier groupings at every position (RB / WR since Dec 2, QB / TE since Dec 11) (CLAUDE.md §2.16d, pipeline/board_consistency.py)
     apart from the intentional differences Alan recorded in data/board_overrides.json (each with kind, sid, reason, by, at).
  3. data/rank_history.json (and each other board's, data/boards/<id>/): version 2, every entry [timestamp, rank, position rank, tier, value, source, kind?] and the
     publish events; data/rank_snapshots/*.json well formed, and every event's snapshot month file exists. With --base,
@@ -207,7 +207,7 @@ def main():
 
     # (Nov 14: the boards are ordered independently; AM SF PPR TE+ no longer has to follow AM PPR's position order)
 
-    # 2b. the two boards agree on positional order and RB / WR tier membership, apart from recorded overrides
+    # 2b. the two boards agree on positional order and tier membership (QB / RB / WR / TE), apart from recorded overrides
     #     (Alan, Dec 2, 2026; pipeline/board_consistency.py, data/board_overrides.json; CLAUDE.md 2.16d)
     sys.path.insert(0, os.path.join(ROOT, "pipeline"))
     import board_consistency as BC
@@ -228,7 +228,7 @@ def main():
         stale_txt = [BC.describe_override(x["ov"]) + ("" if x["all"] else f" ({len(x['pairs'])} pair(s) resolved)") for x in res["stale"][:3]]
         ok(not res["stale"], f"Every recorded board override still matches a live difference (a resolved pair was erased by an edit, sync or alignment; "
                              f"retire it deliberately) {stale_txt}")
-        ok(not found, f"Both boards share positional order and RB / WR tier membership apart from {len(ov.get('overrides') or [])} recorded override(s) "
+        ok(not found, f"Both boards share positional order and QB / RB / WR / TE tier membership apart from {len(ov.get('overrides') or [])} recorded override(s) "
                       f"{[BC.describe(d) for d in found[:4]]}{' …' if len(found) > 4 else ''}")
     except (OSError, ValueError, AttributeError) as e:
         ok(False, f"Board consistency could not be checked: {e}")
