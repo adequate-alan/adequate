@@ -108,6 +108,23 @@ with sync_playwright() as p:
         if "Low" in pg.evaluate("() => document.getElementById('rk-dir').textContent"): pg.evaluate(SORT, "dir"); pg.wait_for_timeout(450)
         ok(pg.evaluate(ORDER) == before, f"{w}px: back on AM rank, the board is exactly as it started (rows, order, values)")
 
+        # a filter, a search or any other redraw mid-glide cancels it: every row lands where the board puts it, no stale offset
+        STALE = """() => { const t = document.querySelector('#rank-body').closest('table').getBoundingClientRect().top; let worst = 0, n = 0;
+          for (const r of document.querySelectorAll('#rank-body tr.player')) { const b = r.getBoundingClientRect(); if (b.bottom < 0 || b.top > innerHeight) continue; n++; worst = Math.max(worst, Math.abs(b.top - (t + r.offsetTop))); }
+          return { worst, n, running: document.getAnimations().filter(a => a.playState === 'running' && a.effect && a.effect.target && a.effect.target.matches && a.effect.target.matches('#rank-body tr')).length }; }"""
+        for what, js in (("a position filter", "() => document.querySelector('#pos-chips [data-pos=WR]').click()"),
+                         ("a search", "() => { const s = document.getElementById('rank-search'); s.value = 'son'; s.dispatchEvent(new Event('input', { bubbles: true })); }"),
+                         ("a board switch (a new dataset)", "() => { const s = document.getElementById('rk-board'); const o = [...s.options].find(x => x.value !== s.value); if (o) { s.value = o.value; s.dispatchEvent(new Event('change', { bubbles: true })); } }")):
+            pg.evaluate("() => { const s = document.getElementById('rank-search'); s.value = ''; s.dispatchEvent(new Event('input', { bubbles: true })); document.querySelector('#pos-chips [data-pos=ALL]').click(); }")
+            pg.wait_for_timeout(350)
+            pg.evaluate(SORT, "ros" if pg.evaluate(ORDER) != ref["ros"] else "spam"); pg.wait_for_timeout(70)
+            pg.evaluate(js); pg.wait_for_timeout(30)
+            r = pg.evaluate(STALE)
+            ok(r["running"] == 0 and r["n"] > 0 and r["worst"] < 1, f"{w}px: {what} mid-glide cancels it and every row lands in place (largest offset {r['worst']:.1f}px over {r['n']} rows)")
+        pg.evaluate("() => { const s = document.getElementById('rank-search'); s.value = ''; s.dispatchEvent(new Event('input', { bubbles: true })); document.querySelector('#pos-chips [data-pos=ALL]').click(); const b = document.getElementById('rk-board'); const o = b.options[0]; if (o && b.value !== o.value) { b.value = o.value; b.dispatchEvent(new Event('change', { bubbles: true })); } }")
+        pg.wait_for_timeout(350)
+        if pg.evaluate(ORDER) != before: pg.evaluate(SORT, "spam"); pg.wait_for_timeout(450)
+
         # what never glides: position chips, search, a week change
         pg.evaluate("() => document.querySelector('#pos-chips [data-pos=\"RB\"]').click()")
         ok(not pg.evaluate(ROWANIMS), f"{w}px: a position filter never glides")
