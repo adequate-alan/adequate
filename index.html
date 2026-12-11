@@ -1744,7 +1744,7 @@ body.editing #panel-rankings td.val { min-width: 330px; }
 .side-total b.tc-tick { animation: tc-tick var(--dur-confirm) linear; border-radius: 4px; }
 /* Counting numbers (Alan, Dec 11, motion audit #3; numRoll): the real figure keeps its exact text but is drawn transparent
    while an aria-hidden copy over it counts to the new value. Reduced motion: never started. */
-:root { --dur-count: 260ms; }
+:root { --dur-count: 260ms; --dur-meter: 320ms; }
 .num-rolling { -webkit-text-fill-color: transparent; }
 .num-roll { position: absolute; z-index: 1; pointer-events: none; user-select: none; white-space: nowrap; font-variant-numeric: tabular-nums; overflow: visible; }
 @keyframes tc-tick { 0%, 30% { background: var(--fill-2); box-shadow: 0 0 0 4px var(--fill-2); } 100% { background: transparent; box-shadow: 0 0 0 4px transparent; } }
@@ -1853,12 +1853,17 @@ body.editing #panel-rankings td.val { min-width: 330px; }
 .meter { position: relative; height: 5px; border-radius: 3px; overflow: hidden; display: flex; background: var(--track); }
 /* Transform, not layout (Alan, Dec 7, video 4 rule 6): the side A bar fills with scaleX from the left instead of
    animating width (scaleX(share of side A), set by the script), so the meter never relayouts while it moves. */
-.meter .ma { background: var(--side-a); transform-origin: left center; transition: transform 0.35s var(--ease-out); }
+.meter .ma { background: var(--side-a); transform-origin: left center; }
 .meter .mb { background: var(--side-b); flex: 1; }
+/* The split eases to each new reading over --dur-meter (meterTo, a Web Animation of transform: the inline style is the final
+   split at once). Every change starts from where the bar is drawn, worked out from the running glide's own progress, so a
+   quick add mid-move never jumps (a CSS transition's retarget jumped in WebKit), on an even curve: the old 0.35s --ease-out
+   did ~90% of the move in its first 80ms and read as instant (Alan, Dec 11: "gradual as u lock in players"). The first
+   lock-in grows from the middle as the sides fade in. */
 #meter .ma, #meter .mb { position: absolute; inset: 0; }
 #meter .ma { z-index: 1; }
 #meter::after { z-index: 2; }
-.meter.idle .ma, .meter.idle .mb { opacity: 0; }   /* no trade yet: an empty track, not a dimmed 50 / 50 */
+.meter.idle .ma, .meter.idle .mb { opacity: 0; }   /* no trade yet: an empty track; clearing is instant (removals never animate) */   /* no trade yet: an empty track, not a dimmed 50 / 50 */
 .meter::after { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; background: var(--surface); transform: translateX(-1px); }
 .meter-labels { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; font-size: 0.74rem; font-weight: 600; color: var(--muted); margin-top: 9px; font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
 /* M14: each end says who receives the value; the middle names the reading the bar shows; raw sits beside it only when it differs */
@@ -8971,6 +8976,30 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   // A side's total marks its change once (a player added or removed, a Balance suggestion, Swap), so the number you
   // are reading never changes silently (Alan, Dec 7, action-by-action motion review). Re-rendering the same total
   // animates nothing; the restart (remove, reflow, add) lets two quick changes each show.
+  // The trade meter's split (Alan, Dec 11: "gradual as u lock in players"). The inline transform is the final split at once
+  // (tests and the accessible label never wait); the bar on screen eases there over --dur-meter from where it is drawn now.
+  // null = no trade: an empty track at once. Reduced motion, a hidden meter or a page in the background: no glide.
+  const MTR = { anims: [], from: .5, to: .5 };
+  function meterDrawn() {
+    const a = MTR.anims[0], p = a && a.playState === "running" && a.effect ? a.effect.getComputedTiming().progress : null;
+    return p == null ? MTR.to : MTR.from + (MTR.to - MTR.from) * p;
+  }
+  function meterTo(to) {
+    const m = $("meter"), ma = $("meter-a"), mb = m && m.querySelector(".mb");
+    if (!m || !ma) return;
+    const wasIdle = m.classList.contains("idle"), from = wasIdle ? .5 : meterDrawn();
+    for (const a of MTR.anims) a.cancel();
+    MTR.anims = [];
+    if (to == null) { m.classList.add("idle"); ma.style.transform = "scaleX(.5)"; MTR.from = MTR.to = .5; return; }
+    m.classList.remove("idle"); ma.style.transform = "scaleX(" + to.toFixed(3) + ")"; MTR.from = from; MTR.to = to;
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches || document.hidden || typeof ma.animate !== "function" || !m.offsetParent;
+    if (still || (Math.abs(to - from) < .001 && !wasIdle)) return;
+    const ms = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--dur-meter")) || 320;
+    const opt = { duration: ms, easing: "cubic-bezier(.4, 0, .2, 1)" };
+    MTR.anims.push(ma.animate([{ transform: `scaleX(${from})` }, { transform: `scaleX(${to})` }], opt));
+    if (wasIdle) for (const el of [ma, mb]) if (el) MTR.anims.push(el.animate([{ opacity: 0 }, { opacity: 1 }], opt));
+    for (const a of MTR.anims) a.onfinish = () => { const i = MTR.anims.indexOf(a); if (i >= 0) MTR.anims.splice(i, 1); };
+  }
   function tcTotal(side, text) {
     const el = $("total-" + side);
     if (!el || el.textContent === text) return;
@@ -9894,12 +9923,11 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       hide();
       title.className = ""; title.textContent = "Build a trade";
       sub.textContent = tcLeague() ? "Pick the teams above, then add players from their rosters or search anyone." : "Add what each side gets.";
-      meter.classList.add("idle"); $("meter-a").style.transform = "scaleX(.5)";
+      meterTo(null);
       return;
     }
-    meter.classList.remove("idle");
     const total = res.a + res.b;
-    $("meter-a").style.transform = "scaleX(" + (total > 0 ? res.a / total : .5).toFixed(3) + ")";
+    meterTo(+(total > 0 ? res.a / total : .5).toFixed(3));
 
     const lo = Math.min(res.a, res.b);
     const ahead = res.a >= res.b ? "A" : "B", loser = ahead === "A" ? "B" : "A";
