@@ -180,7 +180,7 @@ for nm, fn in (("an SF QB tier split inside an AM PPR tier", variant_qb_split), 
     sfv, pprv, sid = fn(); d = BC.diffs(sfv, pprv)
     ok(len(d) == 1 and d[0]["kind"] == "tier" and d[0]["sid"] == sid and BC.diffs(sfv, pprv, ov_from(d)) == [], f"A: {nm} is one tier difference, covered by an override of that pair")
     al, chg = BC.align_tiers(sfv, pprv, (d[0]["pos"],))
-    keep = lambda t: {r["sleeper_id"]: {k: v for k, v in r.items() if k not in ("tier", "tier_name")} for r in table(t)[1]}
+    keep = lambda t: {r["sleeper_id"]: {k: v for k, v in r.items() if k not in ("tier", "tier_name", "price_tier")} for r in table(t)[1]}
     ok(BC.diffs(al, pprv) == [] and keep(al) == keep(sfv) and chg, f"A: align_tiers makes {nm} agree, changing tier numbers and names only ({len(chg)} rows)")
     ok(BC.align_tiers(sfv, pprv, (d[0]["pos"],), ov_from(d))[1] == [], f"A: align_tiers keeps a recorded tier override's reading ({nm})")
 ok(BC.align_tiers(SF0, PPR0, ("QB", "RB", "WR", "TE"))[1] == [], "A: align_tiers changes nothing on boards that already agree")

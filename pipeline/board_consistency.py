@@ -177,12 +177,16 @@ def align_tiers(sf_csv, ppr_csv, positions=("QB", "TE"), overrides=()):
     position; a group drawn from more than one SF tier takes the tier name most of its players already had (the first
     such name on a tie; a blank name stays blank), players already in one tier keep theirs. A player only SF lists there joins the group of the player above him. The tail below keeps its
     own breaks, renumbered only as far as it must to stay below. Out for season / value 0 rows keep their tier.
+    Prices never move (Alan, Dec 11, "Match tiers, pin prices"): at a position it regroups, every ranked player keeps the
+    tier block he is priced by in the price_tier column (added when missing), so league values stay exactly the same.
     A recorded tier override keeps its SF reading. Returns (csv, [(sid, name, pos, (tier, name) before, after)]);
     raises ValueError when the order differs at a position (sync the order first)."""
     lines = sf_csv.strip("\n").split("\n")
     head = next(csv.reader([lines[0]]))
-    ix = {c: head.index(c) for c in ("player", "pos", "rank", "tier", "tier_name", "sleeper_id", "value")}
     R = [next(csv.reader([ln])) for ln in lines[1:]]
+    if "price_tier" not in head:   # pricing tiers (Dec 11): SF's own blocks, kept so a regrouping never reprices anyone
+        head.append("price_tier"); R = [r + [""] for r in R]
+    ix = {c: head.index(c) for c in ("player", "pos", "rank", "tier", "tier_name", "sleeper_id", "value", "price_tier")}
     S = {r[ix["sleeper_id"]]: r for r in R}
     P = {r["sleeper_id"]: r for r in rows(ppr_csv)}
     stat = lambda r: _num(r[ix["tier"]]) >= 90 or _num(r[ix["value"]]) <= 0
@@ -230,12 +234,24 @@ def align_tiers(sf_csv, ppr_csv, positions=("QB", "TE"), overrides=()):
             if r[ix["tier"]] != old:
                 num = max(_num(r[ix["tier"]]), num + 1); old = r[ix["tier"]]
             plan[id(r)] = (str(num), r[ix["tier_name"]])
+        if any(plan[id(r)][0] != r[ix["tier"]] for r in g) or any(r[ix["price_tier"]] for r in g):
+            # pin the pricing: every ranked player keeps the tier block he is priced by today (his old tier, or the
+            # pricing tier he already has; a player without one takes the one of the player above him, else below)
+            fresh = not any(x[ix["price_tier"]] for x in g)
+            for r in g:
+                if fresh:
+                    r[ix["price_tier"]] = r[ix["tier"]]
+            for i, r in enumerate(g):
+                if not r[ix["price_tier"]]:
+                    nb = next((x for x in reversed(g[:i]) if x[ix["price_tier"]]), None) or next((x for x in g[i + 1:] if x[ix["price_tier"]]), None)
+                    r[ix["price_tier"]] = nb[ix["price_tier"]] if nb else r[ix["tier"]]
         for r in g:
             was = (r[ix["tier"]], r[ix["tier_name"]])
             if plan[id(r)] != was:
                 r[ix["tier"]], r[ix["tier_name"]] = plan[id(r)]
                 changes.append((r[ix["sleeper_id"]], r[ix["player"]], pos, was, plan[id(r)]))
-    out = [lines[0]]
+    h0 = io.StringIO(); csv.writer(h0, lineterminator="").writerow(head)
+    out = [h0.getvalue()]
     for ln, r in zip(lines[1:], R):
         b = io.StringIO(); csv.writer(b, lineterminator="").writerow(r)
         out.append(b.getvalue() if b.getvalue() != ln and next(csv.reader([ln])) != r else ln)
