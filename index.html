@@ -24448,6 +24448,63 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   // buttons and summaries turn Enter / Space into a click already; the role="button" rows don't
   document.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && !e.repeat && !e.target.closest("button, summary")) opened(e); }, true);
 })();
+/* Press feedback beyond .btn (Alan, Dec 11, motion audit #1). Standalone button-like controls that aren't .btn (the
+   themed select triggers, the Rosters week steppers, the drawer's close, Add third team, the theme switch, the league and
+   format chips in the header, Waiver "see all") press to .97 like every .btn: 100ms in, 160ms back, from a pointer
+   (mouse, pen or touch) or from Enter / Space. A Web Animation of the `scale` property, so no element's own transitions
+   or transform are touched and nothing in the DOM changes; a press while one is running starts from the scale drawn now.
+   The hit area is unchanged in layout. Rows, chips, tabs, inputs and containers never move. Off under reduced motion.
+   iOS Safari only applies :active (the .btn press) when a touchstart listener exists, so one passive no-op is added. */
+(() => {
+  const PRESS = ".dd-btn, .ro-wk-btn, .pm-close, .add-third, .theme-toggle, .league-chip, .fmt-chip, .wu-all";
+  const RM = matchMedia("(prefers-reduced-motion: reduce)");
+  document.addEventListener("touchstart", () => {}, { passive: true });
+  const live = new WeakMap();
+  function go(el, to, ms, easing) {
+    if (RM.matches || typeof el.animate !== "function" || el.disabled || el.getAttribute("aria-disabled") === "true") return;
+    const was = live.get(el), from = getComputedStyle(el).scale;
+    if (was) was.cancel();
+    const a = el.animate([{ scale: from === "none" ? "1" : from }, { scale: to }], { duration: ms, easing, fill: "forwards" });
+    live.set(el, a);
+    a.onfinish = () => { if (to === "1" && live.get(el) === a) { a.cancel(); live.delete(el); } };   // released: nothing stays applied
+  }
+  const down = el => go(el, ".97", 100, "cubic-bezier(.4, 0, .2, 1)");
+  const up = el => { if (live.has(el)) go(el, "1", 160, "cubic-bezier(.16, 1, .3, 1)"); };
+  let held = null;
+  document.addEventListener("pointerdown", e => { if (e.button > 0) return; const el = e.target.closest && e.target.closest(PRESS); if (!el) return; held = el; down(el); }, true);
+  for (const t of ["pointerup", "pointercancel", "dragstart"]) document.addEventListener(t, () => { if (held) { up(held); held = null; } }, true);
+  document.addEventListener("pointerleave", e => { if (held && e.target === held) { up(held); held = null; } }, true);
+  document.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && !e.repeat) { const el = e.target.closest && e.target.closest(PRESS); if (el && el === e.target) down(el); } }, true);
+  document.addEventListener("keyup", e => { if (e.key === "Enter" || e.key === " ") { const el = e.target.closest && e.target.closest(PRESS); if (el) up(el); } }, true);
+  // Enter fires the click on keydown and the control may be redrawn or lose focus before the keyup: release on blur too
+  document.addEventListener("focusout", e => { const el = e.target.closest && e.target.closest(PRESS); if (el) up(el); }, true);
+})();
+/* Icon state morphs (Alan, Dec 11, motion audit #7). The open/close carets of Power Rankings teams and Matchups cards
+   have a rotate transition, but their click handlers redraw the row, so the new caret appeared already turned and the
+   transition never ran. After such a redraw the new caret turns from the old one's angle to its own (--dur-pop 120ms…
+   160ms, transform only; aria-expanded is already final). A caret that wasn't redrawn keeps its CSS transition. Off
+   under reduced motion. */
+(() => {
+  const ICON = ".pr-caret, .mx-chev";
+  const RM = matchMedia("(prefers-reduced-motion: reduce)");
+  const keyOf = t => { for (const a of t.attributes) if (a.name.startsWith("data-") && a.value) return `[${a.name}="${CSS.escape(a.value)}"]`; return t.id ? "#" + CSS.escape(t.id) : null; };
+  document.addEventListener("click", e => {
+    if (RM.matches || !e.target.closest) return;
+    const t = e.target.closest("[aria-expanded]"); if (!t) return;
+    const ic = t.querySelector(ICON); if (!ic) return;
+    const key = keyOf(t); if (!key) return;
+    const from = getComputedStyle(ic).transform, r = t.getBoundingClientRect();
+    requestAnimationFrame(() => {
+      if (ic.isConnected) return;   // not redrawn: its own CSS transition runs
+      let best = null, d = Infinity;
+      for (const c of document.querySelectorAll(key)) { const q = c.getBoundingClientRect(); if (!q.width) continue; const dd = Math.abs(q.left - r.left) + Math.abs(q.top - r.top); if (dd < d) { d = dd; best = c; } }
+      const ni = best && best.querySelector(ICON); if (!ni) return;
+      const to = getComputedStyle(ni).transform;
+      if (to === from || typeof ni.animate !== "function") return;
+      ni.animate([{ transform: from }, { transform: to }], { duration: 160, easing: "cubic-bezier(.4, 0, .2, 1)" });
+    });
+  }, true);
+})();
 // Photos fade in once (Dec 7): the first time a portrait or logo arrives, a 120ms opacity animation (a Web Animation, so
 // no attribute or class changes and patchRows never sees the row as changed); a src already seen never fades again.
 (function () {
