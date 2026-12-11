@@ -267,6 +267,13 @@ with sync_playwright() as p:
     lv = pg.evaluate("() => SPM.leagueSidValues()")
     diff = [sid for sid, v in lv.items() if sid in same and same[sid] != v]
     ok(same and len(same) >= 200 and not diff, f"AM PPR's current snapshot priced in the league's format = the league layer for every player ({len(same or {})} players, {len(diff)} differ {diff[:3]})")
+    # "Latest" is the last publish in the history file (append-only, publish order), not the largest stamp: #246 was stamped
+    # 16:30 and merged at 16:21, before two editor publishes stamped 16:28 and 16:29, and stayed "current" (Dec 11)
+    seq = [{"id": "a", "ts": "2026-12-10T16:18:06Z"}, {"id": "pr", "ts": "2026-12-10T16:30:00Z"},
+           {"id": "ed1", "ts": "2026-12-10T16:28:29Z"}, {"id": "ed2", "ts": "2026-12-10T16:29:22Z"}]
+    at_ = lambda iso: pg.evaluate("([s, ms]) => SPM.lastAtOrBefore(s, ms)", [seq, int(datetime.fromisoformat(iso.replace("Z", "+00:00")).timestamp() * 1000)])
+    picks = [at_("2026-12-11T00:00:00Z"), at_("2026-12-10T16:29:00Z"), at_("2026-12-10T16:25:00Z"), at_("2026-12-10T16:00:00Z")]
+    ok(picks == ["ed2", "ed1", "a", None], f"The board at a moment = the last publish in file order stamped at or before it, never a later-listed stamp from the future ({picks})")
     # Then = the league's board as published at the trade, priced in the league's format (the same adjustValues as today).
     # A league's values depend on the whole board (tiers are priced as blocks), so "then" and "now" give the same edge only
     # while the board itself hasn't changed since the trade; what must always hold is that each side's value then is
