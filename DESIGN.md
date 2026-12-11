@@ -234,7 +234,7 @@ Alan's standing design preferences, the open recommendations and the QA addition
 
 From the 30-principle UI/UX audit (Dec 7, 2026). These rules are shared by Adequate, Draft Assistant and the portfolio; the site block after them overrides where it says so.
 
-- **Frequency decides motion.** Actions done many times a session (sort, filter, select, edit, drag, lock) change state instantly. Only arriving surfaces move, and only rare actions (theme, lightbox) may take more than 140ms.
+- **Frequency decides motion.** Actions done many times a session (sort, filter, select, edit, drag, lock) change state instantly. Only arriving surfaces move, and only rare actions (theme, lightbox) may take more than 140ms. Adequate exception (Alan, Dec 11): an explicit sort still changes state instantly, then shows where rows went (see the Adequate block).
 - **No artificial delay.** Nothing waits before it responds: no anticipation wind-ups, no stagger on data, no delay on a primary result. A secondary element may finish after the primary one (at most 60ms).
 - **Committing actions confirm in place** (Dec 7, action-by-action review). An action that commits something (lock, pin, add to a trade) confirms on the thing that changed, within 600ms (`--dur-confirm`), and the change itself applies at once. Actions that only select, sort, filter or search stay instant. Removing something never animates. No stagger on tables, and no bounce, anticipation, squash or delay. Reduced motion turns every confirmation off.
 - **Arrive with a strong ease-out, leave faster with an ease-in.** Arrival `cubic-bezier(.16,1,.3,1)`; exit `cubic-bezier(.4,0,1,1)` at about 70% of the arrival; on-screen moves and crossfades `cubic-bezier(.4,0,.2,1)`.
@@ -275,8 +275,21 @@ Reduced motion keeps fades only (Adequate removes those too, see its block).
 - **Toast:** rises in over `--dur-pop`; it still hides at once, and an inert copy fades out over `--dur-pop-out`.
 - **Phone Player sections sheet:** rises in over `--dur-panel` while its scrim fades; it closes instantly.
 - **Also shipped Dec 7 (video 4 rules 1–6, 8):** menus and hover cards grow from .97 at the trigger side; `shakeEl` on a failed submit (±4px, 240ms, once, never while typing; the message stays); Rosters ‹ › slide 14px over 160ms; opened sections grow over 180ms; the trade meter fills with `scaleX`; a 400ms tooltip warm window (`HC.warmUntil`). Details in `docs/claude/10-features/themes.md`.
-- **Reduced motion:** removes all transitions and animations, including the sliding selection, the section fade, the opening fades, the toast and the sheet.
-- **Never:** stagger on the board, Week view, Waiver Wire, Trade Finder or any table; animation on value changes, sorts or drag beyond what exists. The one exception is button feedback states (below).
+- **Animated sorting (Alan, Dec 11, motion audit):** a sort the user picks (Sort menu, direction button, a sortable column header, the week view's stat sort) reorders the board at once; then the rows on screen glide from where they were to their new place (FLIP, `transform` only, `--dur-sort` 200ms, `cubic-bezier(.4,0,.2,1)`), opaque on `--surface` so crossing rows never print over each other; a row arriving from off screen starts just past that edge. A sort mid-glide starts from where each row is drawn. Filters, position chips, search, week changes, data refreshes and edits never glide. `sortMotion` in the page, `tests/sort_motion_check.py`.
+- **Reduced motion:** removes all transitions and animations, including the sliding selection, the section fade, the opening fades, the toast, the sheet and the sort glide.
+- **Never:** stagger on the board, Week view, Waiver Wire, Trade Finder or any table; animation on filters, search, refreshes or drag beyond what exists. The exceptions are button feedback states (below) and the explicit sort glide (above).
+
+### Motion guideline for contributors (Alan, Dec 11, 2026, motion audit)
+
+The short version of everything above, for anyone adding motion to Adequate. Motion is feedback, never decoration.
+
+1. **State first, motion second.** Apply the new state (data, order, selection, focus, ARIA) synchronously; then animate from where things *were drawn* to where they now are. Never wait on an animation, never delay a result, never let a test or a screen reader see an in-between value.
+2. **Latest input wins.** Every animation must be interruptible: a new input cancels the running one and starts from the element's current rendered position (WAAPI `getComputedTiming().progress` or the slide's live copy), never from the old target. No queues, no `setTimeout` chains, no stale `onfinish` that undoes newer state. Clean up on cancel and on finish.
+3. **Vocabulary (existing tokens only):** hover and color 100–160ms; press `.97` 100ms in / 160ms out; menus `--dur-pop` 120 / `--dur-pop-out` 80; sliding selection `--dur-slide` 180; section fade `--dur-swap` 160; drawers and panels `--dur-panel` 180 in, instant close; sort glide `--dur-sort` 200; confirmations `--dur-confirm` 600; theme 200 (View Transition). Curves: arrive `--ease-out` `(.16,1,.3,1)`, leave `--ease-in` `(.4,0,1,1)`, on-screen moves `(.4,0,.2,1)`.
+4. **Transform and opacity only**, listed explicitly; no `transition: all`, no blanket `will-change`, no layout properties (the disclosure height is the one exception). Read layout once per interaction, before writing.
+5. **Only what the user did moves.** Explicit sort, opened section, selected tab, committed action. Filters, search, refreshes, background data and removals stay instant. No stagger, bounce, overshoot, glow, cursor effects or magnetic buttons.
+6. **Reduced motion** removes movement and counters entirely; the state change and its text feedback stay.
+7. **Test it:** a permanent check that the final state is immediate and identical with and without motion, a rapid-repeat check (nothing left running, latest wins), a reduced-motion check, and the 4× CPU timing in the PR (before/after).
 
 ### Button feedback states (Alan, Dec 8, 2026)
 
