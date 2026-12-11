@@ -52,7 +52,14 @@ def outsider(pos, skip=()):   # a player of that position in our files, not in t
             return sid, v
 NEW_SID, NEW = outsider("WR")
 RB_SID, RB = outsider("RB")
-WR_SID = NEW_SID
+PICK_SID, PICK = outsider("WR", skip=(NEW_SID,))   # matched by hand to the unresolved Kyle Williams row (Flock ID 7437)
+# today's files re-match the frozen export (Dec 11: the verified Emmett Johnson alias matches a row the fixture left unmatched)
+sys.path.insert(0, os.path.join(ROOT, "pipeline"))
+import flock_v2_migrate as MIG
+_rd = list(csv.reader(io.StringIO(SNAP_CSV))); _H = {h: i for i, h in enumerate(_rd[0])}
+REM = MIG.match(sorted([{"id": r[_H["player_id"]].strip(), "rank": int(r[_H["Rank"]]), "name": r[_H["Name"]], "team": r[_H["Team"]], "pos": r[_H["Position"]]}
+                        for r in _rd[1:] if r[_H["Position"]] in ("QB", "RB", "WR", "TE")], key=lambda r: r["rank"]), MIG.known_players())
+NEWLY = sorted(r["name"] for r in REM if r["sid"] and r["sid"] not in SF_SIDS)   # matched now, unmatched in the published fixture
 
 # a synthetic next version of the export: #20 and #21 swap, #30 is replaced by a player not in the list
 src = list(csv.reader(io.StringIO(SNAP_CSV))); H = {h: i for i, h in enumerate(src[0])}
@@ -153,12 +160,12 @@ with sync_playwright() as p:
     # 2. preview of the real export
     fmt(pg, "sf"); upload(pg, CSV_REAL)
     summ, diff = pg.inner_text("[data-fm-sum]"), pg.inner_text("[data-fm-diff]")
-    nid = sum(r[C["match"]] == "id" for r in SF["rows"]); nnm = sum(r[C["match"]] == "name" for r in SF["rows"])
-    ok(f"{len(SF['rows']) + len(SF['unmatched'])} rows" in summ and f"{len(SF['rows'])} matched ({nid} by Flock ID · {nnm} by name · 0 picked by hand)" in summ
-       and f"{len(SF['unmatched'])} unmatched" in summ and "1 duplicate" in summ, f"Preview counts on the real export: {summ!r}")
-    ok("0 moved · 0 new · 0 no longer listed" in diff, f"The same export reads unchanged against the published list: {diff!r}")
+    nid = sum(r["match"] == "id" for r in REM); nnm = sum(r["match"] == "name" for r in REM); nmt = nid + nnm
+    ok(f"{len(REM)} rows" in summ and f"{nmt} matched ({nid} by Flock ID · {nnm} by name · 0 picked by hand)" in summ
+       and f"{len(REM) - nmt} unmatched" in summ and "1 duplicate" in summ, f"Preview counts on the real export: {summ!r}")
+    ok(f"0 moved · {len(NEWLY)} new · 0 no longer listed" in diff, f"The same export reads unchanged against the published list, apart from newly verified rows {NEWLY}: {diff!r}")
     un = pg.inner_text("[data-fm-sec='unmatched']")
-    ok(all(u["flock_id"] in un for u in SF["unmatched"]) and "unresolved Flock ID" in un and "same player as #" in un,
+    ok(all(r["id"] in un for r in REM if not r["sid"]) and "unresolved Flock ID" in un and "same player as #" in un,
        "Unmatched rows show their Flock IDs and reasons; the duplicate names the player it repeats")
     ok(store(pg, "spm_flock:sf") is None, "Nothing is saved by the preview")
     click(pg, "[data-fm-cancel]")
@@ -166,7 +173,7 @@ with sync_playwright() as p:
     # 3. moved / new / no longer listed
     fmt(pg, "sf"); upload(pg, CSV_V2)
     diff = pg.inner_text("[data-fm-diff]")
-    ok("2 moved · 1 new · 1 no longer listed" in diff, f"A new version: two swapped players moved, one new, one gone: {diff!r}")
+    ok(f"2 moved · {1 + len(NEWLY)} new · 1 no longer listed" in diff, f"A new version: two swapped players moved, one new (plus newly verified {NEWLY}), one gone: {diff!r}")
     click(pg, "[data-fm-sec='moved'] summary"); click(pg, "[data-fm-sec='new'] summary"); click(pg, "[data-fm-sec='dropped'] summary")
     mv, nw, dr = (pg.inner_text(f"[data-fm-sec='{k}']") for k in ("moved", "new", "dropped"))
     ok(all(n in mv for n in SWAPPED) and NEW[0] in nw and GONE_NAME in dr, f"Moved {sorted(SWAPPED)}, new {NEW[0]}, no longer listed {GONE_NAME}")
@@ -174,23 +181,23 @@ with sync_playwright() as p:
     # 4. editing the draft: manual match (and its refusals), move to rank, up / down, remove
     items = lambda: pg.evaluate("() => SPM.flockManager().work.items.map(it => [it.name, it.pos, it.sid, it.how, it.dup])")
     it0 = items()
-    ej = next(i for i, x in enumerate(it0) if x[0] == "Emmett Johnson")
+    ej = next(i for i, x in enumerate(it0) if x[0] == "Kyle Williams" and not x[2] and not x[4])
     dup = next(i for i, x in enumerate(it0) if x[4])
-    click(pg, f"[data-fm-sec='unmatched'] [data-fm-pick='{ej}']"); fill(pg, "#fm-pq", RB[0][:12]); pg.wait_for_timeout(200)
+    click(pg, f"[data-fm-sec='unmatched'] [data-fm-pick='{ej}']"); fill(pg, "#fm-pq", PICK[0][:12]); pg.wait_for_timeout(200)
     def inject(sid):   # a hand-made button for a player the search wouldn't offer: the guard itself must refuse
         pg.evaluate("sid => { const b = document.createElement('button'); b.type = 'button'; b.dataset.fmSid = sid; b.id = 'fm-inj'; document.getElementById('fm-res').append(b); }", sid)
         click(pg, "#fm-inj")
-    gibbs = next(r[C["sleeper_id"]] for r in SF["rows"] if r[C["pos"]] == "RB")
+    gibbs = next(r[C["sleeper_id"]] for r in SF["rows"] if r[C["pos"]] == "WR")
     ok(pg.locator(f"#fm-res [data-fm-sid='{gibbs}']").count() == 0, "The player search only offers players of the row's position")
     inject(gibbs)
     ok("already in this list" in msg(pg) and items()[ej][2] == "", f"A manual match to a player already in the list is refused: {msg(pg)[:80]!r}")
-    click(pg, f"[data-fm-sec='unmatched'] [data-fm-pick='{ej}']"); inject(WR_SID)
-    ok("is a WR, and this row is a RB" in msg(pg) and items()[ej][2] == "", "A manual match to another position is refused")
+    click(pg, f"[data-fm-sec='unmatched'] [data-fm-pick='{ej}']"); inject(RB_SID)
+    ok("is a RB, and this row is a WR" in msg(pg) and items()[ej][2] == "", "A manual match to another position is refused")
     click(pg, f"[data-fm-sec='unmatched'] [data-fm-pick='{dup}']"); inject(it0[dup][4])
     ok("already in this list" in msg(pg) and items()[dup][2] == "" and items()[dup][4], "The duplicate row can't be matched to the player it repeats; it stays unmatched")
-    click(pg, f"[data-fm-sec='unmatched'] [data-fm-pick='{ej}']"); fill(pg, "#fm-pq", RB[0]); pg.wait_for_timeout(200)
-    click(pg, f"#fm-res [data-fm-sid='{RB_SID}']")
-    ok(items()[ej][2] == RB_SID and items()[ej][3] == "manual" and "picked by hand" in msg(pg), f"Emmett Johnson's row matched by hand to {RB[0]} (match manual)")
+    click(pg, f"[data-fm-sec='unmatched'] [data-fm-pick='{ej}']"); fill(pg, "#fm-pq", PICK[0]); pg.wait_for_timeout(200)
+    click(pg, f"#fm-res [data-fm-sid='{PICK_SID}']")
+    ok(items()[ej][2] == PICK_SID and items()[ej][3] == "manual" and "picked by hand" in msg(pg), f"Kyle Williams's unresolved row matched by hand to {PICK[0]} (match manual)")
     click(pg, "[data-fm-sec='all'] summary")
     first = items()[4][0]
     click(pg, "#fm-rows [data-fm-mv='4']"); fill(pg, "#fm-mvn", "2"); pg.eval_on_selector("#fm-mvn", "e => e.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))"); pg.wait_for_timeout(150)
@@ -235,7 +242,7 @@ with sync_playwright() as p:
     live = json.loads(after[SF_PATH])
     ok([r[0] for r in live["rows"]] == pri and live["fmt"] == {"qb": "sf", "teams": 12, "rec": 1, "tep": 0} and live["by"] == "tester" and live["version"] == 2
        and len(live["rows"]) + len(live["unmatched"]) == len(D["items"]), "The published file holds the draft: priced rows, unmatched rows, format, by")
-    ok(any(r[C["match"]] == "manual" and r[0] == RB_SID for r in live["rows"]), "The manual match is published as match \"manual\"")
+    ok(any(r[C["match"]] == "manual" and r[0] == PICK_SID for r in live["rows"]), "The manual match is published as match \"manual\"")
     sp = snap_now[0]
     old_b, new_b = before.get(sp), after[sp]
     if old_b is not None:
