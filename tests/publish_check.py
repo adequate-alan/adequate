@@ -105,8 +105,11 @@ def same_publication(repo, before, after):
     for r in rows:
         sid = r[c("sleeper_id")]; a = snap["players"].get(sid)
         if a is None: continue
-        # values are stored (Oct 12): 4 fields, every value exactly the published value column, no typed flag
-        if len(a) != 4 or [a[0], a[1], str(a[2]), a[3]] != [int(r[c("rank")]), int(r[c("pos_rank")]), r[c("tier")], int(r[c("value")])]:
+        # values are stored (Oct 12): 4 fields, every value exactly the published value column, no typed flag;
+        # a 5th field is his pricing tier when it isn't his shown tier (Dec 11, CLAUDE.md §2.16e)
+        pt = r[c("price_tier")] if "price_tier" in h else ""
+        want = [int(r[c("rank")]), int(r[c("pos_rank")]), r[c("tier")], int(r[c("value")])] + ([int(pt)] if pt and pt != r[c("tier")] else [])
+        if [a[0], a[1], str(a[2]), *a[3:]] != want:
             errs.append(f"{r[c('player')]}: index.html {r[c('rank')]}/{r[c('pos_rank')]}/T{r[c('tier')]}/{r[c('value')]} vs snapshot {a}"); break
     new_entries = {sid: l[-1] for sid, l in ha["players"].items() if len(l) > len(hb["players"].get(sid, []))}
     for sid, e in new_entries.items():

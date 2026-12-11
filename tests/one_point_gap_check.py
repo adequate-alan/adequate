@@ -247,9 +247,9 @@ with sync_playwright() as p:
     gap_scenarios("ppr", PPR_LOWABC, SF_GAP, PPR_LOW, low=True)
 
     # 6. apply to both formats: an AM SF PPR TE+ move whose mirror on AM PPR lands in a one-point gap there
-    #    (on the consistent pair of tests/fixtures/sf-tier-follow-w12, so only this move tells the boards apart)
+    #    (on the consistent pair of tests/fixtures/board-consistent, so only this move tells the boards apart)
     W12 = os.path.join(ROOT, "tests", "fixtures", "sf-tier-follow-w12")
-    SF12, PPR12 = (open(os.path.join(W12, f), encoding="utf-8").read().strip() for f in ("after.csv", "ppr.csv"))
+    SF12, PPR12 = (open(os.path.join(ROOT, "tests", "fixtures", f), encoding="utf-8").read().strip() for f in ("board-consistent/sf.csv", "sf-tier-follow-w12/ppr.csv"))
     sf_h, sf_rows = parse(SF12); sf_by = {r[sf_h.index("sleeper_id")]: r for r in sf_rows}
     found = None
     for pos in ("WR", "RB"):
