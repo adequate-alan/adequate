@@ -14,7 +14,7 @@ Checks:
     columns, every row the header's width, names and positions, ranks 1..N with no gaps or duplicates, whole-number tiers,
     numeric or blank values, manual/auto source, a Sleeper ID for every player and none repeated, no player twice,
     position ranks following the overall order, and no character that would break index.html.
- 2b. The two boards agree on positional order and RB / WR tier groupings (CLAUDE.md §2.16d, pipeline/board_consistency.py)
+2b. The two boards agree on positional order and tier groupings at every position (RB / WR since Dec 2, QB / TE since Dec 11) (CLAUDE.md §2.16d, pipeline/board_consistency.py)
     apart from the intentional differences Alan recorded in data/board_overrides.json (each with kind, sid, reason, by, at).
  3. data/rank_history.json (and each other board's, data/boards/<id>/): version 2, every entry [timestamp, rank, position rank, tier, value, source, kind?] and the
     publish events; data/rank_snapshots/*.json well formed, and every event's snapshot month file exists. With --base,
@@ -29,7 +29,7 @@ import argparse, csv, glob, io, json, os, re, shutil, subprocess, sys, tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CSV_RE = re.compile(r"(const RANKINGS_CSV = `\n)([\s\S]*?)(\n`;)")
 COLS = ["player", "pos", "team", "rank", "pos_rank", "tier", "value", "sleeper_id", "source"]
-EDIT_COLS = ["rank", "pos_rank", "tier", "value", "source", "tier_name"]
+EDIT_COLS = ["rank", "pos_rank", "tier", "value", "source", "tier_name", "price_tier"]
 OPTIONAL = {"data/projections.json"}
 # other ranking sets (BOARDS in index.html, Alan, Oct 14): each block passes the same rules, values strictly down the
 # board (only 0s tie), and the same players as the original board (matched by Sleeper ID)
@@ -90,6 +90,18 @@ def validate(text):
         except ValueError: continue
         bad = next((i for i, r in enumerate(lst) if r[c("pos_rank")] != str(i + 1)), None)
         if bad is not None: errs.append(f"{pos} position ranks don't follow the overall order ({lst[bad][c('player')]} is {pos}{lst[bad][c('pos_rank')]}, expected {pos}{bad + 1})")
+        if "price_tier" in head:   # pricing tiers (Dec 11, CLAUDE.md §2.16d): all or none per position, whole numbers, blocks in one piece
+            pt = c("price_tier")
+            live = [r for r in lst if re.fullmatch(r"\d+", r[c("tier")]) and int(r[c("tier")]) < 90 and re.fullmatch(r"\d+(\.\d+)?", r[c("value")]) and float(r[c("value")]) > 0]   # an invalid value is reported above, never a crash here
+            bad = [r[c("player")] for r in lst if r[pt] and (not re.fullmatch(r"\d+", r[pt]) or r not in live)]
+            have = [r for r in live if r[pt]]
+            if bad: errs.append(f"{pos} pricing tier on a row that can't have one (a whole number, ranked players valued above 0 only): {bad[:3]}")
+            elif have and len(have) != len(live): errs.append(f"{pos} pricing tiers are set for {len(have)} of {len(live)} ranked players (all or none)")
+            elif have:
+                seen, prev = set(), None
+                for r in live:
+                    if r[pt] != prev and r[pt] in seen: errs.append(f"{pos} pricing tier {r[pt]} is split at {r[c('player')]}"); break
+                    seen.add(r[pt]); prev = r[pt]
     return errs
 
 def history_errors(h):   # the Oct 11 model: entries [ts, rank, posRank, tier, value, source, kind?] + publish events
@@ -133,7 +145,8 @@ def flock_errors(label, d):   # data/market/flock_<sf|ppr>.json and each snapsho
 
 def snapshot_errors(path, f):   # data/rank_snapshots/<YYYY-MM>.json: {version: 1, snapshots: [{ts, src, by, valueModelVersion?, players}]}
     """Two snapshot formats, each checked against its own schema (Oct 13): a snapshot that names its value model
-    (`valueModelVersion`, values as state since Oct 12) holds [rank, posRank, tier, value] per player; an older one
+    (`valueModelVersion`, values as state since Oct 12) holds [rank, posRank, tier, value] per player (plus, since Dec 11, a
+    5th field, his pricing tier, when it isn't the shown tier); an older one
     holds [rank, posRank, tier, value, typed 0/1]. Ranks are whole numbers from 1 and unique within a snapshot, values
     whole numbers from 0, tiers numbers or strings; snapshots carry a timestamp in the file's month, unique within the
     file, and at least one player."""
@@ -151,7 +164,8 @@ def snapshot_errors(path, f):   # data/rank_snapshots/<YYYY-MM>.json: {version: 
         n = 4 if stored else 5
         ranks = set()
         for sid, a in s["players"].items():
-            if not (isinstance(a, list) and len(a) == n and whole(a[0], 1) and whole(a[1], 1) and isinstance(a[2], (int, str)) and whole(a[3], 0) and (n == 4 or a[4] in (0, 1))):
+            five = stored and isinstance(a, list) and len(a) == 5 and whole(a[4], 1)   # Dec 11: a 5th field is his pricing tier
+            if not (isinstance(a, list) and (len(a) == n or five) and whole(a[0], 1) and whole(a[1], 1) and isinstance(a[2], (int, str)) and whole(a[3], 0) and (n == 4 or a[4] in (0, 1))):
                 return [label + f": player {sid} {json.dumps(a)[:60]} isn't a {n}-field entry"]
             if a[0] in ranks: return [label + f": rank {a[0]} appears twice"]
             ranks.add(a[0])
@@ -207,7 +221,7 @@ def main():
 
     # (Nov 14: the boards are ordered independently; AM SF PPR TE+ no longer has to follow AM PPR's position order)
 
-    # 2b. the two boards agree on positional order and RB / WR tier membership, apart from recorded overrides
+    # 2b. the two boards agree on positional order and tier membership (QB / RB / WR / TE), apart from recorded overrides
     #     (Alan, Dec 2, 2026; pipeline/board_consistency.py, data/board_overrides.json; CLAUDE.md 2.16d)
     sys.path.insert(0, os.path.join(ROOT, "pipeline"))
     import board_consistency as BC
@@ -228,7 +242,7 @@ def main():
         stale_txt = [BC.describe_override(x["ov"]) + ("" if x["all"] else f" ({len(x['pairs'])} pair(s) resolved)") for x in res["stale"][:3]]
         ok(not res["stale"], f"Every recorded board override still matches a live difference (a resolved pair was erased by an edit, sync or alignment; "
                              f"retire it deliberately) {stale_txt}")
-        ok(not found, f"Both boards share positional order and RB / WR tier membership apart from {len(ov.get('overrides') or [])} recorded override(s) "
+        ok(not found, f"Both boards share positional order and QB / RB / WR / TE tier membership apart from {len(ov.get('overrides') or [])} recorded override(s) "
                       f"{[BC.describe(d) for d in found[:4]]}{' …' if len(found) > 4 else ''}")
     except (OSError, ValueError, AttributeError) as e:
         ok(False, f"Board consistency could not be checked: {e}")

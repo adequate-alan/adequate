@@ -27,7 +27,7 @@ R = """() => { const g = id => document.getElementById(id), cs = (e, p) => getCo
   const sat = c => { const [r, gg, b] = c.match(/[\\d.]+/g).map(Number); return Math.max(r, gg, b) - Math.min(r, gg, b); };
   return { title: g('verdict-title').textContent.trim(), tcolor: cs(g('verdict-title')).color, heading: cs(document.querySelector('.verdict h2')).color, gap: g('verdict-gap').hidden ? '' : g('verdict-gap').innerText,
     kA: A.querySelector('.ml-k').textContent.trim(), kB: B.querySelector('.ml-k').textContent.trim(), vA: v(A), vB: v(B), rawA: raw(A), rawB: raw(B), mid: g('meter-read').hidden ? '' : g('meter-read').textContent,
-    tA: g('total-A').textContent.trim(), tB: g('total-B').textContent.trim(), idle: m.classList.contains('idle'), opA: cs(ma).opacity, opB: cs(mb).opacity, sx: ma.style.transform, trans: cs(ma).transitionProperty + ' ' + cs(ma).transitionDuration,
+    tA: g('total-A').textContent.trim(), tB: g('total-B').textContent.trim(), idle: m.classList.contains('idle'), opA: cs(ma).opacity, opB: cs(mb).opacity, sx: ma.style.transform, trans: cs(ma).transitionProperty + ' ' + cs(ma).transitionDuration, durm: cs(document.documentElement).getPropertyValue('--dur-meter'),
     ca: cs(ma).backgroundColor, cb: cs(mb).backgroundColor, track: cs(m).backgroundColor, satA: sat(cs(ma).backgroundColor), satB: sat(cs(mb).backgroundColor), abRatio: ratio(cs(ma).backgroundColor, cs(mb).backgroundColor), bTrack: ratio(cs(mb).backgroundColor, cs(m).backgroundColor),
     keyA: cs(A.querySelector('.ml-k'), '::before').backgroundColor, keyB: cs(B.querySelector('.ml-k'), '::before').backgroundColor, aria: m.getAttribute('aria-label'), wrapHidden: g('meter-wrap').hidden,
     fitA: A.getBoundingClientRect().right <= B.getBoundingClientRect().left + 1 || A.getBoundingClientRect().bottom <= B.getBoundingClientRect().top + 1, over: document.documentElement.scrollWidth - innerWidth,
@@ -65,7 +65,7 @@ with sync_playwright() as pw:
         check(f"[{tag}] each label's colour key matches its side of the bar", ev["keyA"] == ev["ca"] and ev["keyB"] == ev["cb"], str((ev["keyA"], ev["keyB"])))
         check(f"[{tag}] close trade: the split is the values shown", abs(num(ev["vA"]) / (num(ev["vA"]) + num(ev["vB"])) - float(re.search(r"[\d.]+", ev["sx"]).group(0))) < 0.002, str((ev["vA"], ev["vB"], ev["sx"])))
         check(f"[{tag}] same reading both ways: each value once, the middle says total value", not ev["rawA"] and not ev["rawB"] and ev["mid"] == "Bar shows total value" and num(ev["vA"]) == num(ev["tA"]) and num(ev["vB"]) == num(ev["tB"]), str((ev["rawA"], ev["mid"], ev["vA"], ev["tA"])))
-        check(f"[{tag}] the bar still eases with a transform transition", "transform" in ev["trans"] and "0.35s" in ev["trans"], ev["trans"])
+        check(f"[{tag}] the bar still eases (the meterTo glide over --dur-meter; motion itself: meter_glide_check)", ev["durm"].strip() == "320ms", ev["durm"])
         check(f"[{tag}] the meter has a text alternative", "You get" in (ev["aria"] or "") and "They get" in ev["aria"], str(ev["aria"]))
         check(f"[{tag}] the labels don't collide", ev["fitA"] and ev["over"] <= 0, str(ev["over"]))
 

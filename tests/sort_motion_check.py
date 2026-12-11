@@ -28,10 +28,14 @@ URL = f"http://127.0.0.1:{srv.server_address[1]}/#rankings"
 
 SORT = """(how) => { if (how === 'dir') return document.getElementById('rk-dir').click();
   const s = document.getElementById('rk-sort'); s.value = how; s.dispatchEvent(new Event('change', { bubbles: true })); }"""
+# Run an action and read the row animations in the same task: a separate evaluate can arrive after a 200ms glide has
+# already finished on a busy CI runner (seen Dec 11 on the 390px direction button).
 ORDER = "() => [...document.querySelectorAll('#rank-body tr.player')].map(r => r.dataset.id + '=' + (r.querySelector('.val') || {}).textContent).join('|')"
 ROWANIMS = """() => document.getAnimations().filter(a => a.effect && a.effect.target && a.effect.target.matches && a.effect.target.matches('#rank-body tr'))
   .map(a => ({ id: a.effect.target.dataset.id, state: a.playState, dur: a.effect.getTiming().duration,
                props: [...new Set(a.effect.getKeyframes().flatMap(k => Object.keys(k).filter(x => !['offset', 'easing', 'composite', 'computedOffset'].includes(x))))].sort().join(',') }))"""
+NOW = "(js) => { eval(js); return (" + ROWANIMS + ")(); }"
+SORTJS = lambda how: "document.getElementById('rk-dir').click()" if how == "dir" else f"(() => {{ const s = document.getElementById('rk-sort'); s.value = '{how}'; s.dispatchEvent(new Event('change', {{ bubbles: true }})); }})()"
 
 with sync_playwright() as p:
     BN = os.environ.get("BROWSER", "chromium")
@@ -59,10 +63,9 @@ with sync_playwright() as p:
 
         ctx, pg = page(w)
         before = pg.evaluate(ORDER)
-        pg.evaluate(SORT, "ros")
+        an = pg.evaluate(NOW, SORTJS("ros"))
         now = pg.evaluate(ORDER)
         ok(now == ref["ros"], f"{w}px: the ROS order is final the moment the sort runs (same rows, order and values as without motion)")
-        an = pg.evaluate(ROWANIMS)
         ok(len(an) > 0 and all(a["state"] == "running" for a in an), f"{w}px: rows on screen glide ({len(an)} rows)")
         ok(all(a["props"] == "backgroundColor,transform" for a in an), f"{w}px: the glide is transform only, on an opaque row ({sorted(set(a['props'] for a in an))})")
         ok(all(150 <= a["dur"] <= 280 for a in an), f"{w}px: glide duration within 150-280ms ({sorted(set(a['dur'] for a in an))})")
@@ -73,9 +76,9 @@ with sync_playwright() as p:
         ok(pg.evaluate("() => [...document.querySelectorAll('#rank-body tr')].every(r => !r.style.transform && !r.style.opacity)"), f"{w}px: no inline transform or opacity left on a row")
 
         # the direction button
-        pg.evaluate(SORT, "dir")
+        an = pg.evaluate(NOW, SORTJS("dir"))
         ok(pg.evaluate(ORDER) == ref["dir"], f"{w}px: Low → High is final at once")
-        ok(len(pg.evaluate(ROWANIMS)) > 0, f"{w}px: the direction button glides")
+        ok(len(an) > 0, f"{w}px: the direction button glides")
         pg.wait_for_timeout(450)
         pg.evaluate(SORT, "dir"); pg.wait_for_timeout(450)   # back to High → Low
 
@@ -137,8 +140,7 @@ with sync_playwright() as p:
         if w >= 760:
             # the ROS PPG header (shown on the board in ROS view) and the week view's stat sort
             pg.evaluate(SORT, "ros"); pg.wait_for_timeout(450)
-            pg.evaluate("() => document.querySelector('#rk-head-row [data-rk-sort]').click()")
-            ok(len(pg.evaluate(ROWANIMS)) > 0, f"{w}px: the ROS PPG header glides")
+            ok(len(pg.evaluate(NOW, "document.querySelector('#rk-head-row [data-rk-sort]').click()")) > 0, f"{w}px: the ROS PPG header glides")
             pg.wait_for_timeout(450)
             weeks = pg.evaluate("() => [...document.getElementById('rk-week').options].map(o => o.value)")
             if "0" in weeks:   # Season stats: actual games, so a stat column really reorders the rows
@@ -147,8 +149,7 @@ with sync_playwright() as p:
                 pg.wait_for_timeout(1200)
                 hd = pg.evaluate("() => [...document.querySelectorAll('#rk-head-row [data-wk-sort]')].map(b => b.dataset.wkSort)")
                 if len(hd) > 1 and pg.evaluate("() => document.querySelectorAll('#rank-body tr.player').length") > 5:
-                    pg.evaluate("(k) => document.querySelector(`#rk-head-row [data-wk-sort=\"${k}\"]`).click()", hd[1])
-                    ok(len(pg.evaluate(ROWANIMS)) > 0, f"{w}px: a week-view stat header glides")
+                    ok(len(pg.evaluate(NOW, "document.querySelector('#rk-head-row [data-wk-sort=\"" + hd[1] + "\"]').click()")) > 0, f"{w}px: a week-view stat header glides")
                 else:
                     print(f"NOTE {w}px: the week view has no stat rows here; its header sort is not checked")
         ctx.close()
