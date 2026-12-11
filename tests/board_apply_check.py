@@ -51,6 +51,9 @@ def outside(html):
     for rx in RX.values(): m = rx.search(html); html = html[:m.start(2)] + html[m.end(2):]
     return html
 F = ("rank", "pos_rank", "tier", "value", "source")
+def snap_row(r):   # a snapshot entry: rank, position rank, tier, value, + pricing tier when it isn't the shown tier (Dec 11, CLAUDE.md §2.16e)
+    pt = str(r.get("price_tier") or "").strip()
+    return [int(r["rank"]), int(r["pos_rank"]), int(r["tier"]), int(r["value"])] + ([int(pt)] if pt and pt != str(r["tier"]).strip() else [])
 def table(text):
     rows = list(csv.reader(io.StringIO(text.strip()))); h = rows[0]
     return {r[h.index("sleeper_id")]: dict(zip(h, r)) for r in rows[1:]}
@@ -116,7 +119,7 @@ with sync_playwright() as p:
     def snap_ok(b):   # the board's newest snapshot is the published block, stamped with the publish event's time
         d = "data/rank_snapshots/" if b == "sf-tep" else "data/boards/ppr/rank_snapshots/"
         ev = last_event(b); s = json.loads(repo.read(f"{d}{ev['snap']}.json"))["snapshots"][-1]; t = table(block(repo.read("index.html"), b))
-        return s["ts"] == ev["ts"] and len(s["players"]) == len(t) and all(s["players"].get(sid) == [int(r["rank"]), int(r["pos_rank"]), int(r["tier"]), int(r["value"])] for sid, r in t.items())
+        return s["ts"] == ev["ts"] and len(s["players"]) == len(t) and all(s["players"].get(sid) == snap_row(r) for sid, r in t.items())
 
     # ---------- A. AM PPR → AM SF PPR TE+, one move
     pg = page("ppr")

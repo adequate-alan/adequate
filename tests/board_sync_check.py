@@ -52,6 +52,9 @@ def table(text):
     return {r[h.index("sleeper_id")]: dict(zip(h, r)) for r in rows[1:]}
 
 failures = []
+def snap_row(r):   # a snapshot entry: rank, position rank, tier, value, + pricing tier when it isn't the shown tier (Dec 11, CLAUDE.md §2.16e)
+    pt = str(r.get("price_tier") or "").strip()
+    return [int(r["rank"]), int(r["pos_rank"]), int(r["tier"]), int(r["value"])] + ([int(pt)] if pt and pt != str(r["tier"]).strip() else [])
 def ok(cond, msg):
     print(("PASS " if cond else "FAIL ") + msg)
     if not cond: failures.append(msg)
@@ -261,7 +264,7 @@ with sync_playwright() as p:
        "SF's history gets one Manual event; every earlier entry and event is kept")
     snap = lambda path: json.loads(repo.read(path))["snapshots"][-1]
     ss = snap(f"data/rank_snapshots/{es['ts'][:7]}.json")
-    ok(ss["ts"] == es["ts"] and all(ss["players"][s_] == [int(v["rank"]), int(v["pos_rank"]), int(v["tier"]), int(v["value"])] for s_, v in sf1.items() if s_), "The SF snapshot is the published SF board")
+    ok(ss["ts"] == es["ts"] and all(ss["players"][s_] == snap_row(v) for s_, v in sf1.items() if s_), "The SF snapshot is the published SF board")
     ok({s_ for s_ in sf1} == {r[0] for r in start}, "Same players as before (identity kept)")
     pg.reload(); pg.wait_for_selector("#rank-body tr.player"); pg.wait_for_timeout(1500)
     ok(pg.inner_text("#eb-count").strip() == "All saved" and POS(pg, "QB")[24][0] == last[0], "A reload shows the published SF board with nothing pending")
@@ -394,7 +397,7 @@ with sync_playwright() as p:
        f"The SF event says it is a sync from AM PPR (src {es['src']}, from {es.get('from')}) and lists the {len(es['ranking'])} players")
     ok(all(hs["players"].get(s_, [])[:len(l)] == l for s_, l in hs0["players"].items()) and hs["events"][:-1] == hs0["events"], "Every earlier SF history entry and event kept")
     ss = snap(f"data/rank_snapshots/{es['ts'][:7]}.json")
-    ok(ss["ts"] == es["ts"] and all(ss["players"][s_] == [int(v["rank"]), int(v["pos_rank"]), int(v["tier"]), int(v["value"])] for s_, v in sf1.items() if s_), "The SF snapshot is the synced SF board")
+    ok(ss["ts"] == es["ts"] and all(ss["players"][s_] == snap_row(v) for s_, v in sf1.items() if s_), "The SF snapshot is the synced SF board")
     ok(not pg.evaluate("() => document.getElementById('sync-dialog').open") and pg.inner_text("#eb-count").strip() == "All saved", "The preview closes and the editor shows the synced board with nothing pending")
     shown = {r_[0]: r_ for r_ in B()}
     ok(all(shown[s_][1] == int(v["rank"]) and shown[s_][4] == int(v["value"]) for s_, v in sf1.items() if s_), "The page shows the synced board")
