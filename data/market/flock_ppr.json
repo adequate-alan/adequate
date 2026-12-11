@@ -1,4 +1,4 @@
-{"version":2,"set":"flock-ppr","label":"Flock Regular PPR","note":"Flock redraft rankings, added by Alan for his own non-commercial use. Market data, never an AM board: nothing here changes AM ranks, tiers or values. `exported` = when the list was exported from Flock (Flock publishes no time for its own ranking changes; for a list imported in the manager, the import time); `published` = when it went live on Adequate. `flock_id` = Flock's own player_id; `match` = how the row was matched to a Sleeper ID (id / name: see pipeline/flock_v2_migrate.py; manual: picked by hand in the list manager); rows that can't be verified are in `unmatched` with Flock's ID and the reason. Every published version is kept in data/market/flock_snapshots/flock-ppr/.","fmt":{"qb":"1","teams":12,"rec":1,"tep":0},"fmt_source":"confirmed at import by @adequate-alan on 2026-12-11","exported":"2026-12-11T20:58:28Z","published":"2026-12-11T20:58:33Z","by":"adequate-alan","file":"REDRAFT-rankings (1).csv","cols":["sleeper_id","rank","pos","pos_rank","tier","name","team","expert_rank","flock_id","match"],"rows":[["9221",1,"RB",1,"S","Jahmyr Gibbs","DET",1.29,"9221","id"],
+{"version":2,"set":"flock-ppr","label":"Flock Regular PPR","note":"Flock redraft rankings, added by Alan for his own non-commercial use. Market data, never an AM board: nothing here changes AM ranks, tiers or values. `exported` = when the list was exported from Flock (Flock publishes no time for its own ranking changes; for a list imported in the manager, the import time); `published` = when it went live on Adequate. `flock_id` = Flock's own player_id; `match` = how the row was matched to a Sleeper ID (id / name: see pipeline/flock_v2_migrate.py; manual: picked by hand in the list manager); rows that can't be verified are in `unmatched` with Flock's ID and the reason. Every published version is kept in data/market/flock_snapshots/flock-ppr/.","fmt":{"qb":"1","teams":12,"rec":1,"tep":0},"fmt_source":"confirmed at import by @adequate-alan on 2026-12-11","exported":"2026-12-11T23:35:06Z","published":"2026-12-11T23:35:08Z","by":"adequate-alan","file":"REDRAFT-rankings (1).csv","cols":["sleeper_id","rank","pos","pos_rank","tier","name","team","expert_rank","flock_id","match"],"rows":[["9221",1,"RB",1,"S","Jahmyr Gibbs","DET",1.29,"9221","id"],
 ["9488",2,"WR",1,"S","Jaxon Smith-Njigba","SEA",1.71,"9488","id"],
 ["6786",3,"WR",2,"A","CeeDee Lamb","DAL",3.86,"6786","id"],
 ["4034",4,"RB",2,"A","Christian McCaffrey","SF",4.29,"4034","id"],
@@ -88,6 +88,7 @@
 ["12492",88,"WR",39,"J","Pat Bryant","DEN",89.14,"12492","id"],
 ["4199",89,"RB",33,"J","Aaron Jones","MIN",89.14,"4199","id"],
 ["1479",90,"WR",40,"J","Keenan Allen","SF",89.43,"1479","id"],
+["13337",91,"RB",34,"J","Emmett Johnson","KC",91.14,"13253","name"],
 ["3163",92,"QB",10,"J","Jared Goff","DET",92.14,"3163","id"],
 ["12533",93,"RB",35,"J","Jacory Croskey-Merritt","WAS",92.29,"12533","id"],
 ["13346",94,"WR",41,"J","Denzel Boston","CLE",92.29,"13267","name"],
@@ -350,4 +351,4 @@
 ["4381",352,"TE",57,"Q","Taysom Hill","",319,"4381","id"],
 ["13423",353,"RB",109,"Q","Eli Heidenreich","PIT",319.5,"13331","name"],
 ["12470",354,"QB",47,"Q","Riley Leonard","IND",328,"12470","id"],
-["827",355,"QB",48,"Q","Tyrod Taylor","GB",329,"827","id"]],"unmatched":[{"rank":91,"pos":"RB","pos_rank":34,"name":"Emmett Johnson","team":"KC","flock_id":"13253","reason":"unresolved Flock ID: no player in our files has this ID or this name and position"},{"rank":197,"pos":"WR","pos_rank":80,"name":"Kyle Williams","team":"","flock_id":"7437","reason":"unresolved Flock ID: no player in our files has this ID or this name and position"}]}
+["827",355,"QB",48,"Q","Tyrod Taylor","GB",329,"827","id"]],"unmatched":[{"rank":197,"pos":"WR","pos_rank":80,"name":"Kyle Williams","team":"","flock_id":"7437","reason":"unresolved Flock ID: no player in our files has this ID or this name and position"}]}
