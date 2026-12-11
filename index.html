@@ -8928,10 +8928,27 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     list.addEventListener("mousedown", e => e.preventDefault());
     list.addEventListener("click", e => { const b = e.target.closest("button"); if (b) add(Number(b.dataset.id)); });
 
+    // Removing a player offers Undo (Alan, Dec 11, motion audit #13): "Removed X · Undo" for 8s (longer while it's
+    // pointed at or focused, toastAct). Undo puts him back in the same place on the same side, with who sends him,
+    // only while the trade is exactly as the removal left it (same players, teams, third team, mode); after any other
+    // change it says so and changes nothing, so it never overwrites a newer trade. He settles back into his row
+    // (tc-new) and the totals and meter move back like any add. A keyboard removal moves focus to Undo.
     $("roster-" + side).addEventListener("click", e => {
       const b = e.target.closest("button.remove"); if (!b) return;
-      sides[side] = sides[side].filter(id => id !== Number(b.dataset.id));
+      const id = Number(b.dataset.id), at = sides[side].indexOf(id), p = byId.get(id);
+      const from = origin.has(id) ? origin.get(id) : undefined;
+      sides[side] = sides[side].filter(x => x !== id);
       renderTrade();
+      if (at < 0 || !p) return;
+      const after = JSON.stringify([sides.A, sides.B, sides.C]), shape = tcShape();
+      toastAct(`Removed ${p.name}`, "Undo", () => {
+        if (JSON.stringify([sides.A, sides.B, sides.C]) !== after || tcShape() !== shape) { toast("The trade has changed since, so nothing was undone."); return; }
+        sides[side].splice(at, 0, id);
+        if (from !== undefined) origin.set(id, from);
+        renderTrade();
+        const back = $("roster-" + side).querySelector(`button.remove[data-id="${id}"]`);
+        if (back) back.focus({ preventScroll: true });
+      }, 8000, e.detail === 0);
     });
   }
   setupPicker("A");
