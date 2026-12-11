@@ -31,7 +31,7 @@ def norm(s):
     return re.sub(r"[^a-z0-9]+", " ", s).strip()
 
 # Verified aliases: Flock's name and position -> the Sleeper ID of the same player under another name in our files.
-# Each was checked by hand (Oct 14). Keep in step with FLOCK_ALIASES in index.html (tests/flock_lists_check.py checks).
+# Each was checked by hand (Oct 14; Emmett Johnson Dec 11). Keep in step with FLOCK_ALIASES in index.html (tests/flock_lists_check.py checks).
 ALIASES = {
     "bhayshul tuten|RB": "12490",          # our file: Bhaysul Tuten
     "travis etienne|RB": "7543",           # our file: Travis Ettienne Jr.
@@ -41,6 +41,7 @@ ALIASES = {
     "joshua palmer|WR": "7670",            # our file: Josh Palmer
     "hollywood brown|WR": "5848",          # our file: Marquise Brown
     "zonovan knight|RB": "8122",           # our file: Bam Knight
+    "emmett johnson|RB": "13337",          # AM boards: Emmet Johnson (Sleeper file: Emmett Johnson, KC, Nebraska); added Dec 11
 }
 
 def same_player(n1, p1, n2, p2, sid=None):

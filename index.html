@@ -2295,7 +2295,7 @@ input[type="checkbox"]:disabled:checked { background-color: var(--disabled-borde
 .sw-run { position: relative; isolation: isolate; }
 .sw-run > :not(.sw-ind) { position: relative; z-index: 1; }
 .sw-ind { position: absolute; left: 0; top: 0; z-index: 0; pointer-events: none; }
-.sw-run .vt-btn, .sw-run .chip-btn, .sw-run .tab, .sw-run .chip-btn::after, .sw-run .tab::after { transition: color .16s var(--ease) !important; }
+.sw-run .vt-btn, .sw-run .chip-btn, .sw-run .tab, .sw-run .chip-btn::after, .sw-run .tab::after, .sw-run.seg > button, .sw-run .ro-pick, .sw-run .mv-mode, .sw-run .rv-tab { transition: color .16s var(--ease) !important; }
 .sw-run .sw-hold { background: transparent !important; box-shadow: none !important; }
 .sw-run .sw-hold::after { background: transparent !important; }
 .sw-in { animation: sw-in var(--dur-swap) var(--ease-out); }
@@ -7743,7 +7743,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   // Rankings rows only (Alan, Oct 13 trial): the NFL team as a tiny logo after the name instead of the abbreviation (teamMeta, the same
   // ESPN logos as everywhere else); the abbreviation comes back when the logo can't load, and an unknown team or no team is shown as before.
   const nflMark = team => { const m = team ? teamMeta(team) : null;
-    return m ? `<span class="pl-team pl-tm" title="${esc(m.name)}"><img src="${m.logo}" alt="" loading="lazy" decoding="async" onerror="this.parentNode.classList.add('nologo')"><span class="tm-abbr">${esc(team)}</span></span>` : nflTag(team); };
+    return m ? `<span class="pl-team pl-tm" title="${esc(m.name)}"><img src="${m.logo}" alt="" loading="lazy" decoding="async" onerror="this.parentNode?.classList.add('nologo')"><span class="tm-abbr">${esc(team)}</span></span>` : nflTag(team); };
   // Fantasy owner: a separate pill ("Owned by X" / "My team" / "Free agent"), never styled like an NFL team.
   // o = a league team, or "fa"/null for a free agent. cls: "" (its own line under the name) or "inline" (inside a second line).
   /* A1 (Alan, Dec 8, UI/UX audit): a control that can't act says why. whyOff(reason) marks a button aria-disabled with its
@@ -8929,10 +8929,27 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     list.addEventListener("mousedown", e => e.preventDefault());
     list.addEventListener("click", e => { const b = e.target.closest("button"); if (b) add(Number(b.dataset.id)); });
 
+    // Removing a player offers Undo (Alan, Dec 11, motion audit #13): "Removed X · Undo" for 8s (longer while it's
+    // pointed at or focused, toastAct). Undo puts him back in the same place on the same side, with who sends him,
+    // only while the trade is exactly as the removal left it (same players, teams, third team, mode); after any other
+    // change it says so and changes nothing, so it never overwrites a newer trade. He settles back into his row
+    // (tc-new) and the totals and meter move back like any add. A keyboard removal moves focus to Undo.
     $("roster-" + side).addEventListener("click", e => {
       const b = e.target.closest("button.remove"); if (!b) return;
-      sides[side] = sides[side].filter(id => id !== Number(b.dataset.id));
+      const id = Number(b.dataset.id), at = sides[side].indexOf(id), p = byId.get(id);
+      const from = origin.has(id) ? origin.get(id) : undefined;
+      sides[side] = sides[side].filter(x => x !== id);
       renderTrade();
+      if (at < 0 || !p) return;
+      const after = JSON.stringify([sides.A, sides.B, sides.C]), shape = tcShape();
+      toastAct(`Removed ${p.name}`, "Undo", () => {
+        if (JSON.stringify([sides.A, sides.B, sides.C]) !== after || tcShape() !== shape) { toast("The trade has changed since, so nothing was undone."); return; }
+        sides[side].splice(at, 0, id);
+        if (from !== undefined) origin.set(id, from);
+        renderTrade();
+        const back = $("roster-" + side).querySelector(`button.remove[data-id="${id}"]`);
+        if (back) back.focus({ preventScroll: true });
+      }, 8000, e.detail === 0);
     });
   }
   setupPicker("A");
@@ -15799,6 +15816,27 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     if (LT.sub === "standings") ensureStandings();
     if (LT.sub === "rosters") { ensureRosters(); ensureTrades(); }
     if (faOn) renderFA();
+    weekSlideFlush();
+  }
+  // Ordered week flows (Alan, Dec 11, motion audit #9): any week change on Rosters or Matchups (‹ ›, the Week menu,
+  // Current week) brings the new week in from the side it moved toward. The week's content may still be loading:
+  // the slide waits for the first draw that has it (within 3s), and runs once. Refreshes, team picks and filters
+  // never slide. Reduced motion: none (slideIn).
+  let WK_SLIDE = null;
+  const WK_CONTENT = { rosters: ".ro-main .ro-table", matchups: ".mx-list" };
+  function weekSlide(sub, from, to) {
+    const dir = Math.sign(Number(to) - Number(from));
+    WK_SLIDE = dir ? { sub, dir, until: Date.now() + 3000 } : null;
+  }
+  function weekSlideFlush() {
+    const w = WK_SLIDE;
+    if (!w) return;
+    if (Date.now() > w.until || LT.sub !== w.sub) { WK_SLIDE = null; return; }
+    const d = activeData(), wk = w.sub === "rosters" ? LT.rWeek : LT.mWeek;
+    const el = document.querySelector(WK_CONTENT[w.sub]);
+    if (!el || !d || !LT.mx[mxKey(d.league.league_id, wk)]) return;   // that week's scores still loading: the draw that has them
+    WK_SLIDE = null;
+    slideIn(el, w.dir);
   }
 
   /* Power Rankings: compact rows that expand into a roster board */
@@ -18083,7 +18121,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     const rt = e.target.closest("[data-ro-team]");
     if (rt) { LT.rTeam = rt.dataset.roTeam; LT.rOpen = new Set(); renderLeague(); return; }
     const rw = e.target.closest("[data-ro-week]");
-    if (rw) { const from = LT.rWeek; LT.rPick = true; LT.rWeek = Math.max(1, Math.min(18, Number(rw.dataset.roWeek))); LT.rOpen = new Set(); renderLeague(); slideIn(document.querySelector(".ro-main .ro-table"), Math.sign(LT.rWeek - from)); return; }
+    if (rw) { const from = LT.rWeek; LT.rPick = true; LT.rWeek = Math.max(1, Math.min(18, Number(rw.dataset.roWeek))); LT.rOpen = new Set(); weekSlide("rosters", from, LT.rWeek); renderLeague(); return; }
     const rm = e.target.closest("[data-ro-mx]");
     if (rm) { const d = activeData(), [w, mid] = rm.dataset.roMx.split("|"); LT.sub = "matchups"; LT.mPick = true; LT.mWeek = Number(w); LT.mOpen = new Set([mxKey(d.league.league_id, Number(w)) + "|" + mid]);
       renderLeague(); window.scrollTo({ top: 0 }); return; }
@@ -18091,7 +18129,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     const ro = e.target.closest("[data-ro-open]");
     if (ro && !e.target.closest("button, a, [data-player]")) { const k = ro.dataset.roOpen; if (LT.rOpen.has(k)) LT.rOpen.delete(k); else LT.rOpen.add(k); renderLeague(); return; }
     const mw = e.target.closest("[data-mx-week]");
-    if (mw) { LT.mPick = true; LT.mWeek = Number(mw.dataset.mxWeek); LT.mOpen = new Set(); renderLeague(); return; }
+    if (mw) { const from = LT.mWeek; LT.mPick = true; LT.mWeek = Number(mw.dataset.mxWeek); LT.mOpen = new Set(); weekSlide("matchups", from, LT.mWeek); renderLeague(); return; }
     if (e.target.closest("[data-mx-refresh]")) { const d = activeData(); if (d) { const w = LT.mWeek; LT.mxError[d.league.league_id] = "";
       // the button reports what Sleeper sent (Alan, Dec 8); a failure keeps the matchups already on screen
       fbRun("mx-refresh|" + mxKey(d.league.league_id, w), async () => mxOutcome(await loadMatchups(w, true), "The scores on screen are unchanged.")); } return; }
@@ -18155,8 +18193,8 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     if (e.target.id === "lg-keep") LT.keep = e.target.checked;
     if (e.target.id === "tx-week") { LT.txWeek = e.target.value; renderLeague(); }
     if (e.target.id === "tx-team") { LT.txTeam = e.target.value; LT.txShow = 1; renderLeague(); }
-    if (e.target.id === "ro-week") { LT.rPick = true; LT.rWeek = Number(e.target.value); LT.rOpen = new Set(); renderLeague(); return; }
-    if (e.target.id === "mx-week") { LT.mPick = true; LT.mWeek = Number(e.target.value); LT.mOpen = new Set(); renderLeague(); }
+    if (e.target.id === "ro-week") { const from = LT.rWeek; LT.rPick = true; LT.rWeek = Number(e.target.value); LT.rOpen = new Set(); weekSlide("rosters", from, LT.rWeek); renderLeague(); return; }
+    if (e.target.id === "mx-week") { const from = LT.mWeek; LT.mPick = true; LT.mWeek = Number(e.target.value); LT.mOpen = new Set(); weekSlide("matchups", from, LT.mWeek); renderLeague(); }
   });
   // open/close a team in place, keeping the clicked row where it was on screen
   function toggleTeam(rid, keepOthers) {
@@ -22358,6 +22396,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   const FLOCK_ALIASES = {
     "bhayshul tuten|RB": "12490", "travis etienne|RB": "7543", "jacory croskey merritt|RB": "12533", "kenneth gainwell|RB": "7567",
     "rashod bateman|WR": "7571", "joshua palmer|WR": "7670", "hollywood brown|WR": "5848", "zonovan knight|RB": "8122",
+    "emmett johnson|RB": "13337",   // Dec 11: the AM boards spell him "Emmet Johnson" (alan's sheet), and a board name replaces the player file's here
   };
   function flSame(n1, p1, n2, p2, sid) {
     if (p1 !== p2 || !flNorm(n1) || !flNorm(n2)) return false;
@@ -24382,9 +24421,11 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
    bars are redrawn by their click handler, so the bar is found again after the render by id or aria-label (the
    nearest match), and the copy is placed inside it. The section the bar switches fades in (SW_CONTENT). */
 (() => {
-  const STRIP = ".view-toggle, .masthead .tabs, .chips";
-  const ITEM = ".vt-btn, .tab, .chip-btn";
-  const onSel = '[aria-pressed="true"], [aria-selected="true"]';
+  // Dec 11 (motion audit #2): also the single-choice groups that still snapped: League settings format switches (.seg),
+  // the Rosters team picker, and the editor's Move to rank (.mv-seg) and Review tool tabs (.rv-tabs)
+  const STRIP = ".view-toggle, .masthead .tabs, .chips, .seg, .ro-picker, .mv-seg, .rv-tabs";
+  const ITEM = ".vt-btn, .tab, .chip-btn, .seg > button, .ro-pick, .mv-mode, .rv-tab";
+  const onSel = '[aria-pressed="true"], [aria-selected="true"], [aria-checked="true"]';
   const RM = matchMedia("(prefers-reduced-motion: reduce)");
   // the section a bar switches: faded in once the selection moved (sections only: never a sort, filter or table re-order)
   const SW_CONTENT = [
@@ -24396,11 +24437,13 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   ];
   function sibsAfter(el) { const out = []; for (let x = el && el.nextElementSibling; x; x = x.nextElementSibling) out.push(x); return out; }
   const keyOf = s => s.id ? "#" + CSS.escape(s.id) : s.getAttribute("aria-label") ? `[aria-label="${CSS.escape(s.getAttribute("aria-label"))}"]` : null;
-  const kind = (s, it) => it.classList.contains("vt-btn") || s.classList.contains("view-toggle") ? "pill" : "line";
+  // pill: the whole option is the highlight; line: its ::after underline; edge: its own bottom border (.rv-tab)
+  const kind = (s, it) => it.classList.contains("rv-tab") ? "edge" : it.matches(".vt-btn, .seg > button, .ro-pick, .mv-mode") || s.classList.contains("view-toggle") ? "pill" : "line";
   // the highlight's box in viewport coordinates: the whole option for a pill, its ::after bar for an underline
   function box(it, k) {
     const r = it.getBoundingClientRect();
     if (k === "pill") return { x: r.left, y: r.top, w: r.width, h: r.height };
+    if (k === "edge") { const bw = parseFloat(getComputedStyle(it).borderBottomWidth) || 2; return { x: r.left, y: r.bottom - bw, w: r.width, h: bw }; }
     const a = getComputedStyle(it, "::after"), L = parseFloat(a.left) || 0, R = parseFloat(a.right) || 0, B = parseFloat(a.bottom) || 0, H = parseFloat(a.height) || 2;
     return { x: r.left + L, y: r.bottom - B - H, w: Math.max(0, r.width - L - R), h: H };
   }
@@ -24413,9 +24456,10 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     const it = s && single(s);
     if (!it) { stop(); return; }
     s.classList.add("sw-run"); it.classList.add("sw-hold"); s.appendChild(run.ind);
+    it.style.borderColor = run.hold.style.borderColor; it.style.borderBottomColor = run.hold.style.borderBottomColor;
     run.strip = s; run.hold = it; run.sr = s.getBoundingClientRect();
   });
-  function stop() { watch.disconnect(); if (!run) return; const r = run; run = null; r.anim && r.anim.cancel(); r.ind.remove(); r.strip.classList.remove("sw-run"); r.hold.classList.remove("sw-hold"); }
+  function stop() { watch.disconnect(); if (!run) return; const r = run; run = null; r.anim && r.anim.cancel(); r.ind.remove(); r.strip.classList.remove("sw-run"); r.hold.classList.remove("sw-hold"); r.hold.style.borderColor = r.hold.style.borderBottomColor = ""; }
   const single = s => { const on = s.querySelectorAll(onSel); return on.length === 1 && on[0].matches(ITEM) ? on[0] : null; };   // one selection only: never a multi-select group
   function begin(it, key0) {
     if (RM.matches) return;
@@ -24458,7 +24502,14 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     const ind = document.createElement("span");
     ind.className = "sw-ind";
     ind.setAttribute("aria-hidden", "true");
-    if (b.k === "pill") { ind.style.background = cs.backgroundColor; ind.style.boxShadow = cs.boxShadow; ind.style.borderRadius = cs.borderRadius; }
+    if (b.k === "pill") {
+      ind.style.background = cs.backgroundColor; ind.style.boxShadow = cs.boxShadow; ind.style.borderRadius = cs.borderRadius;
+      ind.style.border = `${cs.borderTopWidth} ${cs.borderTopStyle} ${cs.borderTopColor}`; ind.style.boxSizing = "border-box";
+      // the held option shows an unselected border until the copy lands (a .seg option's red border would mark it early)
+      const other = [...s.querySelectorAll(ITEM)].find(x => x !== it && !x.matches(onSel));
+      if (other) it.style.borderColor = getComputedStyle(other).borderTopColor;
+    }
+    else if (b.k === "edge") { ind.style.background = cs.borderBottomColor; it.style.borderBottomColor = "transparent"; }
     else { ind.style.background = ca.backgroundColor; ind.style.borderRadius = ca.borderRadius; }
     s.classList.add("sw-run");
     it.classList.add("sw-hold");
