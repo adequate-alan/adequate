@@ -65,7 +65,7 @@ with sync_playwright() as pw:
         check(f"[{tag}] each label's colour key matches its side of the bar", ev["keyA"] == ev["ca"] and ev["keyB"] == ev["cb"], str((ev["keyA"], ev["keyB"])))
         check(f"[{tag}] close trade: the split is the values shown", abs(num(ev["vA"]) / (num(ev["vA"]) + num(ev["vB"])) - float(re.search(r"[\d.]+", ev["sx"]).group(0))) < 0.002, str((ev["vA"], ev["vB"], ev["sx"])))
         check(f"[{tag}] same reading both ways: each value once, the middle says total value", not ev["rawA"] and not ev["rawB"] and ev["mid"] == "Bar shows total value" and num(ev["vA"]) == num(ev["tA"]) and num(ev["vB"]) == num(ev["tB"]), str((ev["rawA"], ev["mid"], ev["vA"], ev["tA"])))
-        check(f"[{tag}] the bar still eases (the meterTo glide over --dur-meter; motion itself: meter_glide_check)", ev["durm"].strip() == "320ms", ev["durm"])
+        check(f"[{tag}] the bar still eases (the meterTo glide over --dur-meter; motion itself: meter_glide_check)", ev["durm"].strip() == "450ms", ev["durm"])
         check(f"[{tag}] the meter has a text alternative", "You get" in (ev["aria"] or "") and "They get" in ev["aria"], str(ev["aria"]))
         check(f"[{tag}] the labels don't collide", ev["fitA"] and ev["over"] <= 0, str(ev["over"]))
 

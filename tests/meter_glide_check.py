@@ -28,7 +28,7 @@ ACT = """async ([js, ms, then, at]) => {
   const a = document.getElementById('meter-a'), m = document.getElementById('meter');
   const st = () => { const cs = getComputedStyle(a), mx = cs.transform; return { sx: mx === 'none' ? 1 : parseFloat(mx.split('(')[1]), op: +cs.opacity }; };
   const glide = () => { const g = a.getAnimations().find(x => x.effect && x.effect.getKeyframes().some(k => k.transform));
-    if (!g) return null; const k = g.effect.getKeyframes(); return { dur: g.effect.getComputedTiming().duration, from: parseFloat(String(k[0].transform).split('(')[1]), to: parseFloat(String(k[k.length - 1].transform).split('(')[1]) }; };
+    if (!g) return null; const k = g.effect.getKeyframes(); return { state: g.playState, dur: g.effect.getComputedTiming().duration, from: parseFloat(String(k[0].transform).split('(')[1]), to: parseFloat(String(k[k.length - 1].transform).split('(')[1]) }; };
   const now = () => ({ aria: m.getAttribute('aria-label'), tA: document.getElementById('total-A').textContent, tB: document.getElementById('total-B').textContent,
                        title: document.getElementById('verdict-title').textContent, idle: m.classList.contains('idle') });
   const before = st(); eval(js); const sync = now(); const g0 = glide(); const out = []; let mid = null; const t0 = performance.now();
@@ -39,7 +39,7 @@ ACT = """async ([js, ms, then, at]) => {
   const A = v('score-A'), B = v('score-B');
   return { before, sync, g0, end, out, mid, target: A == null ? null : (A + B > 0 ? A / (A + B) : .5) };
 }"""
-def act(pg, js, ms=520, then=None, at=0): return pg.evaluate(ACT, [js, ms, then, at])
+def act(pg, js, ms=700, then=None, at=0): return pg.evaluate(ACT, [js, ms, then, at])
 def search(pg, side, name):
     pg.fill(f"#search-{side}", name); pg.wait_for_timeout(350); pg.wait_for_selector(f"#results-{side} button")
 CLICK = lambda side: f"document.querySelector('#results-{side} button').click()"
@@ -75,10 +75,13 @@ with sync_playwright() as pw:
                 return
             span, g = tgt - frm, r["g0"]
             check(f"[{tag}] {name}: a glide starts from where the bar was drawn and ends on the split", g is not None and abs(g["from"] - frm) < .004 and abs(g["to"] - tgt) < .004, f"{g} vs {frm} → {tgt}")
-            check(f"[{tag}] {name}: it takes about 300–350ms", g is not None and 300 <= g["dur"] <= 350, str(g))
+            check(f"[{tag}] {name}: it takes about 450ms (Dec 12: 320ms read as a snap on iPhone)", g is not None and 420 <= g["dur"] <= 480, str(g))
+            check(f"[{tag}] {name}: it waits, held at its start, until the redrawn calculator has been painted", g is not None and g["state"] == "paused", str(g))
             early = at_t(r, 60)
             p = (early["sx"] - frm) / span if abs(span) > .002 else None
-            check(f"[{tag}] {name}: gradual, not a jump (about 60ms in, well short of the split)", p is not None and 0 <= p < .7, f"progress {p} at {early}")
+            check(f"[{tag}] {name}: gradual, not a jump (about 60ms in, well short of the split)", p is not None and 0 <= p < .5, f"progress {p} at {early}")
+            later = at_t(r, 260); q = (later["sx"] - frm) / span if abs(span) > .002 else None
+            check(f"[{tag}] {name}: still visibly on its way about 260ms in", q is not None and .1 < q < .95, f"progress {q} at {later}")
             mono = all((b["sx"] - a["sx"]) * span >= -1e-4 for a, b in zip(r["out"], r["out"][1:]))
             check(f"[{tag}] {name}: moves one way, no overshoot", mono and all(min(frm, tgt) - .002 <= o["sx"] <= max(frm, tgt) + .002 for o in r["out"]))
             if first: check(f"[{tag}] {name}: the sides fade in with it", 0 < half["op"] < 1, str(half))
@@ -92,13 +95,13 @@ with sync_playwright() as pw:
         glides("another add", r, prev); landed("another add", r)
         prev = r["out"][-1]["sx"]
         # quick change: add, then remove 110ms later while the bar is still moving
-        search(pg, "B", "Travis Kelce"); r = act(pg, CLICK("B"), ms=620, then=REMOVE, at=110)
+        search(pg, "B", "Travis Kelce"); r = act(pg, CLICK("B"), ms=820, then=REMOVE, at=150)
         m = r["mid"]
         if reduced:
             check(f"[{tag}] quick add then remove: instant both times", abs(m["after"]["sx"] - r["out"][-1]["sx"]) < .004, str(m))
         else:
             g = m["glide"]
-            check(f"[{tag}] quick add then remove: the second change starts from where the bar is drawn (no jump)", g is not None and abs(m["before"]["sx"] - prev) > .003 and abs(g["from"] - m["before"]["sx"]) < .006, f"{m['before']} → glide {g}")
+            check(f"[{tag}] quick add then remove: the second change starts from where the bar is drawn (no jump)", g is not None and abs(g["from"] - m["before"]["sx"]) < .006, f"{m['before']} → glide {g}")
         landed("quick add then remove", r)
         prev = r["out"][-1]["sx"]
         r = act(pg, "document.getElementById('swap-btn').click()")

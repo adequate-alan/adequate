@@ -1744,7 +1744,7 @@ body.editing #panel-rankings td.val { min-width: 330px; }
 .side-total b.tc-tick { animation: tc-tick var(--dur-confirm) linear; border-radius: 4px; }
 /* Counting numbers (Alan, Dec 11, motion audit #3; numRoll): the real figure keeps its exact text but is drawn transparent
    while an aria-hidden copy over it counts to the new value. Reduced motion: never started. */
-:root { --dur-count: 260ms; --dur-meter: 320ms; }
+:root { --dur-count: 260ms; --dur-meter: 450ms; }
 .num-rolling { -webkit-text-fill-color: transparent; }
 .num-roll { position: absolute; z-index: 1; pointer-events: none; user-select: none; white-space: nowrap; font-variant-numeric: tabular-nums; overflow: visible; }
 @keyframes tc-tick { 0%, 30% { background: var(--fill-2); box-shadow: 0 0 0 4px var(--fill-2); } 100% { background: transparent; box-shadow: 0 0 0 4px transparent; } }
@@ -1859,7 +1859,8 @@ body.editing #panel-rankings td.val { min-width: 330px; }
    split at once). Every change starts from where the bar is drawn, worked out from the running glide's own progress, so a
    quick add mid-move never jumps (a CSS transition's retarget jumped in WebKit), on an even curve: the old 0.35s --ease-out
    did ~90% of the move in its first 80ms and read as instant (Alan, Dec 11: "gradual as u lock in players"). The first
-   lock-in grows from the middle as the sides fade in. */
+   lock-in grows from the middle as the sides fade in. Dec 12: 450ms, an even curve, and the glide starts once the redrawn
+   calculator has been painted (see meterTo). */
 #meter .ma, #meter .mb { position: absolute; inset: 0; }
 #meter .ma { z-index: 1; }
 #meter::after { z-index: 2; }
@@ -8997,9 +8998,16 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   // The trade meter's split (Alan, Dec 11: "gradual as u lock in players"). The inline transform is the final split at once
   // (tests and the accessible label never wait); the bar on screen eases there over --dur-meter from where it is drawn now.
   // null = no trade: an empty track at once. Reduced motion, a hidden meter or a page in the background: no glide.
-  const MTR = { anims: [], from: .5, to: .5 };
-  function meterDrawn() {
-    const a = MTR.anims[0], p = a && a.playState === "running" && a.effect ? a.effect.getComputedTiming().progress : null;
+  // Dec 12 (Alan: "still looks like it jumps instantly" on iPhone): measured on the live build in WebKit with real picks,
+  // each lock-in showed one visible step: the glide started inside the pick's own render, and the layout and paint of the
+  // redrawn calculator (~250ms there) used up most of the 320ms before the next frame. Now the glide is created paused at
+  // its start (the bar stays where it was drawn) and starts only once the redrawn calculator has been painted (two
+  // frames), over 450ms on an even curve, so the whole move is on screen. Numbers, verdict and math are final at once.
+  const MTR_CURVE = [.35, 0, .65, 1];
+  const MTR = { anims: [], from: .5, to: .5, wait: 0 };
+  function meterDrawn() {   // a glide waiting for its first frame (paused at 0) is drawn at its start
+    const a = MTR.anims[0], live = a && (a.playState === "running" || a.playState === "paused") && a.effect;
+    const p = live ? a.effect.getComputedTiming().progress || 0 : null;   // already eased (the effect's own easing)
     return p == null ? MTR.to : MTR.from + (MTR.to - MTR.from) * p;
   }
   function meterTo(to) {
@@ -9012,11 +9020,13 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     m.classList.remove("idle"); ma.style.transform = "scaleX(" + to.toFixed(3) + ")"; MTR.from = from; MTR.to = to;
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches || document.hidden || typeof ma.animate !== "function" || !m.offsetParent;
     if (still || (Math.abs(to - from) < .001 && !wasIdle)) return;
-    const ms = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--dur-meter")) || 320;
-    const opt = { duration: ms, easing: "cubic-bezier(.4, 0, .2, 1)" };
+    const ms = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--dur-meter")) || 450;
+    const opt = { duration: ms, easing: `cubic-bezier(${MTR_CURVE.join(", ")})`, fill: "backwards" };
     MTR.anims.push(ma.animate([{ transform: `scaleX(${from})` }, { transform: `scaleX(${to})` }], opt));
     if (wasIdle) for (const el of [ma, mb]) if (el) MTR.anims.push(el.animate([{ opacity: 0 }, { opacity: 1 }], opt));
-    for (const a of MTR.anims) a.onfinish = () => { const i = MTR.anims.indexOf(a); if (i >= 0) MTR.anims.splice(i, 1); };
+    for (const a of MTR.anims) { a.pause(); a.onfinish = () => { const i = MTR.anims.indexOf(a); if (i >= 0) MTR.anims.splice(i, 1); }; }
+    const ticket = ++MTR.wait, mine = MTR.anims.slice();
+    requestAnimationFrame(() => requestAnimationFrame(() => { if (ticket === MTR.wait) for (const a of mine) if (a.playState === "paused") a.play(); }));
   }
   function tcTotal(side, text) {
     const el = $("total-" + side);
