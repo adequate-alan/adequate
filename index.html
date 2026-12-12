@@ -7622,7 +7622,8 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
      order (RK.sort). The chevron beside the column's name opens the list of stats; picking one changes that column
      only: the rows, their order, filters, board, ranks and tier bands stay exactly as they were, with no motion. The
      stat's name is the sort button: one tap sorts by it, highest first, the next tap flips it (the Sort menu shows the
-     same sort, and a sort by one of these stats from the Sort menu shows that stat in the column). Full season only:
+     same sort; a sort by one of these stats from the Sort menu shows that stat in the column while it lasts, and
+     AM Rank brings back the column you picked). Full season only:
      Recent PPG, the market sorts and the week view keep their own tables. Phones, where the column folds into the line
      under the position, pick it in Sort & filter (Column). Saved in this browser (spm_rk_stat). */
   const RK_STATS = {
@@ -7632,8 +7633,11 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       tip: sc => `Fantasy points per game he has actually scored this season${sc ? `, in ${sc}` : ""}: games he played only.` },
     pts: { label: "Season Points", kind: "actual", head: "Pts", tag: "season", line: "Pts",
       tip: sc => `Fantasy points he has actually scored this season${sc ? `, in ${sc}` : ""}.` } };
-  RK.disp = "ros";
+  RK.disp = "ros"; RK.dispSort = null;
   try { const v = localStorage.getItem("spm_rk_stat"); if (RK_STATS[v]) RK.disp = v; } catch (e) {}
+  // what the column shows: your pick, except while the board is sorted from the Sort menu by one of these stats (that
+  // stat, until you pick another; back on AM Rank the column is your pick again)
+  const rkShow = () => (RK.dispSort && RK.dispSort === RK.sort && RK.week == null ? RK.dispSort : RK.disp);
   const statCol = () => RK.week == null && posFilter !== "PICK" && (RK.sort === "spam" || !!RK_STATS[RK.sort]);   // where the column can be chosen
   /* Recent PPG (Alan, Nov 18; replaced Last 3 / Last 5 PPG): points per game over his last RK.n games actually played
      (1–18, default 5), counted back from the selected week, so byes and weeks he missed never use up a game and a
@@ -7684,7 +7688,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     $("rk-n-wrap").hidden = !(rw || (!wk && RK.sort === "recent"));
     syncRkN();
     $("rk-stat-lab").hidden = !statCol();
-    if ($("rk-stat").value !== RK.disp) $("rk-stat").value = RK.disp;
+    if ($("rk-stat").value !== rkShow()) $("rk-stat").value = rkShow();
     const b = $("rk-dir"); b.textContent = RK.dir === "desc" ? "High → Low" : "Low → High";
     b.title = RK.dir === "desc" ? "Highest first · click for lowest first" : "Lowest first · click for highest first";
   }
@@ -7694,7 +7698,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     try { if (RANK_BOARD) localStorage.setItem("spm_rk_board", RANK_BOARD.id); else localStorage.removeItem("spm_rk_board"); } catch (err) {}
     renderLeagueUI(); renderRankings();
   });
-  $("rk-sort").addEventListener("change", e => { RK.sort = e.target.value; if (RK_STATS[RK.sort]) saveRkDisp(RK.sort); syncRkControls(); saveRk(); sortMotion(renderRankings); });
+  $("rk-sort").addEventListener("change", e => { RK.sort = e.target.value; RK.dispSort = RK_STATS[RK.sort] ? RK.sort : null; syncRkControls(); saveRk(); sortMotion(renderRankings); });
   $("rk-min").addEventListener("change", e => { RK.min = Number(e.target.value); saveRk(); renderRankings(); });
   // game count: − / +, arrow keys, or type a number; a valid number applies as it's typed, anything else on leaving the box
   $("rk-n-dec").addEventListener("click", () => setRkN(RK.n - 1));
@@ -7727,7 +7731,6 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     const r = e.target.closest("[data-rk-sort]");
     if (r && !wkOn()) {   // the stat column's name: sort by it, highest first; tapped again while sorted by it, the direction flips
       if (RK.sort === r.dataset.rkSort) RK.dir = RK.dir === "desc" ? "asc" : "desc"; else { RK.sort = r.dataset.rkSort; RK.dir = "desc"; }
-      if (RK_STATS[RK.sort]) saveRkDisp(RK.sort);
       syncRkControls(); saveRk(); sortMotion(renderRankings);
       const again = $("rk-head-row").querySelector("[data-rk-sort]"); if (again) again.focus({ preventScroll: true });
       return;
@@ -7738,11 +7741,12 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     syncRkControls(); saveRk(); sortMotion(renderRankings);
   });
   $("rk-dir").addEventListener("click", () => { RK.dir = RK.dir === "desc" ? "asc" : "desc"; syncRkControls(); saveRk(); sortMotion(renderRankings); });
-  function saveRkDisp(k) { RK.disp = k; try { localStorage.setItem("spm_rk_stat", k); } catch (e) {} }
   // a new stat in the column: that column only, drawn in place (no sort, no motion; the rows and their order stay)
   function setRkDisp(k) {
-    if (!RK_STATS[k] || k === RK.disp) { syncRkControls(); return; }
-    saveRkDisp(k); syncRkControls(); renderRankings();
+    if (!RK_STATS[k] || k === rkShow()) { syncRkControls(); return; }
+    RK.disp = k; RK.dispSort = null;
+    try { localStorage.setItem("spm_rk_stat", k); } catch (e) {}
+    saveRk(); syncRkControls(); renderRankings();
   }
   $("rk-stat").addEventListener("change", e => setRkDisp(e.target.value));
   /* The column's stat menu: a small menu under the chevron, drawn like the site's dropdowns (dd-menu), one stat per
@@ -7779,7 +7783,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   function statMenuOpen(btn) {
     if (!SM.el) SM.el = statMenuBuild();
     SM.open = true; SM.btn = btn;
-    SM.el.querySelectorAll("[data-rk-stat]").forEach(o => o.setAttribute("aria-checked", String(o.dataset.rkStat === RK.disp)));
+    SM.el.querySelectorAll("[data-rk-stat]").forEach(o => o.setAttribute("aria-checked", String(o.dataset.rkStat === rkShow())));
     SM.el.hidden = false; btn.setAttribute("aria-expanded", "true");
     statMenuPlace();
     (SM.el.querySelector('[aria-checked="true"]') || SM.el.querySelector("[data-rk-stat]")).focus({ preventScroll: true });
@@ -8052,7 +8056,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       if (!wk && RK.sort === "recent" || recentWk()) s = `Last ${RK.n} PPG`;
       if ((on || wk) && RK.dir === "asc") s += ", low to high";
       parts.push([s, on || (wk && RK.dir === "asc")]);
-      if (statCol() && RK.disp !== "ros" && RK.disp !== RK.sort) parts.push([`${RK_STATS[RK.disp].label} column`, true]);
+      if (statCol() && rkShow() !== "ros" && rkShow() !== RK.sort) parts.push([`${RK_STATS[rkShow()].label} column`, true]);
     }
     if (showOn) parts.push([txt(of), of.value !== "all"]);
     btn.hidden = !parts.length; sum.hidden = !parts.length;
@@ -8289,8 +8293,8 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       `<tr><td class="empty" colspan="${cols}">${rkNoMatch("No ranked players here.")}</td></tr>`, editing);
     $("rank-count").textContent = list.length + (posFilter === "PICK" ? " picks" : " players");
     // phones: the short forms in the rows are spelled out here, where a touch screen can read them (their tooltips need a pointer; Alan, Dec 8)
-    if (X.line) $("rank-count").insertAdjacentHTML("beforeend", `<span class="rk-key"> · ${RK.disp === "ros" ? "<b>ROS</b> AM's projected points per game for the rest of the season · <b>if</b> only if he starts"
-      : RK.disp === "ppg" ? "<b>PPG</b> fantasy points per game this season, actual" : "<b>Pts</b> fantasy points this season, actual"}<span class="st-s"> · <b>F</b> final</span></span>`);
+    if (X.line) $("rank-count").insertAdjacentHTML("beforeend", `<span class="rk-key"> · ${rkShow() === "ros" ? "<b>ROS</b> AM's projected points per game for the rest of the season · <b>if</b> only if he starts"
+      : rkShow() === "ppg" ? "<b>PPG</b> fantasy points per game this season, actual" : "<b>Pts</b> fantasy points this season, actual"}<span class="st-s"> · <b>F</b> final</span></span>`);
     updateEditorBar();
     queueRail();
     if ($("player-modal").open) markCurrent();
@@ -8400,7 +8404,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     return { kind: "act", v: r.v, text: fp(r.v), sub: `${p.pos}${r.rank}`, title: `${fp(r.v)} actual ${unit} this season in ${gp}${inj} · ${p.pos}${r.rank} of ${r.n} by ${S.label}${r.min > 1 ? ` (${r.min}+ games)` : ""}` };
   }
   function rkStatCell(p, D) {
-    const r = rkStat(p, RK.disp, D);
+    const r = rkStat(p, rkShow(), D);
     if (!r) return `<td class="rk-ros"></td>`;
     if (r.kind === "none" || r.kind === "out") return `<td class="rk-ros rk-x" title="${esc(r.title)}">${r.text}</td>`;
     return `<td class="rk-ros ${r.kind}" title="${esc(r.title)}"><b>${r.text}</b><span class="rk-r-sub">${esc(r.sub)}</span></td>`;
@@ -8408,14 +8412,14 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   // phones: the same two reads in the row's free space, so a row is no taller: the column's stat under the position chip, the game under the value ("@ GB Sun", "vs JAX Final")
   function rkSubStat(p, D) {
     if (!EDIT_POS.includes(p.pos)) return "";
-    const r = rkStat(p, RK.disp, D);
+    const r = rkStat(p, rkShow(), D);
     if (!r || r.kind === "none") return "";
-    return `<span class="rk-sub rk-sub-ros${r.kind === "if" ? " if" : ""}" title="${esc(r.title)}"><span class="rk-l-lab">${RK_STATS[RK.disp].line}</span> ${r.kind === "out" ? "Out" : `<b>${r.text}</b>${r.kind === "if" ? "<i>if</i>" : ""}`}</span>`;
+    return `<span class="rk-sub rk-sub-ros${r.kind === "if" ? " if" : ""}" title="${esc(r.title)}"><span class="rk-l-lab">${RK_STATS[rkShow()].line}</span> ${r.kind === "out" ? "Out" : `<b>${r.text}</b>${r.kind === "if" ? "<i>if</i>" : ""}`}</span>`;
   }
   /* The stat column's header: the stat's name sorts by it (an arrow and aria-sort when the board is sorted by it), the
      chevron beside it opens the stat menu. Redrawn only when it changes, so focus stays on it. */
   function rkStatHead(th, scoring, sortedBy) {
-    const k = RK.disp, S = RK_STATS[k], on = sortedBy === k, dir = RK.dir === "desc" ? "high to low" : "low to high";
+    const k = rkShow(), S = RK_STATS[k], on = sortedBy === k, dir = RK.dir === "desc" ? "high to low" : "low to high";
     const sortTip = on ? `Sorted by ${S.label}, ${dir}. Tap to sort ${RK.dir === "desc" ? "low to high" : "high to low"}.` : `Tap to sort by ${S.label}, highest first.`;
     const html = `<span class="rk-sh"><button class="wk-sort rk-sh-sort" type="button" data-rk-sort="${k}" title="${esc(S.tip(scoring) + " " + sortTip)}" aria-label="${esc(on ? `${S.label}, sorted ${dir}. Sort ${RK.dir === "desc" ? "low to high" : "high to low"}` : `Sort by ${S.label}, high to low`)}">${esc(S.head)}<span class="rk-proj" aria-hidden="true">${S.tag}</span>${on ? `<svg class="rk-sdir${RK.dir === "asc" ? " up" : ""}" viewBox="0 0 10 10" width="9" height="9" aria-hidden="true"><path d="M5 1.5v7M2 5.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>` : ""}</button>`
       + `<button class="rk-sh-pick" type="button" aria-haspopup="menu" aria-controls="rk-stat-menu" aria-expanded="${SM.open && SM.btn && SM.btn.closest("th") === th ? "true" : "false"}" aria-label="Change the stat in this column, now ${esc(S.label)}" title="Choose the stat in this column"><svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></span>`;
@@ -8437,15 +8441,15 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
      their order and the row numbers (the sort's rank) stay; the cell reads the chosen stat, its bar scaled to the
      best shown, its small line that stat's own position rank (or games played). null: the column shows the sort's own stat. */
   function rkAltTop(list, sortKey, D) {
-    if (RK.disp === sortKey) return null;
-    let top = 0; list.forEach(r => { const s = rkStat(r.p, RK.disp, D); if (s && s.v > top) top = s.v; });
+    if (rkShow() === sortKey) return null;
+    let top = 0; list.forEach(r => { const s = rkStat(r.p, rkShow(), D); if (s && s.v > top) top = s.v; });
     return { top };
   }
   function rkAltCell(p, D, alt) {
-    const s = rkStat(p, RK.disp, D);
+    const s = rkStat(p, rkShow(), D);
     if (!s) return `<td class="prod-col"></td>`;
     if (s.kind === "none" || s.kind === "out") return `<td class="prod-col rk-x" title="${esc(s.title)}"><span class="pnum-x">${s.text}</span></td>`;
-    const pct = alt.top > 0 ? Math.max(0, s.v) / alt.top * 100 : 0, proj = RK.disp === "ros";
+    const pct = alt.top > 0 ? Math.max(0, s.v) / alt.top * 100 : 0, proj = rkShow() === "ros";
     return `<td class="prod-col"><div class="prodbar${proj ? " proj" : ""}" style="--c: var(--${p.pos.toLowerCase()}, var(--ink))" title="${esc(s.title)}"><div class="track"><div class="fill" style="width:${pct.toFixed(1)}%"></div></div><span class="pnum">${s.text}</span><span class="psub">${esc(proj && s.kind === "proj" ? "Proj · " + s.sub : s.sub)}</span></div></td>`;
   }
   /* ROS PPG sort (Alan, Dec 8: "ROS PPG must be sortable, AM rank stays the default"): the board ranked by AM's
@@ -19531,6 +19535,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     if (!saved || !(PROD_MODES[saved.sort] || MK_MODES[saved.sort] || saved.sort === "ros" || Number.isInteger(saved.week))) return;
     if (PROD_MODES[saved.sort] || MK_MODES[saved.sort] || saved.sort === "ros") RK.sort = saved.sort;
     RK.dir = saved.dir === "asc" ? "asc" : "desc";
+    RK.dispSort = RK_STATS[saved.dispSort] ? saved.dispSort : null;
     if (Number.isInteger(saved.week) && saved.week >= 0 && saved.week <= 22) { RK.week = saved.week; RK.wsort = WK_STATS[saved.wsort] || saved.wsort === "rppg" ? saved.wsort : "pts"; }
     RK.min = [0, 2, 3, 4].includes(saved.min) ? saved.min : null;
     if (filters.includes(saved.pos) && saved.pos !== "PICK") {
