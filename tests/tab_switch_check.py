@@ -142,7 +142,7 @@ with sync_playwright() as p:
 
         # the slide highlight goes into the masthead's visible strip; the section fade still runs
         pg.evaluate("""() => { window.__ind = []; new MutationObserver(m => { for (const r of m) for (const n of r.addedNodes) if (n.classList && n.classList.contains('sw-ind')) window.__ind.push(n.parentElement.matches('.masthead .tabs') && !n.parentElement.closest('[hidden]')); }).observe(document.body, { childList: true, subtree: true });
-            window.__fade = 0; document.addEventListener('animationstart', e => { if (e.target.id === 'panel-finder' || e.target.id === 'panel-rankings') window.__fade++; }, true); }""")
+            window.__fade = 0; const og = Element.prototype.animate; Element.prototype.animate = function (k, o) { if (this.id === 'panel-finder' || this.id === 'panel-rankings') window.__fade++; return og.call(this, k, o); }; }   // Dec 12: the section entrance is a Web Animation (secIn)""")
         reduced = pg.evaluate("matchMedia('(prefers-reduced-motion: reduce)').matches")
         pg.click("#tab-finder"); pg.wait_for_timeout(450); pg.click("#tab-rankings"); pg.wait_for_timeout(450)
         ind, fade = pg.evaluate("[window.__ind, window.__fade]")
