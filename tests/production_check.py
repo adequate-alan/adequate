@@ -144,7 +144,11 @@ with sync_playwright() as p:
     hidden = sum(1 for e in full.values() if e[1] < DEFAULT_MIN)
     ok((f"{hidden} under {DEFAULT_MIN} games hidden" in pg.inner_text("#rank-count")) == (hidden > 0), "Count line says how many are under the minimum: " + pg.inner_text("#rank-count"))
     ok("League FULL scoring" in pg.inner_text("#rank-count"), "Count line names the league's scoring")
-    ok(pg.inner_text("#rk-head").upper() == "PPG RK" and "SEASON PPG" in pg.inner_text("#rk-head-row").upper(), "Header: PPG Rk and a Season PPG column")
+    ppg_header = pg.locator("#rk-head-row button[data-rk-sort=ppg]")
+    ok(pg.inner_text("#rk-head").upper() == "PPG RK"
+       and ppg_header.is_visible()
+       and "Season PPG" in (ppg_header.get_attribute("aria-label") or "")
+       and "season" in ppg_header.inner_text().lower(), "Header: PPG Rk and a visible Season PPG sort control")
     ok(all(r["spam"].startswith("AM #") for r in got), "Every row keeps its AM rank as secondary context")
     ok(all(r["val"] for r in got) and not pg.query_selector("#rank-body tr.prod .valbar"), "AM value stays as a small number, no value bar")
     widths = pg.evaluate("() => [...document.querySelectorAll('#rank-body .prodbar .fill')].slice(0, 2).map(f => parseFloat(f.style.width))")
