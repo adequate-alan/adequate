@@ -8418,10 +8418,10 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   }
   /* The stat column's header: the stat's name sorts by it (an arrow and aria-sort when the board is sorted by it), the
      chevron beside it opens the stat menu. Redrawn only when it changes, so focus stays on it. */
-  function rkStatHead(th, scoring, sortedBy) {
+  function rkStatHead(th, scoring, sortedBy, wide) {   // wide: a sorted table's roomier column spells the stat out ("Season PPG"; the short name on phones)
     const k = rkShow(), S = RK_STATS[k], on = sortedBy === k, dir = RK.dir === "desc" ? "high to low" : "low to high";
     const sortTip = on ? `Sorted by ${S.label}, ${dir}. Tap to sort ${RK.dir === "desc" ? "low to high" : "high to low"}.` : `Tap to sort by ${S.label}, highest first.`;
-    const html = `<span class="rk-sh"><button class="wk-sort rk-sh-sort" type="button" data-rk-sort="${k}" title="${esc(S.tip(scoring) + " " + sortTip)}" aria-label="${esc(on ? `${S.label}, sorted ${dir}. Sort ${RK.dir === "desc" ? "low to high" : "high to low"}` : `Sort by ${S.label}, high to low`)}">${esc(S.head)}<span class="rk-proj" aria-hidden="true">${S.tag}</span>${on ? `<svg class="rk-sdir${RK.dir === "asc" ? " up" : ""}" viewBox="0 0 10 10" width="9" height="9" aria-hidden="true"><path d="M5 1.5v7M2 5.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>` : ""}</button>`
+    const html = `<span class="rk-sh"><button class="wk-sort rk-sh-sort" type="button" data-rk-sort="${k}" title="${esc(S.tip(scoring) + " " + sortTip)}" aria-label="${esc(on ? `${S.label}, sorted ${dir}. Sort ${RK.dir === "desc" ? "low to high" : "high to low"}` : `Sort by ${S.label}, high to low`)}">${wide && k !== "ros" ? `<span class="hd-lg">${esc(S.label)}</span><span class="hd-sm">${esc(S.head)}</span>` : `${esc(S.head)}<span class="rk-proj" aria-hidden="true">${S.tag}</span>`}${on ? `<svg class="rk-sdir${RK.dir === "asc" ? " up" : ""}" viewBox="0 0 10 10" width="9" height="9" aria-hidden="true"><path d="M5 1.5v7M2 5.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>` : ""}</button>`
       + `<button class="rk-sh-pick" type="button" aria-haspopup="menu" aria-controls="rk-stat-menu" aria-expanded="${SM.open && SM.btn && SM.btn.closest("th") === th ? "true" : "false"}" aria-label="Change the stat in this column, now ${esc(S.label)}" title="Choose the stat in this column"><svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></span>`;
     if (on) th.setAttribute("aria-sort", RK.dir === "desc" ? "descending" : "ascending"); else th.removeAttribute("aria-sort");
     th.classList.toggle("on", on);
@@ -8465,7 +8465,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       head.dataset.prod = "ros";
     }
     const D = rkExtraData();
-    rkStatHead(head.querySelector(".rk-stat-th"), D.scoring, "ros");
+    rkStatHead(head.querySelector(".rk-stat-th"), D.scoring, "ros", true);
     if (!D.ros) {
       $("rank-body").innerHTML = `<tr><td class="empty" colspan="5">Loading projections…</td></tr>`;
       $("rank-count").textContent = "";
@@ -8529,7 +8529,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       head.dataset.prod = sig;
     }
     const sth = head.querySelector(".rk-stat-th"), DX = sth ? rkExtraData() : null;   // Season PPG / Season Points: the column's stat can be chosen
-    if (sth) rkStatHead(sth, scoringLabel(), mode);
+    if (sth) rkStatHead(sth, scoringLabel(), mode, true);
     const data = prodData();
     if (!data) {
       if (statsCache[season] === undefined) loadSeason(season).then(() => { syncRkControls(); if (prodOn() || recentWk()) renderRankings(); });
@@ -19535,7 +19535,8 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     if (!saved || !(PROD_MODES[saved.sort] || MK_MODES[saved.sort] || saved.sort === "ros" || Number.isInteger(saved.week))) return;
     if (PROD_MODES[saved.sort] || MK_MODES[saved.sort] || saved.sort === "ros") RK.sort = saved.sort;
     RK.dir = saved.dir === "asc" ? "asc" : "desc";
-    RK.dispSort = RK_STATS[saved.dispSort] ? saved.dispSort : null;
+    // a stat sort saved before the stat column existed (no dispSort in it) shows its own stat, as it did then
+    RK.dispSort = RK_STATS[saved.dispSort] ? saved.dispSort : saved.dispSort === undefined && RK_STATS[saved.sort] ? saved.sort : null;
     if (Number.isInteger(saved.week) && saved.week >= 0 && saved.week <= 22) { RK.week = saved.week; RK.wsort = WK_STATS[saved.wsort] || saved.wsort === "rppg" ? saved.wsort : "pts"; }
     RK.min = [0, 2, 3, 4].includes(saved.min) ? saved.min : null;
     if (filters.includes(saved.pos) && saved.pos !== "PICK") {

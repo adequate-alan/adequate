@@ -158,9 +158,9 @@ with sync_playwright() as p:
     # the Sort menu's Season Points shows Season Points in the column
     pg.evaluate("() => { const s = document.getElementById('rk-sort'); s.value = 'pts'; s.dispatchEvent(new Event('change')); }"); pg.wait_for_timeout(500)
     h = pg.evaluate(HEAD)
-    ok(h["text"].startswith("Pts") and h["arrow"] and h["aria"] == ("ascending" if pg.inner_text("#rk-dir") == "Low → High" else "descending"), f"sorting by Season Points from the Sort menu shows it in the column, sorted the Sort control's way ({h['text']!r}, {h['aria']})")
+    ok(h["text"].startswith("Season Points") and h["arrow"] and h["aria"] == ("ascending" if pg.inner_text("#rk-dir") == "Low → High" else "descending"), f"sorting by Season Points from the Sort menu shows it in the column, sorted the Sort control's way ({h['text']!r}, {h['aria']})")
     pg.reload(); pg.wait_for_selector("#rank-body tr.player"); pg.wait_for_timeout(1200)
-    ok(pg.evaluate(HEAD)["text"].startswith("Pts") and pg.input_value("#rk-sort") == "pts", "after a reload the Season Points sort still shows Season Points")
+    ok(pg.evaluate(HEAD)["text"].startswith("Season Points") and pg.input_value("#rk-sort") == "pts", "after a reload the Season Points sort still shows Season Points")
     pg.evaluate("() => { const s = document.getElementById('rk-sort'); s.value = 'spam'; s.dispatchEvent(new Event('change')); }"); pg.wait_for_timeout(400)
     ok(pg.evaluate(HEAD)["text"].startswith("ROS PPG"), "back on AM Rank the column is the one you picked (ROS PPG), not the last sort")
     pick(pg, "pts")
