@@ -2299,8 +2299,11 @@ input[type="checkbox"]:disabled:checked { background-color: var(--disabled-borde
 .sw-run .vt-btn, .sw-run .chip-btn, .sw-run .tab, .sw-run .chip-btn::after, .sw-run .tab::after, .sw-run.seg > button, .sw-run .ro-pick, .sw-run .mv-mode, .sw-run .rv-tab { transition: color .16s var(--ease) !important; }
 .sw-run .sw-hold { background: transparent !important; box-shadow: none !important; }
 .sw-run .sw-hold::after { background: transparent !important; }
-.sw-in { animation: sw-in var(--dur-swap) var(--ease-out); }
+.sw-in { animation: sec-in var(--dur-swap) var(--ease-out); }
 @keyframes sw-in { from { opacity: 0; } }
+/* Sections that change (Dec 12, Alan: "one continuous app, not separate pages") start from .35, never from blank: the
+   old view is replaced in the same frame, so the first frame already shows the new one, only lighter. */
+@keyframes sec-in { from { opacity: .35; } }
 /* Expanding rows and folded sections (Alan, Dec 7): what opens fades in over --dur-pop, opacity only (sw-open, see
    the expand script at the end of the page); closing stays instant. Reduced motion: no fade. */
 .sw-open { animation: sw-in var(--dur-pop) var(--ease-out); }
@@ -6494,6 +6497,19 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     if (!el || !d || typeof el.animate !== "function" || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     el.animate([{ opacity: 0, transform: `translateX(${d * 14}px)` }, { opacity: 1, transform: "none" }], { duration: 160, easing: "cubic-bezier(.16, 1, .3, 1)" });
   };
+  // A section or sub-view that replaced another (Dec 12, Alan: "feel like one continuous app"): it is there at once, in
+  // place, and comes up from .35 opacity over --dur-swap (WAAPI, opacity only, so sticky and fixed parts inside keep their
+  // place). A second change mid-way continues from the opacity on screen. Header and controls never take part. Reduced
+  // motion: none.
+  const secIn = (...els) => {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches || document.hidden) return;
+    for (const el of els) {
+      if (!el || el.hidden || typeof el.animate !== "function") continue;
+      let from = .35;
+      if (el.__sec && el.__sec.playState === "running") { from = Math.max(from, +getComputedStyle(el).opacity || 0); el.__sec.cancel(); }
+      el.__sec = el.animate([{ opacity: from }, { opacity: 1 }], { duration: 160, easing: "cubic-bezier(.16, 1, .3, 1)" });
+    }
+  };
   const shakeEl = el => {
     if (!el || typeof el.animate !== "function" || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     el.getAnimations().forEach(a => a.cancel());
@@ -7465,6 +7481,13 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   const tabs = { rankings: $("tab-rankings"), myteam: $("tab-myteam"), league: $("tab-league"), finder: $("tab-finder"), trade: $("tab-trade") };
   let currentTab = "rankings", tradeStale = false;
   const tabScroll = {};   // page scroll position of each section when it was last left
+  let secBooted = false;   // the first section drawn at load doesn't fade in
+  // Sections are history entries (Dec 12, Alan: "correct back/forward behavior"): opening another section (a header tab
+  // or a link that opens one for a purpose) adds an entry, so the browser's Back returns to the section you came from,
+  // where you left it, and Forward goes on again; before, every section replaced the one entry and Back left the site.
+  // Sub-views inside a section (League's tabs, a player's drawer tabs) stay in place and add none.
+  const secPush = k => { if (location.hash !== "#" + k) history.pushState(null, "", "#" + k); };
+  try { history.scrollRestoration = "manual"; } catch (e) {}   // the section memory below places the page, not the browser
   const NEEDS_LEAGUE = {
     myteam: ["Connect a league to see your team", "My Team shows your roster's value in your league's format, your weekly starters, and where a trade or pickup would help most."],
     league: ["Connect a league to see your league", "League has power rankings, standings, matchups, playoff scenarios, every roster, transactions and the waiver wire."],
@@ -7496,6 +7519,8 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     }
     const was = currentTab;
     currentTab = name;
+    if (secBooted && was !== name) secIn(noLeague ? nl : $("panel-" + name));
+    secBooted = true;
     if (CMP.on && name !== "rankings") { CMP.on = false; const ban = $("cmp-banner"); if (ban) ban.hidden = true; document.body.classList.remove("cmp-mode"); }
     keepTabInView(document.querySelector(".tabs"));
     if (document.body.classList.contains("pp-side") || document.documentElement.classList.contains("modal-open")) ppSideSync();   // the board sits beside the player drawer only on Rankings (H11)
@@ -7540,12 +7565,13 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   for (const [k, btn] of Object.entries(tabs)) {
     btn.addEventListener("click", () => {
       if (k === currentTab) { window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); return; }
-      showTab(k); history.replaceState(null, "", "#" + k);
+      showTab(k); secPush(k);
       restoreTabScroll(tabScroll[currentTab] || 0);
     });
   }
   $("nl-connect").addEventListener("click", () => $("sl-connect").click());
-  window.addEventListener("hashchange", () => showTab((location.hash || "#rankings").slice(1)));
+  // Back / Forward (and an edited address): the section comes back where it was left
+  window.addEventListener("hashchange", () => { const was = currentTab; showTab((location.hash || "#rankings").slice(1)); if (currentTab !== was) restoreTabScroll(tabScroll[currentTab] || 0); });
   showTab((location.hash || "#rankings").slice(1));
 
   /* ---------- Rankings ---------- */
@@ -15471,7 +15497,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     TC.mode = "league"; saveTc(); setThree(false); $("team-A").value = String(LG.myRosterId); $("team-B").value = String(rosterId);
     sides.A = []; sides.B = [];
     renderTeamRosters(); renderTrade();
-    showTab("trade"); history.replaceState(null, "", "#trade");
+    showTab("trade"); secPush("trade");
     window.scrollTo({ top: 0 });
   }
   $("myteam-body").addEventListener("click", e => {
@@ -15780,11 +15806,12 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   const loadNflState = then => { LT.nfl = "loading"; slGetTimed("/state/nfl").then(st => { LT.nfl = st || {}; }).catch(() => { LT.nfl = {}; }).then(then); };
   function openTeam(rosterId) {   // My Team's "Position breakdown" and others: open that team in place
     LT.sub = "power"; LT.open = new Set([String(rosterId)]);
-    showTab("league"); history.replaceState(null, "", "#league");
+    showTab("league"); secPush("league");
     renderLeague();
     const el = $("league-body").querySelector(`.pr-item[data-rid="${String(rosterId).replace(/"/g, "")}"]`);
     if (el) window.scrollTo({ top: Math.max(0, el.getBoundingClientRect().top + window.scrollY - ($("tab-league").closest(".masthead").offsetHeight + 12)) });
   }
+  let LG_SHOWN = null;   // the League sub-view last drawn: a change of sub-view (its tabs, or a link such as Rosters → Matchups) eases in
   function renderLeague() {
     const box = $("league-body"), d = activeData();
     if (!d) { box.innerHTML = ""; $("fa-wrap").hidden = true; return; }
@@ -15827,6 +15854,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     if (LT.sub === "rosters") { ensureRosters(); ensureTrades(); }
     if (faOn) renderFA();
     weekSlideFlush();
+    if (LG_SHOWN !== LT.sub) { if (LG_SHOWN != null && currentTab === "league") secIn(LT.sub === "waivers" ? $("fa-wrap") : box); LG_SHOWN = LT.sub; }
   }
   // Ordered week flows (Alan, Dec 11, motion audit #9): any week change on Rosters or Matchups (‹ ›, the Week menu,
   // Current week) brings the new week in from the side it moved toward. The week's content may still be loading:
@@ -18095,7 +18123,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     TC.hist = { id: t.id, at: t.at, t, r, rb, before: rb ? rb.before : null, undone: rb ? rb.undone : 0, misses: rb ? rb.misses : 0,
                 why: rb ? "" : "the transaction log isn't loaded", key: histKey() };
     renderTeamRosters(); renderTrade();
-    showTab("trade"); history.replaceState(null, "", "#trade"); window.scrollTo({ top: 0 });
+    showTab("trade"); secPush("trade"); window.scrollTo({ top: 0 });
     toast(`Loaded the ${new Date(t.at).toLocaleDateString("en-US", { month: "short", day: "numeric" })} trade${rb ? " on the rosters from just before it" : ""}, with today's values.${P.some(s => s.picks.length) ? " Draft picks aren't in the calculator." : ""}`);
   }
 
@@ -18150,12 +18178,12 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       TC.mode = "league"; saveTc(); setThree(false); $("team-A").value = String(LG.myRosterId); $("team-B").value = tw.dataset.tradeWith;
       sides.A = []; sides.B = [];
       renderTeamRosters(); renderTrade();
-      showTab("trade"); history.replaceState(null, "", "#trade"); window.scrollTo({ top: 0 });
+      showTab("trade"); secPush("trade"); window.scrollTo({ top: 0 });
       return;
     }
     if (fw) {
       TF.src = "mine"; TF.sid = null; TF.sid2 = ""; TF.from = "auto"; TF.against = fw.dataset.findWith; TF.pos = "ANY"; TF.openFull = new Set();
-      showTab("finder"); history.replaceState(null, "", "#finder"); window.scrollTo({ top: 0 });
+      showTab("finder"); secPush("finder"); window.scrollTo({ top: 0 });
       return;
     }
     const full = e.target.closest("[data-th-full]");
@@ -21266,7 +21294,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     const p = bySleeper().get(String(sid));
     TF.src = "discover"; TF.disc = "buy"; TF.discPos = EDIT_POS.includes(pos) ? pos : ""; TF.discFor = p ? p.name : "";
     if (!TF.goalSet) TF.goal = "edge";
-    showTab("finder"); history.replaceState(null, "", "#finder"); window.scrollTo({ top: 0 });
+    showTab("finder"); secPush("finder"); window.scrollTo({ top: 0 });
   }
   function openFinder(sid) {
     TF.discPos = "";
@@ -21274,7 +21302,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     const p = bySleeper().get(TF.sid), o = p ? LG.ownerOf.get(p.id) : null;
     TF.src = o && o.mine ? "mine" : o && LG.teams.some(t => t.mine) ? "target" : "any";
     if (TF.src === "target" && !TF.goalSet) TF.goal = "edge";
-    showTab("finder"); history.replaceState(null, "", "#finder"); window.scrollTo({ top: 0 });
+    showTab("finder"); secPush("finder"); window.scrollTo({ top: 0 });
   }
   const youVerdict = (more, youAhead, team) => {
     const i = TRADE_VERDICTS.findIndex(t => more < t.upTo), y = youAhead;
@@ -23386,7 +23414,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     $("team-A").value = String(it.S.rosterId); $("team-B").value = String(it.team.rosterId);
     sides.A = it.get.map(p => p.id); sides.B = it.give.map(p => p.id);
     renderTeamRosters(); renderTrade();
-    showTab("trade"); history.replaceState(null, "", "#trade"); window.scrollTo({ top: 0 });
+    showTab("trade"); secPush("trade"); window.scrollTo({ top: 0 });
   });
   function openThreeInCalc(f) {
     TC.mode = "league"; saveTc(); setThree(true);
@@ -23394,7 +23422,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     sides.A = [f.P3.id]; sides.B = [f.P2.id]; sides.C = [f.P1.id];
     origin.clear(); origin.set(f.P3.id, "B"); origin.set(f.P2.id, "C"); origin.set(f.P1.id, "A");
     renderTrade();
-    showTab("trade"); history.replaceState(null, "", "#trade"); window.scrollTo({ top: 0 });
+    showTab("trade"); secPush("trade"); window.scrollTo({ top: 0 });
   }
 
   /* ---------- Ranking history ----------
@@ -24439,8 +24467,8 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   const RM = matchMedia("(prefers-reduced-motion: reduce)");
   // the section a bar switches: faded in once the selection moved (sections only: never a sort, filter or table re-order)
   const SW_CONTENT = [
-    [".masthead .tabs", () => [...document.querySelectorAll('section[id^="panel-"]')].filter(x => !x.hidden)],
-    [".lg-subtabs", s => [...sibsAfter(s), ...[document.getElementById("fa-wrap")].filter(x => x && !x.hidden)]],
+    // Dec 12: the header's sections and League's sub-views ease in from showTab / renderLeague themselves (secIn), so
+    // a link, Back / Forward or a deep jump gets the same entrance as a tab click
     ["#tf-src", () => ["tf-pick", "tf-body"].map(id => document.getElementById(id)).filter(Boolean)],
     [".pp-tabs", () => [document.getElementById("pp-panel")].filter(Boolean)],
     [".st-view", s => sibsAfter(s.parentElement)],
