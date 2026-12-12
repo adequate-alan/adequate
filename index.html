@@ -7994,7 +7994,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
      had to redraw still moves. A sort during a glide starts from where each row is drawn now (getBoundingClientRect
      includes the transform). Skipped under reduced motion, mid-drag, on a hidden page, or when the board isn't shown. */
   function sortMotionStop() { const a = SORT_MV.anims; SORT_MV.anims = []; for (const x of a) x.cancel(); }
-  function sortMotion(render) {
+  function sortMotion(render, pin, dur) {   // pin: { id, top }, a row that starts from somewhere else on screen (a drop: the floating copy); dur: what is left of a glide already under way
     const tb = $("rank-body");
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const shown = tb && tb.isConnected && (!tb.checkVisibility || tb.checkVisibility());
@@ -8006,9 +8006,10 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     sortMotionStop();
     const was = new Map(), vh = innerHeight;
     for (const r of tb.children) if (r.dataset.id) was.set(r.dataset.id, r.getBoundingClientRect().top + (left.get(r) || 0));
+    if (pin) was.set(String(pin.id), pin.top);
     SORT_MV.inSort = true;
     try { render(); } finally { SORT_MV.inSort = false; }
-    const root = getComputedStyle(document.documentElement), ms = parseFloat(root.getPropertyValue("--dur-sort")) || 200;
+    const root = getComputedStyle(document.documentElement), ms = dur != null ? dur : parseFloat(root.getPropertyValue("--dur-sort")) || 200;
     const bg = root.getPropertyValue("--surface").trim() || "transparent";   // a gliding row is opaque, so two rows crossing never print over each other
     const moves = [];
     for (const r of tb.children) {
@@ -11881,16 +11882,22 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     if (!drag) return;
     const { id, target, after, tr, from, tier } = drag, moved = drag.pill.classList.contains("moved");
     const n = commit && target && moved ? dropNum() : null;
+    const pin = { id, top: drag.float.getBoundingClientRect().top };
+    const t0 = performance.now(), sortMs = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--dur-sort")) || 200;   // the drop settles from where the copy was let go
     cancelAnimationFrame(drag.raf); drag.float.remove(); drag.line.remove(); drag.shield.remove();
     drag = null; DRAG_STATE.on = false;
     document.removeEventListener("keydown", dragKey); window.removeEventListener("scroll", dragScroll);
     clearMarks(); tr.classList.remove("dragging", "drag-origin");
     if (!commit || !target || !moved) { if (DRAG_STATE.pending) renderRankings(); return; }
-    if (n != null && from != null) showDrop(tr, target, after, n, from);
+    // Drop settle (Alan, Dec 11, motion audit #11): the dropped row glides from where it was let go into its slot and
+    // the rows it passed close up, over --dur-sort, through sortMotion (transform only, rows matched by data-id); the
+    // commit's redraw continues each glide from where it is drawn, so nothing jumps. Ranks, values and tiers are final at
+    // once; a refused move glides back. Reduced motion: lands in place.
+    if (n != null && from != null) sortMotion(() => showDrop(tr, target, after, n, from), pin);
     const ticket = ++dropCommit;
     requestAnimationFrame(() => setTimeout(() => {
       if (ticket !== dropCommit) return;
-      dropCommit = 0; commitDrop(id, target, after, tier);
+      dropCommit = 0; sortMotion(() => commitDrop(id, target, after, tier), null, Math.max(80, sortMs - (performance.now() - t0)));   // the glide ends when it would have
       if (DRAG_STATE.pending) renderRankings();   // a redraw that waited for the drag (commitDrop usually ran one already)
     }, 0));
   }

@@ -9,6 +9,9 @@
       "First frame after the drop",
       "A further drag lifts the row right away"
     ],
+    "drop_settle_check": [
+      "Settle time (advisory: machine speed)"
+    ],
     "drag_repeat_check": [
       "Drops don't get slower",
       "Script time per drop",
@@ -46,6 +49,7 @@
       "xss_check",
       "editor_check",
       "drag_check",
+      "drop_settle_check",
       "drag_repeat_check",
       "drag_scroll_check",
       "drawer_check",
@@ -231,6 +235,7 @@
       "trade_target_check": 22,
       "board_pipeline_check": 21,
       "drag_check": 18,
+      "drop_settle_check": 60,
       "value_state_check": 16,
       "flock_lists_check": 8,
       "qb_role_check": 8,
@@ -265,7 +270,8 @@
     "exclusive": [
       "drag_check",
       "drag_repeat_check",
-      "drag_scroll_check"
+      "drag_scroll_check",
+      "drop_settle_check"
     ],
     "parts": {
       "inflight_check": 2
