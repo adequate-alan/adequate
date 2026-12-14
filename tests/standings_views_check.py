@@ -99,7 +99,8 @@ with sync_playwright() as pw:
             path = route.request.url.split("/v1", 1)[-1].split("?")[0]
             data = []
             if path == "/state/nfl":
-                data = {"season": "2026", "league_season": "2026", "season_type": "regular",\n                        "week": 1 if mode == "pre" else 14, "display_week": 1 if mode == "pre" else 14}
+                data = {"season": "2026", "league_season": "2026", "season_type": "regular",
+                        "week": 1 if mode == "pre" else 14, "display_week": 1 if mode == "pre" else 14}
             if path.startswith("/user/") and "/leagues/" in path:
                 data = [league]
             elif path.startswith("/user/"):
