@@ -83,6 +83,73 @@ with sync_playwright() as pw:
         check(f"[{tag}] choosing a view from the keyboard keeps focus on it", pg.evaluate("() => { const a = document.activeElement; return !!a && a.dataset.stView === 'league' && a.getAttribute('aria-pressed') === 'true'; }"))
         check(f"[{tag}] no page errors", not errs, "; ".join(errs[:2]))
         ctx.close()
+    # A 12-team, 13-week example like the requested screenshot. The fixture has its own records
+    # and a different all-play order, a zero score, a commissioner override, a tie, and a fantasy bye.
+    from json import dumps
+    ids = list(range(1, 13))
+    rosters = [{"roster_id": rid, "owner_id": f"owner{rid}", "players": [], "starters": [],
+                "settings": {"wins": 12 if rid == 1 else 6, "losses": 1 if rid == 1 else 7, "ties": 0, "pf": 1500}}
+               for rid in ids]
+    league = {"league_id": "all-play-test", "name": "Test league", "season": "2026", "status": "in_season",
+              "total_rosters": 12, "roster_positions": ["QB", "RB", "WR", "TE"],
+              "settings": {"num_teams": 12, "playoff_week_start": 15, "playoff_teams": 6, "league_average_match": 1}}
+    user_rows = [{"user_id": r["owner_id"], "display_name": f"Team {r['roster_id']}"} for r in rosters]
+    def all_play_fixture(width, mode):
+        requests = []
+        active = {"source": "espn" if mode == "other" else "sleeper", "username": "owner1", "userId": "owner1",
+                  "season": "2026", "activeId": league["league_id"], "leagues": [],
+                  "data": {league["league_id"]: {"league": league, "rosters": rosters, "users": user_rows}}}
+        def api(route):
+            path = route.request.url.split("/v1", 1)[-1].split("?")[0]
+            requests.append(path)
+            data = []
+            if path == "/state/nfl":
+                data = {"season": "2026", "season_type": "regular", "week": 1 if mode == "pre" else 14}
+            m = re.search(r"/matchups/(\d+)$", path)
+            if m:
+                week = int(m[1])
+                data = [{"roster_id": rid, "matchup_id": (rid+1)//2,
+                         "points": rid if week <= 13 else 1000-rid} for rid in ids]
+                if mode == "edge" and week == 13:
+                    data[0]["points"] = 0
+                    data[1]["custom_points"] = 3
+                    for r in data[-2:]:
+                        r["matchup_id"] = None
+                if mode == "missing" and week == 13:
+                    data.pop()
+            route.fulfill(status=200, content_type="application/json", body=dumps(data))
+        ctx = br.new_context(viewport={"width": width, "height": 900}, **({"has_touch": True, "is_mobile": True} if width < 600 else {}))
+        pg = ctx.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
+        pg.route("https://api.sleeper.app/**", api)
+        pg.route(re.compile(r"https://(sleepercdn\.com|a\.espncdn\.com|fonts\.(googleapis|gstatic)\.com)/.*"), lambda r: r.abort())
+        pg.add_init_script("localStorage.setItem('spm_sleeper', " + dumps(dumps(active)) + ")")
+        pg.goto(f"http://127.0.0.1:{PORT}/#league")
+        pg.get_by_role("button", name="Standings", exact=True).click()
+        pg.wait_for_selector(".st-table .st-row")
+        if mode in ("normal", "edge"):
+            pg.wait_for_selector(".st-all-play")
+        else:
+            pg.wait_for_timeout(800)
+        rows = pg.locator(".st-table .st-row").evaluate_all("""rows => rows.map(row => ({
+            rid: +row.dataset.standingTeam, official: row.cells[3].firstChild.textContent,
+            all: row.querySelector('.st-all-play')?.textContent || '',
+            fits: !row.querySelector('.st-all-play') || row.querySelector('.st-all-play').getBoundingClientRect().right <= innerWidth
+        }))""")
+        check(f"All-play ({mode}, {width}px): official record and order stay put", rows[0]["rid"] == 1 and rows[0]["official"] == "12-1")
+        ap = {r["rid"]: r["all"] for r in rows}
+        if mode == "normal":
+            check(f"All-play ({width}px): 13 completed weeks × 11 opponents, no Week 14", ap[1] == "0-143 All-play" and ap[12] == "143-0 All-play", str(ap))
+            check(f"All-play ({width}px): fits in the standings", all(r["fits"] for r in rows) and pg.evaluate("document.documentElement.scrollWidth <= innerWidth"))
+        elif mode == "edge":
+            check("All-play: override ties, a legitimate zero counts, and fantasy byes do not", ap[2] == "13-127-1 All-play" and ap[1] == "0-141 All-play" and ap[12] == "132-0 All-play", str(ap))
+        else:
+            check(f"All-play ({mode}): no invented record", not any(ap.values()), str(ap))
+            if mode == "other":
+                check("Non-Sleeper standings do not request Sleeper matchup data", not any("matchups" in p for p in requests))
+        check(f"All-play ({mode}, {width}px): no page errors", not errs, str(errs))
+        ctx.close()
+    for mode, width in (("normal", 1440), ("normal", 320), ("edge", 390), ("missing", 390), ("pre", 390), ("other", 390)):
+        all_play_fixture(width, mode)
     br.close()
 
 print(f"\n{len(failures)} failure(s)")

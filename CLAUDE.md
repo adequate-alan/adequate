@@ -97,3 +97,7 @@ The full text of these sections moved, word for word, into topic files on Dec 7,
 - Tests of how Adequate works use the frozen test board (`tests/fixture_board.py`); tests of data validity use the current rankings; valuation warnings (tier gaps, adjacent drops, one-player tiers) inform without overruling a publish (§3).
 - Ask before anything irreversible (deleting data, renaming the repo, rewriting history).
 - When you change a behavior described here, update this file in the same commit.
+
+### League Standings: All-play
+
+The secondary record in League → Standings compares each team's actual weekly score (including any commissioner override) against every other scoring team in the league, across divisions. It reuses the browser's existing Sleeper matchup cache. Only completed regular-season weeks count; explicit fantasy byes are excluded, and incomplete weekly histories do not produce a misleading record. All-play is unavailable for imports without matchup history. It never changes official standings, league-median results or playoff seeding. The synthetic browser checks are in `tests/standings_views_check.py`.
