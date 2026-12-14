@@ -5,19 +5,20 @@
 
 Until Dec 2026 the build uploaded the whole checkout (`path: .`), so CLAUDE.md, tests/, docs/ (audit screenshots),
 .claude/ and pipeline/ were public pages on the live site. The page reads only what SITE_FILES lists: the two pages,
-the icon, the manifest and data/ (stats, history, snapshots, market lists, projections…); the editor reads and writes
+the icons (favicon.svg, icons/ for the Home Screen), the manifest and data/ (stats, history, snapshots, market lists, projections…); the editor reads and writes
 the repository through the GitHub API, never through Pages. A new runtime file outside data/ goes in SITE_FILES.
 """
 import argparse, os, re, shutil, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SITE_FILES = ["index.html", "legal.html", "favicon.svg", "manifest.webmanifest"]
-SITE_DIRS = ["data"]
+SITE_DIRS = ["data", "icons"]
 
 def local_refs(text):
     """Local paths a page loads: fetch / get string literals, href / src attributes, manifest icons."""
     refs = set(re.findall(r'\b(?:fetch|get)\(\s*[`"]([^`"]+)[`"]', text))
     refs |= set(re.findall(r'\b(?:href|src)="([^"]+)"', text))
+    refs |= set(re.findall(r'"src"\s*:\s*"([^"]+)"', text))   # manifest.webmanifest icons
     out = set()
     for r in refs:
         r = r.split("#")[0].split("?")[0]

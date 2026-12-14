@@ -20,7 +20,7 @@ data/platform_ids.json         ESPN/Yahoo ID → Sleeper ID (for ESPN/Yahoo impo
 data/curve_components.json     points-by-rank curve inputs used to re-score other formats
 pipeline/                      Python data jobs (see §8); `sync_board_order.py` previews (`--dry-run`) or applies AM PPR's published position order to AM SF PPR TE+ from a checkout, only with Alan's approval (§2.16a)
 .github/workflows/site.yml     the only workflow: deploy on push + scheduled data refreshes
-favicon.svg, manifest.webmanifest
+favicon.svg, manifest.webmanifest, icons/ (Home Screen PNGs; tools/make-app-icons.mjs)
 README.md                      short current overview (defers to this file)
 PRODUCT.md                     product context for design passes (/impeccable init, Oct 12): users, purpose, principles
 DESIGN.md                      the visual system as tokens + rules (colors, type, layout, shared components)
