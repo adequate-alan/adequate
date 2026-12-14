@@ -3366,6 +3366,7 @@ td.ro-num:last-child, th.ro-num:last-child { padding-right: 14px; }
 .st-table td.num, .st-table th { white-space: nowrap; }
 .st-table td.num { font-variant-numeric: tabular-nums; font-weight: 600; color: var(--ink-2); }
 .st-table td.num b { color: var(--cream); }
+.st-table .st-all-play { display: block; margin-top: 2px; font-size: 0.7rem; font-weight: 500; color: var(--muted); }
 .st-table tbody td { padding-block: 10px; }
 .st-row { cursor: pointer; }
 .st-table .bm { font-size: 0.8rem; margin-left: 0; }
@@ -16263,6 +16264,49 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       .then(list => { LT.mx[mxKey(id, w)] = { at: Date.now(), list: Array.isArray(list) ? list : [] }; }).catch(() => {})))
       .then(() => { if (LT.schedLoading === id) LT.schedLoading = null; done(); });
   }
+  // Compare weekly Sleeper scoreboard totals, not opponent results or league-median games.
+  // Wait for the next NFL week; a partial Monday score never enters the record. The provider marks
+  // complete leagues directly. Only include a week when every roster has a score or an explicit bye.
+  function standingsAllPlay(d, rosterIds) {
+    const { league } = d, id = league.league_id, nfl = LT.nfl;
+    const last = regularWeeks(d);
+    const season = Number(league.season), nflSeason = Number(nfl?.season);
+    let through = league.status === "complete" || (season > 0 && nflSeason > season) ? last : 0;
+    if (!through && league.status === "in_season" && season > 0 && season === nflSeason &&
+        ["regular", "post"].includes(nfl.season_type)) {
+      through = nfl.season_type === "post" ? last : Math.min(last, Math.max(0, Math.trunc(Number(nfl.display_week || nfl.week) || 1) - 1));
+    }
+    const records = new Map();
+    if (!through || rosterIds.length < 2) return { records };
+    const ids = new Set(rosterIds.map(String));
+    for (let w = 1; w <= through; w++) {
+      const week = LT.mx[mxKey(id, w)];
+      if (!week) return { records: new Map(), missing: true };
+      const seen = new Set(), scores = [];
+      for (const entry of week.list) {
+        const rid = String(entry.roster_id);
+        if (!ids.has(rid)) continue;
+        if (seen.has(rid) || !Object.hasOwn(entry, "matchup_id")) return { records: new Map(), missing: true };
+        seen.add(rid);
+        if (entry.matchup_id == null) continue;   // explicit bye, not a zero-point opponent
+        const points = entry.custom_points ?? entry.points;
+        if (!Number.isFinite(points)) return { records: new Map(), missing: true };
+        scores.push([rid, Math.round(points * 100)]);
+      }
+      if (seen.size !== ids.size || scores.length < 2) return { records: new Map(), missing: true };
+      for (const [rid, score] of scores) {
+        const rec = records.get(rid) || { wins: 0, losses: 0, ties: 0 };
+        for (const [other, total] of scores) {
+          if (other === rid) continue;
+          if (score > total) rec.wins++;
+          else if (score < total) rec.losses++;
+          else rec.ties++;
+        }
+        records.set(rid, rec);
+      }
+    }
+    return { records, through };
+  }
   /* The regular-season games still to decide, in week order (shared by the playoff odds and Playoff Scenarios, so the
      two never disagree on what is left): [{ w, mid, ms: [Sleeper matchup entry, entry] }]. Never Sleeper's current
      week (Alan, Nov 10): each team's record counts its first g scheduled games in week order (a bye week has no game),
@@ -17373,6 +17417,11 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     rows.forEach((r, i) => { r.recRank = i + 1; });
     const divs = stDivs(d), byDiv = divs && LT.stView !== "league";
     const po = playoffOdds(ev, d), S = d.league.settings || {};
+    const allPlay = sleeper ? standingsAllPlay(d, LG.teams.map(t => t.rosterId)) : null;
+    const allPlayHtml = rid => {
+      const record = allPlay?.records.get(String(rid));
+      return record ? `<small class="st-all-play">${esc(recordText(record))} All-play</small>` : "";
+    };
     // Playoff Scenarios' proven statuses (Clinched … / Eliminated) beside each name; none while they're worked out
     const psB = psBase(d), psR = psB && psB.res, psRules = poRules(d);
     const psSt = rid => { if (!psR) return null; const i = psB.inp.teams.findIndex(t => String(t.id) === String(rid)); return i < 0 ? null : psStatusOf(psR.st[i], psRules); };
@@ -17386,7 +17435,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
           <td class="rk">${rk}</td>
           <td><div class="pl-cell">${teamFace(r.t, "sm")}<div class="pl-text"><span class="pl-name">${esc(r.t.name)}${psTag(psSt(r.t.rosterId), " ps-row")}</span>${r.t.mine ? `<span class="owner mine">You</span>` : ""}<span class="st-sub">PF ${r.st.pf ? pts(r.st.pf) : "–"} · PA ${r.st.pa ? pts(r.st.pa) : "–"} · ${esc(streakText(r.st.streak))} · AM PR ${ordinal(r.x.power)}</span></div></div></td>
           <td class="st-mgr">${esc(r.t.manager)}</td>
-          <td class="num">${esc(recordText(r.st) || "0-0")}</td><td class="num">${r.st.pf ? pts(r.st.pf) : "–"}</td><td class="num">${r.st.pa ? pts(r.st.pa) : "–"}</td>
+          <td class="num">${esc(recordText(r.st) || "0-0")}${allPlayHtml(r.t.rosterId)}</td><td class="num">${r.st.pf ? pts(r.st.pf) : "–"}</td><td class="num">${r.st.pa ? pts(r.st.pa) : "–"}</td>
           <td class="num">${esc(streakText(r.st.streak))}</td><td class="num"><b>${ordinal(r.x.power)}</b></td><td class="num">${vs(r)}</td>${oddsCell(po, r.t.rosterId)}</tr>`;
     const COLS = 10;
     const body = byDiv
@@ -17400,7 +17449,9 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     const oddsInfo = `Each team's chance to make the playoffs, from ${PO_SIMS.toLocaleString("en-US")} simulations of the rest of the regular season (through Week ${regularWeeks(d)}) on this league's real Sleeper schedule, so who is left to play (strength of schedule) counts. Weekly scores are drawn around each team's expected score: its AM team strength (best lineup and depth in this league's format), blended with its points per game so far as more games are played, with week-to-week swings. A game in progress starts from the points already scored. Then the league's playoff settings decide: ${poRule(divs, spots)}, ties broken on points for. Hover a team's odds for its projected wins and remaining schedule. Not a guarantee: injuries, trades and waiver moves change it.`;
     const toggle = viewToggle;
     const psLegend = psR && psR.st.some((x, i) => psStatusOf(x, psRules)) ? `<p class="ps-legend st-legend"><span>Proven from every remaining result. Clinched:</span>${psTag("one")}${psRules.byes ? psTag("bye") : ""}${psRules.divs ? psTag("dv") + psTag("wc") : ""}${psTag("po")}<span>·</span>${psTag("out")}</p>` : "";
-    return psStripHtml(d) + `<div class="st-top-row">${methodNote("standings", `Actual standings next to AM Power Rank (roster strength).${played ? "" : " No games are in the books yet."}`, `Actual standings next to AM Power Rank (roster strength). Difference: “roster ahead” when the roster ranks higher than the record so far, “record ahead” when the record ranks higher than the roster.${played ? "" : " No games are in the books yet."} Playoffs: ${poRule(divs, spots)}.`)}${toggle}</div>
+    const allPlayNote = allPlay?.through ? ` All-play compares your score against every other team that played each completed regular-season week (through Week ${allPlay.through}). It doesn't change your official record or playoff seeding.`
+      : allPlay?.missing && LT.schedTried[d.league.league_id] && LT.schedLoading !== d.league.league_id ? " All-play is unavailable: some completed weekly scores are missing." : "";
+    return psStripHtml(d) + `<div class="st-top-row">${methodNote("standings", `Actual standings next to AM Power Rank (roster strength).${played ? "" : " No games are in the books yet."}`, `Actual standings next to AM Power Rank (roster strength). Difference: “roster ahead” when the roster ranks higher than the record so far, “record ahead” when the record ranks higher than the roster.${played ? "" : " No games are in the books yet."} Playoffs: ${poRule(divs, spots)}.${allPlayNote}`)}${toggle}</div>
       <div class="table-scroll"><table class="st-table">
         <thead><tr><th scope="col">${byDiv ? "Div" : "Rk"}</th><th scope="col">Team</th><th scope="col" class="st-mgr">Manager</th><th scope="col">Record</th><th scope="col">PF</th><th scope="col">PA</th><th scope="col">Streak</th><th scope="col">AM Power Rank</th><th scope="col">Difference</th><th scope="col" class="st-odds-h">Playoff odds ${infoIcon(oddsInfo, "How playoff odds work")}</th></tr></thead>
         <tbody>${body}</tbody>
