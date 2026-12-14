@@ -23,14 +23,18 @@
 <meta property="og:title" content="Adequate · Fantasy Football Rankings">
 <meta property="og:description" content="Fantasy football rankings, values and trade tools for redraft. Connect Sleeper, ESPN or Yahoo, or pick your league settings.">
 <!-- The site's public address lives only here (canonical + og:url); every asset and link below is relative,
-     so moving to a custom domain later only means a CNAME file and these two lines. -->
+     so moving to a custom domain later only means a CNAME file, these two lines and the /adequate/ id, start_url and
+     scope in manifest.webmanifest (tests/a2hs_check.py checks they agree). -->
 <link rel="canonical" href="https://adequate-alan.github.io/adequate/">
 <meta property="og:url" content="https://adequate-alan.github.io/adequate/">
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="Adequate · Fantasy Football Rankings">
 <meta name="twitter:description" content="Fantasy football rankings, values and trade tools for redraft.">
 <link rel="icon" href="favicon.svg?v=adq2" type="image/svg+xml">
-<link rel="manifest" href="manifest.webmanifest?v=am1">
+<!-- Home Screen (Dec 14, 2026): iOS uses the PNG touch icon (it ignores SVG before Safari 26); the manifest gives the
+     installed app its own name, icons, id, launch URL and scope under /adequate/, apart from other sites on this origin. -->
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=adq1">
+<link rel="manifest" href="manifest.webmanifest?v=am2">
 <style>
   /* base reset (the claude.ai host used to add this) */
   html { -webkit-text-size-adjust: 100%; }
@@ -2499,6 +2503,34 @@ button.tr-player:hover:not(:disabled) { background: var(--surface-2); }
 .ub-x { width: 28px; height: 28px; border: 0; border-radius: 50%; background: transparent; color: var(--text-muted); font-size: 1.1rem; line-height: 1; cursor: pointer; }
 .ub-x:hover { background: var(--hover-bg); color: var(--ink); }
 .ub-x:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
+/* ---------- Add to Home Screen banner (Alan, Dec 14, 2026; script at the end of the page) ----------
+   A compact card at the bottom of the screen, same look as the update bar: app icon, one line of instructions, ×.
+   It never covers a core control: it steps aside (display: none) while a dialog or drawer is open, the trade verdict
+   bar, a toast, the update bar or the compare banner is up, a text field has focus (the keyboard), the ranking editor
+   is open or a drag is running; the page gets room underneath so the footer stays reachable. */
+.a2hs { position: fixed; left: 8px; right: 8px; bottom: max(8px, env(safe-area-inset-bottom, 0px)); z-index: 28; max-width: 480px; margin: 0 auto;
+  display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; column-gap: 12px; box-sizing: border-box;
+  padding: 8px 4px 8px 10px; border-radius: var(--radius); background: var(--surface-2); border: 1px solid var(--border-strong); color: var(--ink);
+  box-shadow: 0 18px 40px -16px var(--shadow-color); animation: a2hs-in var(--dur-pop) var(--ease-out); }
+.a2hs[hidden] { display: none; }
+@keyframes a2hs-in { from { opacity: 0; transform: translateY(6px); } }
+.a2hs-ico { width: 40px; height: 40px; border-radius: 9px; display: block; }
+.a2hs-t { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.a2hs-h { font-size: 0.86rem; font-weight: 650; color: var(--heading); }
+.a2hs-s { font-size: 0.78rem; color: var(--text-secondary); line-height: 1.3; }
+@media (max-width: 379px) { .a2hs-h.long { display: none; } .a2hs { padding-block: 10px; } }   /* narrow phones: the Share line alone, so it stays two lines tall */
+.a2hs-share { display: inline-block; width: 12px; height: 14px; margin: 0 1px 0 3px; vertical-align: -2px; }
+.a2hs-end { display: flex; align-items: center; gap: 2px; }
+.a2hs-end .btn { min-height: 32px; height: 32px; padding: 0 12px; font-size: 0.8rem; }
+.a2hs-x { width: 40px; height: 40px; border: 0; border-radius: 50%; background: transparent; color: var(--text-muted); font-size: 1.25rem; line-height: 1; cursor: pointer; }
+.a2hs-x:hover { background: var(--hover-bg); color: var(--ink); }
+.a2hs-x:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+html.a2hs-on body { padding-bottom: calc(var(--a2hs-h, 60px) + 16px); }
+body:has(dialog[open], .update-bar, .toast:not([hidden]), .cmp-banner:not([hidden]), .rv-panel:not([hidden]), .drag-shield, #editor-bar:not([hidden]),
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):focus, textarea:focus, select:focus, [contenteditable="true"]:focus) .a2hs,
+body:has(#panel-trade:not([hidden]) .tc-sticky:not([hidden])) .a2hs { display: none; }
+@media (max-height: 430px) and (orientation: landscape) { .a2hs { display: none; } }
+@media (prefers-reduced-motion: reduce) { .a2hs { animation: none; } }
 /* ---------- Theme toggle (sun shows in dark mode, moon in light mode) ---------- */
 .theme-toggle {
   display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0;
@@ -24882,6 +24914,87 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     if ((still && still.matches) || !img.animate) return;
     img.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120, easing: "cubic-bezier(.16, 1, .3, 1)" });
   }, true);
+})();
+// Add to Home Screen (Alan, Dec 14, 2026). A banner that offers Adequate as a Home Screen app, after a meaningful
+// visit: two taps on the site's controls and 10 seconds on screen, or 45 seconds on screen, never sooner. Shown only
+//  - on iPhone / iPad Safari (where Share → Add to Home Screen exists; never in Chrome / Firefox / Edge for iOS or in
+//    an app's built-in browser, which word it differently or can't add a web app), with "Tap Share, then Add to Home
+//    Screen.", or
+//  - on a phone browser that hands us its own install prompt (beforeinstallprompt), with an Install button that opens
+//    it; nothing is shown where the browser offers none.
+// Never in the installed app (display-mode: standalone / navigator.standalone). × keeps it away for good in this
+// browser (spm_a2hs, a key of its own so another site on this origin is unaffected); installing does too.
+// No service worker and no offline caching. SPM.a2hs() reports the state for tests.
+(function () {
+  const KEY = "spm_a2hs";
+  const ua = navigator.userAgent || "";
+  const standalone = () => navigator.standalone === true || (window.matchMedia && (matchMedia("(display-mode: standalone)").matches || matchMedia("(display-mode: fullscreen)").matches || matchMedia("(display-mode: minimal-ui)").matches));
+  const ios = /iP(hone|od|ad)/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  const iosSafari = ios && /Version\/[\d.]+.*Safari\//.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS|OPT\/|YaBrowser|DuckDuckGo|GSA\/|FBAN|FBAV|FB_IAB|Instagram|LinkedInApp|Twitter|Snapchat|Line\//.test(ua);
+  const phone = () => window.matchMedia && matchMedia("(pointer: coarse)").matches && matchMedia("(max-width: 760px)").matches;
+  let stored = null;
+  try { stored = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) { stored = { off: "storage" }; }
+  let prompt = null, taps = 0, seen = 0, shown = false, why = "";
+  const state = () => ({ ios, iosSafari, standalone: !!standalone(), stored, taps, seen: Math.round(seen / 1000), native: !!prompt, shown, why });
+  (window.SPM = window.SPM || {}).a2hs = state;
+  const off = (reason) => { try { localStorage.setItem(KEY, JSON.stringify({ off: reason, at: new Date().toISOString() })); } catch (e) {} stored = { off: reason }; };
+  const eligible = () => {
+    if (standalone()) { why = "standalone"; return false; }
+    if (stored) { why = "dismissed"; return false; }
+    if (iosSafari) return true;
+    if (prompt && phone()) return true;
+    why = "unsupported"; return false;
+  };
+  const meaningful = () => (taps >= 2 && seen >= 10e3) || seen >= 45e3;
+  const share = '<svg class="a2hs-share" viewBox="0 0 12 14" aria-hidden="true"><path d="M6 9V1.2M3.4 3.6 6 1l2.6 2.6M3.8 5.6H2.2v7.2h7.6V5.6H8.2" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  let bar = null, ro = null;
+  function hide() {
+    if (bar) bar.remove(); bar = null;
+    document.documentElement.classList.remove("a2hs-on");
+    if (ro) ro.disconnect();
+  }
+  function show() {
+    if (shown || !eligible()) return;
+    shown = true; why = "";
+    bar = document.createElement("div");
+    bar.className = "a2hs"; bar.id = "a2hs"; bar.setAttribute("role", "region"); bar.setAttribute("aria-label", "Add Adequate to your Home Screen");
+    const native = !iosSafari;
+    bar.innerHTML = `<img class="a2hs-ico" src="icons/apple-touch-icon.png?v=adq1" alt="" width="40" height="40">` +
+      `<div class="a2hs-t"><span class="a2hs-h${native ? "" : " long"}">${native ? "Install Adequate" : "Add Adequate to your Home Screen"}</span>` +
+      `<span class="a2hs-s">${native ? "Open it from your Home Screen like an app." : `Tap Share${share}, then Add to Home Screen.`}</span></div>` +
+      `<div class="a2hs-end">${native ? '<button class="btn primary" type="button" data-a2hs-install>Install</button>' : ""}` +
+      `<button class="a2hs-x" type="button" data-a2hs-close aria-label="Dismiss" title="Don't show again">×</button></div>`;
+    bar.querySelector("[data-a2hs-close]").addEventListener("click", () => { off("dismissed"); hide(); });
+    const ins = bar.querySelector("[data-a2hs-install]");
+    if (ins) ins.addEventListener("click", async () => {
+      const p = prompt; prompt = null;
+      if (!p) { hide(); return; }
+      try { p.prompt(); const c = await p.userChoice; off(c && c.outcome === "accepted" ? "installed" : "dismissed"); } catch (e) {}
+      hide();
+    });
+    document.body.appendChild(bar);
+    document.documentElement.classList.add("a2hs-on");
+    const fit = () => { if (bar && bar.offsetHeight) document.documentElement.style.setProperty("--a2hs-h", bar.offsetHeight + "px"); };
+    fit();
+    if (window.ResizeObserver) { ro = new ResizeObserver(fit); ro.observe(bar); }
+  }
+  window.addEventListener("beforeinstallprompt", e => { if (iosSafari || standalone() || stored) return; e.preventDefault(); prompt = e; });
+  window.addEventListener("appinstalled", () => { off("installed"); hide(); });
+  if (!iosSafari && !("onbeforeinstallprompt" in window)) { why = standalone() ? "standalone" : stored ? "dismissed" : "unsupported"; return; }
+  if (standalone() || stored) { why = standalone() ? "standalone" : "dismissed"; return; }
+  document.addEventListener("click", e => {
+    if (shown || !e.isTrusted) return;
+    const t = e.target instanceof Element && e.target.closest("button, a, [role=tab], [role=button], [role=option], tr, summary, label, select");
+    if (t && !t.closest(".a2hs")) { taps++; if (meaningful()) show(); }
+  }, true);
+  let last = Date.now();
+  const tick = setInterval(() => {
+    const now = Date.now();
+    if (document.visibilityState === "visible") seen += Math.min(now - last, 2000);
+    last = now;
+    if (shown) { clearInterval(tick); return; }
+    if (meaningful()) show();
+  }, 1000);
 })();
 // ends the load-jump guards in the stylesheet, once the themed dropdowns above have replaced the native selects
 (function () {
