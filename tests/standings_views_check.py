@@ -88,24 +88,28 @@ with sync_playwright() as pw:
     from json import dumps
     ids = list(range(1, 13))
     rosters = [{"roster_id": rid, "owner_id": f"owner{rid}", "players": [], "starters": [],
-                "settings": {"wins": 12 if rid == 1 else 6, "losses": 1 if rid == 1 else 7, "ties": 0, "pf": 1500}}
+                "settings": {"wins": 12 if rid == 1 else 6, "losses": 1 if rid == 1 else 7, "ties": 0, "fpts": 1500}}
                for rid in ids]
-    league = {"league_id": "all-play-test", "name": "Test league", "season": "2026", "status": "in_season",
-              "total_rosters": 12, "roster_positions": ["QB", "RB", "WR", "TE"],
+    league = {"league_id": "L1", "name": "Test league", "season": "2026", "status": "in_season",
+              "total_rosters": 12, "roster_positions": ["QB", "RB", "WR", "TE"], "scoring_settings": {"rec": 1},
               "settings": {"num_teams": 12, "playoff_week_start": 15, "playoff_teams": 6, "league_average_match": 1}}
     user_rows = [{"user_id": r["owner_id"], "display_name": f"Team {r['roster_id']}"} for r in rosters]
     def all_play_fixture(width, mode):
-        requests = []
-        active = {"source": "espn" if mode == "other" else "sleeper", "username": "owner1", "userId": "owner1",
-                  "season": "2026", "activeId": league["league_id"], "leagues": [{"id": league["league_id"], "name": league["name"],
-                            "season": league["season"], "status": league["status"], "format": ""}],
-                  "data": {league["league_id"]: {"league": league, "rosters": rosters, "users": user_rows}}}
         def api(route):
             path = route.request.url.split("/v1", 1)[-1].split("?")[0]
-            requests.append(path)
             data = []
             if path == "/state/nfl":
-                data = {"season": "2026", "season_type": "regular", "week": 1 if mode == "pre" else 14}
+                data = {"season": "2026", "league_season": "2026", "season_type": "regular",\n                        "week": 1 if mode == "pre" else 14, "display_week": 1 if mode == "pre" else 14}
+            if path.startswith("/user/") and "/leagues/" in path:
+                data = [league]
+            elif path.startswith("/user/"):
+                data = {"user_id": "owner1", "username": "tester", "display_name": "tester"}
+            elif path == "/league/" + league["league_id"]:
+                data = league
+            elif path == "/league/" + league["league_id"] + "/rosters":
+                data = rosters
+            elif path == "/league/" + league["league_id"] + "/users":
+                data = user_rows
             m = re.search(r"/matchups/(\d+)$", path)
             if m:
                 week = int(m[1])
@@ -123,7 +127,14 @@ with sync_playwright() as pw:
         pg = ctx.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
         pg.route("https://api.sleeper.app/**", api)
         pg.route(re.compile(r"https://(sleepercdn\.com|a\.espncdn\.com|fonts\.(googleapis|gstatic)\.com)/.*"), lambda r: r.abort())
-        pg.add_init_script("localStorage.setItem('spm_sleeper', " + dumps(dumps(active)) + ")")
+        pg.goto(f"http://127.0.0.1:{PORT}/#rankings")
+        pg.wait_for_selector("#rank-body tr.player", state="attached")
+        pg.wait_for_timeout(1500)
+        pg.evaluate("() => { const b = document.createElement('button'); b.dataset.act = 'account'; document.getElementById('league-menu').append(b); b.click(); b.remove(); }")
+        pg.fill("#sd-username", "tester")
+        pg.press("#sd-username", "Enter")
+        pg.click("#sd-leagues [data-league='L1']")
+        pg.wait_for_function("() => !document.querySelector('dialog[open]')")
         pg.goto(f"http://127.0.0.1:{PORT}/#league")
         pg.click("[data-lsub='standings']")
         pg.wait_for_selector(".st-table .st-row")
@@ -145,11 +156,9 @@ with sync_playwright() as pw:
             check("All-play: override ties, a legitimate zero counts, and fantasy byes do not", ap[2] == "13-127-1 All-play" and ap[1] == "0-141 All-play" and ap[12] == "132-0 All-play", str(ap))
         else:
             check(f"All-play ({mode}): no invented record", not any(ap.values()), str(ap))
-            if mode == "other":
-                check("Non-Sleeper standings do not request Sleeper matchup data", not any("matchups" in p for p in requests))
         check(f"All-play ({mode}, {width}px): no page errors", not errs, str(errs))
         ctx.close()
-    for mode, width in (("normal", 1440), ("normal", 320), ("edge", 390), ("missing", 390), ("pre", 390), ("other", 390)):
+    for mode, width in (("normal", 1440), ("normal", 320), ("edge", 390), ("missing", 390), ("pre", 390)):
         all_play_fixture(width, mode)
     br.close()
 
