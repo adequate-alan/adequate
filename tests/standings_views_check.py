@@ -97,7 +97,8 @@ with sync_playwright() as pw:
     def all_play_fixture(width, mode):
         requests = []
         active = {"source": "espn" if mode == "other" else "sleeper", "username": "owner1", "userId": "owner1",
-                  "season": "2026", "activeId": league["league_id"], "leagues": [],
+                  "season": "2026", "activeId": league["league_id"], "leagues": [{"id": league["league_id"], "name": league["name"],
+                            "season": league["season"], "status": league["status"], "format": ""}],
                   "data": {league["league_id"]: {"league": league, "rosters": rosters, "users": user_rows}}}
         def api(route):
             path = route.request.url.split("/v1", 1)[-1].split("?")[0]
@@ -124,7 +125,7 @@ with sync_playwright() as pw:
         pg.route(re.compile(r"https://(sleepercdn\.com|a\.espncdn\.com|fonts\.(googleapis|gstatic)\.com)/.*"), lambda r: r.abort())
         pg.add_init_script("localStorage.setItem('spm_sleeper', " + dumps(dumps(active)) + ")")
         pg.goto(f"http://127.0.0.1:{PORT}/#league")
-        pg.get_by_role("button", name="Standings", exact=True).click()
+        pg.click("[data-lsub='standings']")
         pg.wait_for_selector(".st-table .st-row")
         if mode in ("normal", "edge"):
             pg.wait_for_selector(".st-all-play")
