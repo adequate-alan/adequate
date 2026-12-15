@@ -101,3 +101,7 @@ The full text of these sections moved, word for word, into topic files on Dec 7,
 ### League Standings: All-play
 
 The secondary record in League → Standings compares each team's actual weekly score (including any commissioner override) against every other scoring team in the league, across divisions. It reuses the browser's existing Sleeper matchup cache. Only completed regular-season weeks count; explicit fantasy byes are excluded, and incomplete weekly histories do not produce a misleading record. All-play is unavailable for imports without matchup history. It never changes official standings, league-median results or playoff seeding. The synthetic browser checks are in `tests/standings_views_check.py`.
+
+### League Standings: recent form and rank movement
+
+The W/L/T strip is the last five available completed head-to-head matchups, oldest first; explicit byes and league-median results do not take a slot. The rank arrow compares the last two completed regular-season weeks within the visible table or division, using the board's record-and-points ordering. Arrows are omitted if the weekly ledger or rank order cannot be reconciled with the current standings, or if a rank is tied on every displayed tiebreaker. These are read-only annotations; the official standings, All-play records and seeding are unchanged.
