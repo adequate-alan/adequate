@@ -3367,6 +3367,13 @@ td.ro-num:last-child, th.ro-num:last-child { padding-right: 14px; }
 .st-table td.num { font-variant-numeric: tabular-nums; font-weight: 600; color: var(--ink-2); }
 .st-table td.num b { color: var(--cream); }
 .st-table .st-all-play { display: block; margin-top: 2px; font-size: 0.7rem; font-weight: 500; color: var(--muted); }
+.st-form { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 5px; }
+.st-form-mark { display: inline-grid; place-items: center; width: 13px; height: 13px; border-radius: 50%; font-size: 0.55rem; font-weight: 750; line-height: 1; color: var(--ink-2); background: var(--surface-2); }
+.st-form-mark.win, .st-move.up { color: var(--odds-1-text); }
+.st-form-mark.loss, .st-move.down { color: var(--danger-text); }
+.st-form-mark.win { background: color-mix(in srgb, var(--odds-1) 20%, var(--surface)); }
+.st-form-mark.loss { background: color-mix(in srgb, var(--danger-text) 16%, var(--surface)); }
+.st-move { display: block; color: var(--muted); font-size: 0.65rem; font-weight: 700; white-space: nowrap; margin-top: 3px; }
 .st-table tbody td { padding-block: 10px; }
 .st-row { cursor: pointer; }
 .st-table .bm { font-size: 0.8rem; margin-left: 0; }
@@ -16264,11 +16271,9 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       .then(list => { LT.mx[mxKey(id, w)] = { at: Date.now(), list: Array.isArray(list) ? list : [] }; }).catch(() => {})))
       .then(() => { if (LT.schedLoading === id) LT.schedLoading = null; done(); });
   }
-  // Compare weekly Sleeper scoreboard totals, not opponent results or league-median games.
-  // Wait for the next NFL week; a partial Monday score never enters the record. The provider marks
-  // complete leagues directly. Only include a week when every roster has a score or an explicit bye.
-  function standingsAllPlay(d, rosterIds) {
-    const { league } = d, id = league.league_id, nfl = LT.nfl;
+  // Shared standings cutoff: a partial Monday score never enters a completed-week comparison.
+  function standingsCompletedWeek(d) {
+    const { league } = d, nfl = LT.nfl;
     const last = regularWeeks(d);
     const season = Number(league.season), nflSeason = Number(nfl?.season);
     let through = league.status === "complete" || (season > 0 && nflSeason > season) ? last : 0;
@@ -16276,6 +16281,11 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
         ["regular", "post"].includes(nfl.season_type)) {
       through = nfl.season_type === "post" ? last : Math.min(last, Math.max(0, Math.trunc(Number(nfl.display_week || nfl.week) || 1) - 1));
     }
+    return through;
+  }
+  // All-play compares weekly scoreboard totals, not opponents or league-median games.
+  function standingsAllPlay(d, rosterIds) {
+    const id = d.league.league_id, through = standingsCompletedWeek(d);
     const records = new Map();
     if (!through || rosterIds.length < 2) return { records };
     const ids = new Set(rosterIds.map(String));
@@ -16306,6 +16316,87 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       }
     }
     return { records, through };
+  }
+  // Display-only history: the recent strip uses actual head-to-head results, not all-play or median games.
+  // Rebuild the two completed-week orders with the same comparator as the visible standings.
+  function standingsTrends(d, rows, byDiv) {
+    const recent = new Map(), movement = new Map(), through = standingsCompletedWeek(d);
+    if (!through || rows.length < 2) return { recent, movement, through };
+    const ids = new Set(rows.map(r => String(r.t.rosterId)));
+    const medianEnabled = Number(d.league.settings?.league_average_match) === 1;
+    const weekResults = [];
+    const outcome = (a, b) => a > b ? "W" : a < b ? "L" : "T";
+    for (let week = 1; week <= through; week++) {
+      const cache = LT.mx[mxKey(d.league.league_id, week)], seen = new Set(), groups = new Map(), games = new Map();
+      let valid = !!cache;
+      for (const m of cache?.list || []) {
+        const rid = String(m.roster_id);
+        if (!ids.has(rid)) continue;
+        if (seen.has(rid) || !Object.hasOwn(m, "matchup_id")) { valid = false; break; }
+        seen.add(rid);
+        if (m.matchup_id == null) continue;
+        const score = m.custom_points ?? m.points;
+        if (!Number.isFinite(score)) { valid = false; break; }
+        const pairId = String(m.matchup_id);
+        if (!groups.has(pairId)) groups.set(pairId, []);
+        groups.get(pairId).push({ rid, cents: Math.round(score * 100) });
+      }
+      if (!valid || seen.size !== ids.size || [...groups.values()].some(g => g.length !== 2)) {
+        weekResults.push(null);
+        continue;
+      }
+      for (const [a, b] of groups.values()) {
+        games.set(a.rid, { week, score: a.cents, result: outcome(a.cents, b.cents) });
+        games.set(b.rid, { week, score: b.cents, result: outcome(b.cents, a.cents) });
+      }
+      weekResults.push(games);
+    }
+    // Only show the contiguous known history ending at the latest completed week, skipping known byes.
+    for (const games of weekResults.slice().reverse()) {
+      if (!games) break;
+      for (const [rid, game] of games) {
+        if (!recent.has(rid)) recent.set(rid, []);
+        if (recent.get(rid).length < 5) recent.get(rid).push(game);
+      }
+    }
+    for (const form of recent.values()) form.reverse();
+    if (through < 2 || weekResults.some(w => !w) || !weekResults[through - 2].size || !weekResults[through - 1].size)
+      return { recent, movement, through };
+    const stats = new Map([...ids].map(rid => [rid, { wins: 0, losses: 0, ties: 0, pf: 0 }]));
+    const add = (st, res) => { st[res === "W" ? "wins" : res === "L" ? "losses" : "ties"]++; };
+    let previous;
+    weekResults.forEach((games, i) => {
+      if (i === through - 1) previous = new Map([...stats].map(([rid, st]) => [rid, { ...st }]));
+      const scores = medianEnabled ? [...games.values()].map(g => g.score).sort((a, b) => a - b) : [];
+      const median2 = scores.length ? scores[Math.floor((scores.length - 1) / 2)] + scores[Math.floor(scores.length / 2)] : null;
+      for (const [rid, game] of games) {
+        const st = stats.get(rid);
+        st.pf += game.score;
+        add(st, game.result);
+        if (median2 != null) add(st, outcome(game.score * 2, median2));
+      }
+    });
+    // Never attach a trend to a live/different tiebreaker order or unreconciled records.
+    const viewGroups = new Map();
+    for (const r of rows) {
+      const rid = String(r.t.rosterId), key = byDiv ? String(r.st.division || 0) : "league";
+      if (["wins", "losses", "ties"].some(k => stats.get(rid)[k] !== (Number(r.st[k]) || 0)))
+        return { recent, movement, through };
+      if (!viewGroups.has(key)) viewGroups.set(key, []);
+      viewGroups.get(key).push(rid);
+    }
+    const ranked = (ids, data) => ids.slice().sort((a, b) => stOrder(data.get(a), data.get(b)));
+    const unambiguous = (order, i, data) => [i - 1, i + 1].every(j => !order[j] || stOrder(data.get(order[i]), data.get(order[j])) !== 0);
+    for (const official of viewGroups.values()) {
+      if (official.length < 2) continue;
+      const latest = ranked(official, stats), prior = ranked(official, previous);
+      if (latest.some((rid, i) => rid !== official[i])) continue;
+      latest.forEach((rid, i) => {
+        const j = prior.indexOf(rid);
+        if (unambiguous(latest, i, stats) && unambiguous(prior, j, previous)) movement.set(rid, j - i);
+      });
+    }
+    return { recent, movement, through };
   }
   /* The regular-season games still to decide, in week order (shared by the playoff odds and Playoff Scenarios, so the
      two never disagree on what is left): [{ w, mid, ms: [Sleeper matchup entry, entry] }]. Never Sleeper's current
@@ -17422,6 +17513,22 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       const record = allPlay?.records.get(String(rid));
       return record ? `<small class="st-all-play">${esc(recordText(record))} All-play</small>` : "";
     };
+    const trend = sleeper ? standingsTrends(d, rows, byDiv) : null;
+    const formHtml = rid => {
+      const games = trend?.recent.get(String(rid));
+      if (!games?.length) return "";
+      const label = { W: "Win", L: "Loss", T: "Tie" }, style = { W: "win", L: "loss", T: "tie" };
+      const summary = "Recent completed games, oldest to newest: " + games.map(g => "Week " + g.week + " " + label[g.result]).join(", ");
+      return '<span class="st-form" role="img" aria-label="' + esc(summary) + '" title="' + esc(summary) + '">' +
+        games.map(g => '<span aria-hidden="true" class="st-form-mark ' + style[g.result] + '">' + g.result + '</span>').join("") + '</span>';
+    };
+    const moveHtml = rid => {
+      const delta = trend?.movement.get(String(rid));
+      if (delta == null) return "";
+      const n = Math.abs(delta), dir = delta > 0 ? "up" : delta < 0 ? "down" : "";
+      const text = (dir ? "Moved " + dir + " " + n + " " + (n === 1 ? "spot" : "spots") : "No rank change") + " from Week " + (trend.through - 1) + " to Week " + trend.through;
+      return '<span class="st-move ' + dir + '" role="img" aria-label="' + esc(text) + '" title="' + esc(text) + '">' + (dir ? (delta > 0 ? "▲" : "▼") + n : "–") + '</span>';
+    };
     // Playoff Scenarios' proven statuses (Clinched … / Eliminated) beside each name; none while they're worked out
     const psB = psBase(d), psR = psB && psB.res, psRules = poRules(d);
     const psSt = rid => { if (!psR) return null; const i = psB.inp.teams.findIndex(t => String(t.id) === String(rid)); return i < 0 ? null : psStatusOf(psR.st[i], psRules); };
@@ -17432,8 +17539,8 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
                      : `<span class="bm bm-down" title="Standings ${ordinal(r.recRank)}, AM Power Rank ${ordinal(r.x.power)}: the record ranks ${-dlt} spot${dlt === -1 ? "" : "s"} better than the roster">+${-dlt} <small>record ahead</small></span>`;
     };
     const row = (r, rk) => `<tr class="st-row${r.t.mine ? " mine" : ""}" data-standing-team="${r.t.rosterId}" tabindex="0">
-          <td class="rk">${rk}</td>
-          <td><div class="pl-cell">${teamFace(r.t, "sm")}<div class="pl-text"><span class="pl-name">${esc(r.t.name)}${psTag(psSt(r.t.rosterId), " ps-row")}</span>${r.t.mine ? `<span class="owner mine">You</span>` : ""}<span class="st-sub">PF ${r.st.pf ? pts(r.st.pf) : "–"} · PA ${r.st.pa ? pts(r.st.pa) : "–"} · ${esc(streakText(r.st.streak))} · AM PR ${ordinal(r.x.power)}</span></div></div></td>
+          <td class="rk">${rk}${moveHtml(r.t.rosterId)}</td>
+          <td><div class="pl-cell">${teamFace(r.t, "sm")}<div class="pl-text"><span class="pl-name">${esc(r.t.name)}${psTag(psSt(r.t.rosterId), " ps-row")}</span>${r.t.mine ? `<span class="owner mine">You</span>` : ""}<span class="st-sub">PF ${r.st.pf ? pts(r.st.pf) : "–"} · PA ${r.st.pa ? pts(r.st.pa) : "–"} · ${esc(streakText(r.st.streak))} · AM PR ${ordinal(r.x.power)}</span>${formHtml(r.t.rosterId)}</div></div></td>
           <td class="st-mgr">${esc(r.t.manager)}</td>
           <td class="num">${esc(recordText(r.st) || "0-0")}${allPlayHtml(r.t.rosterId)}</td><td class="num">${r.st.pf ? pts(r.st.pf) : "–"}</td><td class="num">${r.st.pa ? pts(r.st.pa) : "–"}</td>
           <td class="num">${esc(streakText(r.st.streak))}</td><td class="num"><b>${ordinal(r.x.power)}</b></td><td class="num">${vs(r)}</td>${oddsCell(po, r.t.rosterId)}</tr>`;
@@ -17451,7 +17558,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     const psLegend = psR && psR.st.some((x, i) => psStatusOf(x, psRules)) ? `<p class="ps-legend st-legend"><span>Proven from every remaining result. Clinched:</span>${psTag("one")}${psRules.byes ? psTag("bye") : ""}${psRules.divs ? psTag("dv") + psTag("wc") : ""}${psTag("po")}<span>·</span>${psTag("out")}</p>` : "";
     const allPlayNote = allPlay?.through ? ` All-play compares your score against every other team that played each completed regular-season week (through Week ${allPlay.through}). It doesn't change your official record or playoff seeding.`
       : allPlay?.missing && LT.schedTried[d.league.league_id] && LT.schedLoading !== d.league.league_id ? " All-play is unavailable: some completed weekly scores are missing." : "";
-    return psStripHtml(d) + `<div class="st-top-row">${methodNote("standings", `Actual standings next to AM Power Rank (roster strength).${played ? "" : " No games are in the books yet."}`, `Actual standings next to AM Power Rank (roster strength). Difference: “roster ahead” when the roster ranks higher than the record so far, “record ahead” when the record ranks higher than the roster.${played ? "" : " No games are in the books yet."} Playoffs: ${poRule(divs, spots)}.${allPlayNote}`)}${toggle}</div>
+    return psStripHtml(d) + `<div class="st-top-row">${methodNote("standings", `Actual standings next to AM Power Rank (roster strength).${played ? "" : " No games are in the books yet."}`, `Actual standings next to AM Power Rank (roster strength). Difference: “roster ahead” when the roster ranks higher than the record so far, “record ahead” when the record ranks higher than the roster.${played ? "" : " No games are in the books yet."} Playoffs: ${poRule(divs, spots)}.${allPlayNote}${sleeper ? " Recent W/L/T shows up to five completed head-to-head matchups, oldest first. Arrows compare standings rank with the previous completed week in this view." : ""}`)}${toggle}</div>
       <div class="table-scroll"><table class="st-table">
         <thead><tr><th scope="col">${byDiv ? "Div" : "Rk"}</th><th scope="col">Team</th><th scope="col" class="st-mgr">Manager</th><th scope="col">Record</th><th scope="col">PF</th><th scope="col">PA</th><th scope="col">Streak</th><th scope="col">AM Power Rank</th><th scope="col">Difference</th><th scope="col" class="st-odds-h">Playoff odds ${infoIcon(oddsInfo, "How playoff odds work")}</th></tr></thead>
         <tbody>${body}</tbody>

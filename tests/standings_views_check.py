@@ -95,6 +95,15 @@ with sync_playwright() as pw:
               "settings": {"num_teams": 12, "playoff_week_start": 15, "playoff_teams": 6, "league_average_match": 1}}
     user_rows = [{"user_id": r["owner_id"], "display_name": f"Team {r['roster_id']}"} for r in rosters]
     def all_play_fixture(width, mode):
+        test_league, test_rosters = league, rosters
+        if mode == "trend":
+            test_league = {**league, "settings": {**league["settings"], "league_average_match": 0}}
+            test_rosters = []
+            for r in rosters:
+                rid = r["roster_id"]
+                wins = 1 if rid == 1 else 12 if rid == 2 else 13 if rid % 2 == 0 else 0
+                pts = 62 if rid == 1 else 25 if rid == 2 else 13 * rid
+                test_rosters.append({**r, "settings": {"wins": wins, "losses": 13 - wins, "ties": 0, "fpts": pts}})
         def api(route):
             path = route.request.url.split("/v1", 1)[-1].split("?")[0]
             data = []
@@ -102,13 +111,13 @@ with sync_playwright() as pw:
                 data = {"season": "2026", "league_season": "2026", "season_type": "regular",
                         "week": 1 if mode == "pre" else 14, "display_week": 1 if mode == "pre" else 14}
             if path.startswith("/user/") and "/leagues/" in path:
-                data = [league]
+                data = [test_league]
             elif path.startswith("/user/"):
                 data = {"user_id": "owner1", "username": "tester", "display_name": "tester"}
             elif path == "/league/" + league["league_id"]:
-                data = league
+                data = test_league
             elif path == "/league/" + league["league_id"] + "/rosters":
-                data = rosters
+                data = test_rosters
             elif path == "/league/" + league["league_id"] + "/users":
                 data = user_rows
             m = re.search(r"/matchups/(\d+)$", path)
@@ -123,6 +132,9 @@ with sync_playwright() as pw:
                         r["matchup_id"] = None
                 if mode == "missing" and week == 13:
                     data.pop()
+                if mode == "trend" and week == 13:
+                    data[0]["custom_points"] = 50
+                    data[1]["points"] = 1
             route.fulfill(status=200, content_type="application/json", body=dumps(data))
         ctx = br.new_context(viewport={"width": width, "height": 900}, **({"has_touch": True, "is_mobile": True} if width < 600 else {}))
         pg = ctx.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
@@ -139,27 +151,46 @@ with sync_playwright() as pw:
         pg.goto(f"http://127.0.0.1:{PORT}/#league")
         pg.click("[data-lsub='standings']")
         pg.wait_for_selector(".st-table .st-row")
-        if mode in ("normal", "edge"):
+        if mode in ("normal", "edge", "trend"):
             pg.wait_for_selector(".st-all-play")
+        if mode in ("normal", "edge", "trend"):
+            pg.wait_for_selector(".st-form")
+        if mode == "trend":
+            pg.wait_for_selector(".st-move")
         else:
             pg.wait_for_timeout(800)
         rows = pg.locator(".st-table .st-row").evaluate_all("""rows => rows.map(row => ({
             rid: +row.dataset.standingTeam, official: row.cells[3].firstChild.textContent,
             all: row.querySelector('.st-all-play')?.textContent || '',
+            form: row.querySelector('.st-form')?.textContent || '',
+            formLabel: row.querySelector('.st-form')?.getAttribute('aria-label') || '',
+            move: row.querySelector('.st-move')?.textContent || '',
+            moveLabel: row.querySelector('.st-move')?.getAttribute('aria-label') || '',
             fits: !row.querySelector('.st-all-play') || row.querySelector('.st-all-play').getBoundingClientRect().right <= innerWidth
         }))""")
-        check(f"All-play ({mode}, {width}px): official record and order stay put", rows[0]["rid"] == 1 and rows[0]["official"] == "12-1")
+        if mode != "trend":
+            check(f"All-play ({mode}, {width}px): official record and order stay put", rows[0]["rid"] == 1 and rows[0]["official"] == "12-1")
         ap = {r["rid"]: r["all"] for r in rows}
-        if mode == "normal":
+        rr = {r["rid"]: r for r in rows}
+        if mode == "trend":
+            check("Standings trends: rank changes compare weeks 12 and 13, not live week 14",
+                  rr[1]["move"] == "▲5" and rr[3]["move"] == "▼1" and rr[12]["move"] == "–" and "Week 12 to Week 13" in rr[1]["moveLabel"], str(rr))
+            check("Standings trends: latest five actual head-to-head results include score overrides",
+                  rr[1]["form"] == "LLLLW" and "Week 13 Win" in rr[1]["formLabel"] and rr[1]["official"] == "1-12", str(rr[1]))
+            check("Standings trends: 320px page still fits", pg.evaluate("document.documentElement.scrollWidth <= innerWidth"))
+        elif mode == "normal":
             check(f"All-play ({width}px): 13 completed weeks × 11 opponents, no Week 14", ap[1] == "0-143 All-play" and ap[12] == "143-0 All-play", str(ap))
             check(f"All-play ({width}px): fits in the standings", all(r["fits"] for r in rows) and pg.evaluate("document.documentElement.scrollWidth <= innerWidth"))
         elif mode == "edge":
             check("All-play: override ties, a legitimate zero counts, and fantasy byes do not", ap[2] == "13-127-1 All-play" and ap[1] == "0-141 All-play" and ap[12] == "132-0 All-play", str(ap))
+            check("Standings trends: known bye skipped, and stale or incompatible official records suppress arrows",
+                  rr[12]["form"] == "WWWWW" and "Week 13" not in rr[12]["formLabel"] and not any(r["move"] for r in rows))
         else:
             check(f"All-play ({mode}): no invented record", not any(ap.values()), str(ap))
+            check(f"Standings trends ({mode}): no unverified form or movement", not any(r["form"] or r["move"] for r in rows))
         check(f"All-play ({mode}, {width}px): no page errors", not errs, str(errs))
         ctx.close()
-    for mode, width in (("normal", 1440), ("normal", 320), ("edge", 390), ("missing", 390), ("pre", 390)):
+    for mode, width in (("normal", 1440), ("normal", 320), ("edge", 390), ("missing", 390), ("pre", 390), ("trend", 320)):
         all_play_fixture(width, mode)
     br.close()
 
