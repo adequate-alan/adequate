@@ -28,8 +28,8 @@ READ = """qs => Object.fromEntries(Object.entries(qs).map(([k, q]) => { const e 
     for (let y = Math.ceil(q.top) + 1; y < q.bottom - 1; y++) if (hit(y)) return true; return false; }).map(o => (o.id || o.className || o.tagName).toString().slice(0, 20));
   return [k, { w: Math.round(r.width * 10) / 10, h: Math.round(r.height * 10) / 10, span, steals, mid: hit(r.top + r.height / 2), before: getComputedStyle(e, '::before').content }]; }))"""
 
-def open_page(br, touch):
-    cx = br.new_context(viewport={"width": 390, "height": 844}, is_mobile=touch, has_touch=touch); pg = cx.new_page()
+def open_page(br, touch, width=390):
+    cx = br.new_context(viewport={"width": width, "height": 844}, is_mobile=touch, has_touch=touch); pg = cx.new_page()
     pg.route("https://api.sleeper.app/**", sleeper)
     pg.route(re.compile(r"https://(sleepercdn\.com|a\.espncdn\.com|fonts\.(googleapis|gstatic)\.com)/.*"), lambda r: r.abort())
     pg.add_init_script("if (!sessionStorage.getItem('t')) { sessionStorage.setItem('t', '1'); localStorage.clear(); }")
@@ -56,6 +56,28 @@ with sync_playwright() as pw:
         check(f"{k}: drawn the same size as with a mouse", abs(m["w"] - t["w"]) <= 0.6 and abs(m["h"] - t["h"]) <= 0.6, f"mouse {m['w']}x{m['h']} touch {t['w']}x{t['h']}")
         check(f"{k}: no hit margin with a mouse (desktop density unchanged)", m["before"] in ("none", "normal"), m["before"])
     check("nothing scrolls sideways on touch", touch.evaluate("document.documentElement.scrollWidth <= innerWidth"))
+    for width, pg in ((390, touch), (320, open_page(br, True, 320))):
+        fonts = pg.evaluate("""() => Object.fromEntries(['#rank-search', '#fa-search', '#search-A', '#sd-username', '#im-espn-json', '#mv-input'].map(q =>
+            [q, parseFloat(getComputedStyle(document.querySelector(q)).fontSize)]))""")
+        check(f"{width}px: search, number and paste fields use at least 16px without disabling zoom", all(n >= 16 for n in fonts.values()) and "user-scalable=no" not in pg.locator("meta[name=viewport]").get_attribute("content"), str(fonts))
+        pg.locator("#rank-body .pl-link[data-player]").first.click()
+        close_btn = pg.locator("dialog.pm[open] .pm-close")
+        close_btn.wait_for()
+        close_hit = close_btn.bounding_box()
+        check(f"{width}px: player details close has its own 44px target", close_hit["width"] >= 43.9 and close_hit["height"] >= 43.9)
+        close_btn.tap()
+        pg.wait_for_function("!document.querySelector('dialog.pm[open]')")
+        pg.click("#tab-trade")
+        pg.fill("#search-A", "allen")
+        pg.locator("#results-A button").first.click()
+        remove_btn = pg.locator("#roster-A .tc-pl .remove").first
+        remove_btn.wait_for()
+        remove_hit = remove_btn.bounding_box()
+        check(f"{width}px: Trade Calculator remove is 44px", remove_hit["width"] >= 43.9 and remove_hit["height"] >= 43.9)
+        remove_btn.tap()
+        remove_btn.wait_for(state="detached")
+        check(f"{width}px: trade and player controls fit without sideways scrolling", pg.evaluate("document.documentElement.scrollWidth <= innerWidth"))
+    check("desktop input font sizes are unchanged by the touch rule", mouse.evaluate("parseFloat(getComputedStyle(document.querySelector('#rank-search')).fontSize) < 16"))
     br.close()
 
 print(f"\n{len(failures)} failure(s)")

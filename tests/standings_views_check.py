@@ -173,6 +173,9 @@ with sync_playwright() as pw:
         ap = {r["rid"]: r["all"] for r in rows}
         rr = {r["rid"]: r for r in rows}
         if mode == "trend":
+            marks = pg.locator(".st-row[data-standing-team='1'] .st-form-mark").evaluate_all("""marks => marks.map(e => [e.textContent, getComputedStyle(e).backgroundColor, getComputedStyle(e).boxShadow])""")
+            check("Standings trends: loss markers are hollow and retain their letters while the win has a filled background",
+                  len(marks) == 5 and all(m[0] == "L" and m[1] == "rgba(0, 0, 0, 0)" and m[2] != "none" for m in marks[:4]) and marks[4][0] == "W" and marks[4][1] != "rgba(0, 0, 0, 0)", str(marks))
             check("Standings trends: rank changes compare weeks 12 and 13, not live week 14",
                   rr[1]["move"] == "▲5" and rr[3]["move"] == "▼1" and rr[12]["move"] == "–" and "Week 12 to Week 13" in rr[1]["moveLabel"], str(rr))
             check("Standings trends: latest five actual head-to-head results include score overrides",
