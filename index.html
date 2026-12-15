@@ -3372,7 +3372,8 @@ td.ro-num:last-child, th.ro-num:last-child { padding-right: 14px; }
 .st-form-mark.win, .st-move.up { color: var(--odds-1-text); }
 .st-form-mark.loss, .st-move.down { color: var(--danger-text); }
 .st-form-mark.win { background: color-mix(in srgb, var(--odds-1) 20%, var(--surface)); }
-.st-form-mark.loss { background: color-mix(in srgb, var(--danger-text) 16%, var(--surface)); }
+.st-form-mark.loss { background: transparent; box-shadow: inset 0 0 0 1px currentColor; }
+.st-form-mark.tie { border-radius: 3px; }
 .st-move { display: block; color: var(--muted); font-size: 0.65rem; font-weight: 700; white-space: nowrap; margin-top: 3px; }
 .st-table tbody td { padding-block: 10px; }
 .st-row { cursor: pointer; }
@@ -5952,6 +5953,13 @@ html:not(.booted) #main { min-height: 100vh; }
    (tests/tab_switch_check.py, BROWSER=webkit|firefox). */
 @supports (content-visibility: hidden) {   /* without it (Safari before 18) the panel stays display: none, as before */
   #panel-rankings[hidden] { display: block !important; content-visibility: hidden; contain-intrinsic-size: 0 0; height: 0; margin: 0 !important; padding: 0 !important; border: 0 !important; overflow: hidden; }
+}
+/* Phone fields stay readable without suppressing Safari's user-controlled zoom. Keep hit targets
+   inside their own grid/header space instead of stretching a hit margin over neighbouring controls. */
+@media (max-width: 760px) and (any-pointer: coarse) {
+  input:is(:not([type]), [type="text"], [type="search"], [type="number"], [type="email"], [type="tel"], [type="url"], [type="password"]):not([readonly]), textarea:not([readonly]) { font-size: max(16px, 1rem); }
+  .tc-pl > .remove { width: 44px; height: 44px; }
+  dialog.pm .pm-close { width: 44px; height: 44px; top: 8px; right: 8px; }
 }
 html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
 </style>
