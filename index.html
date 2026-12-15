@@ -5957,7 +5957,8 @@ html:not(.booted) #main { min-height: 100vh; }
 /* Phone fields stay readable without suppressing Safari's user-controlled zoom. Keep hit targets
    inside their own grid/header space instead of stretching a hit margin over neighbouring controls. */
 @media (max-width: 760px) and (any-pointer: coarse) {
-  input:is(:not([type]), [type="text"], [type="search"], [type="number"], [type="email"], [type="tel"], [type="url"], [type="password"]):not([readonly]), textarea:not([readonly]) { font-size: max(16px, 1rem); }
+  input:is(:not([type]), [type="text"], [type="search"], [type="number"], [type="email"], [type="tel"], [type="url"], [type="password"]):not([readonly]), textarea:not([readonly]),
+  .side.has-team .picker input.search:not([readonly]), dialog.signin input#sd-username:not([readonly]) { font-size: max(16px, 1rem); }
   .tc-pl > .remove { width: 44px; height: 44px; }
   dialog.pm .pm-close { width: 44px; height: 44px; top: 8px; right: 8px; }
 }
