@@ -214,8 +214,10 @@ with sync_playwright() as p:
     # an arrow on the RB tab
     pg.click('.chip-btn[data-pos="RB"]') if pg.locator('.chip-btn[data-pos="RB"]').count() else pg.evaluate("() => [...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'RB').click()")
     pg.wait_for_timeout(400)
-    rbs = POS(pg, "RB"); row = pg.locator(f'#rank-body tr.player[data-id="{rbs[9][0]}"]'); row.hover(); row.locator(".arrow[data-dir='-1']").click(); pg.wait_for_timeout(500)
-    ok(POS(pg, "RB")[8][0] == rbs[9][0], f"The ▲ arrow moves {rbs[9][2]} RB10 → RB9 on SF")
+    # an RB with the RB above him in his own tier: at a tier boundary the first press changes his tier, not his spot (§10 Editor, Dec 9)
+    rbs = POS(pg, "RB"); k = next(i for i in range(9, len(rbs)) if rbs[i][5] == rbs[i - 1][5])
+    row = pg.locator(f'#rank-body tr.player[data-id="{rbs[k][0]}"]'); row.hover(); row.locator(".arrow[data-dir='-1']").click(); pg.wait_for_timeout(500)
+    ok(POS(pg, "RB")[k - 1][0] == rbs[k][0], f"The ▲ arrow moves {rbs[k][2]} RB{k + 1} → RB{k} on SF")
     pg.evaluate("() => SPM.edit.cancel()"); pg.wait_for_timeout(400)
     # Move to rank through the popover: the last ranked QB to QB25 (Alan's Carson Beck example)
     pg.evaluate("() => [...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'QB').click()"); pg.wait_for_timeout(400)

@@ -57,7 +57,11 @@ with sync_playwright() as p:
             b = pg.query_selector(f'[data-lsub="{sub}"]')
             if b: b.click(); pg.wait_for_timeout(2500); add(sub)
         pg.evaluate("() => document.getElementById('tab-rankings').click()"); pg.wait_for_timeout(500)
-        for i in range(0, 40, 3):
+        # every third row of the top 40, then on down the board until both matchup grades were seen: which players have a
+        # Favorable or Tough matchup depends on this week's board order and schedule (Week 15: none of the sampled 14 was Favorable)
+        want = [s for s, w in NEED.items() if "drawer" in w]
+        for n, i in enumerate(list(range(0, 40, 3)) + [j for j in range(1, 120) if j >= 40 or j % 3]):
+            if n >= 14 and all("drawer" in res.get(s, {}) for s in want): break
             pg.evaluate("i => document.querySelectorAll('#rank-body tr.player .pl-name')[i].click()", i); pg.wait_for_timeout(700); add("drawer")
             pg.keyboard.press("Escape"); pg.wait_for_timeout(200)
         for sel, where in NEED.items():

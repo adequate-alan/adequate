@@ -169,15 +169,20 @@ with sync_playwright() as p:
         ok(state(pub) == state(final) and unsaved() == "All saved", f"{L}: a reload shows the published board, nothing pending ({unsaved()!r})")
 
         # 6. a typed value that can't be kept is said out loud
-        P = by_sid(pub); xr = P[X["sid"]]; up = next(r for r in pub if r["rank"] == xr["rank"] - 1)
-        m = next(r for r in pub if r["rank"] > xr["rank"] + 4 and r["pos"] != xr["pos"] and not tag(r) and r["value"] > 0)
-        edit("setValue", X["id"], up["value"] - 1)
-        ok(cur(X["sid"])["value"] == up["value"] - 1, f"{L}: typed one point under {up['name']} ({up['value'] - 1})")
-        edit("moveOverall", m["id"], xr["rank"]); t6 = toast(); c6 = by_sid(board())
+        # the typed player is X unless the steps above left him exactly one point under the player ahead (typing that same value
+        # again is no edit, and an untyped value may be nudged; Week 15's board did that): then the next player with room to type
+        P = by_sid(pub); R = {r["rank"]: r for r in pub}
+        x6 = next(r for r in [P[X["sid"]]] + sorted(pub, key=lambda r: r["rank"]) if r["rank"] > 1 and not tag(r) and r["value"] > 600
+                  and not tag(R[r["rank"] - 1]) and R[r["rank"] - 1]["value"] - r["value"] >= 2 and r["rank"] >= P[X["sid"]]["rank"])
+        X6 = x6; up = R[x6["rank"] - 1]; xr = P[X["sid"]]
+        m = next(r for r in pub if r["rank"] > x6["rank"] + 4 and r["pos"] != x6["pos"] and not tag(r) and r["value"] > 0)
+        edit("setValue", X6["id"], up["value"] - 1)
+        ok(cur(X6["sid"])["value"] == up["value"] - 1, f"{L}: typed one point under {up['name']} ({up['value'] - 1})")
+        edit("moveOverall", m["id"], x6["rank"]); t6 = toast(); c6 = by_sid(board())
         # Dec 7 (Alan): no whole number left makes room by nudging the nearest untyped values; a typed value is never nudged
-        ok(c6[m["sid"]]["rank"] == xr["rank"] and c6[X["sid"]]["value"] == up["value"] - 1 and c6[up["sid"]]["value"] > up["value"],
+        ok(c6[m["sid"]]["rank"] == x6["rank"] and c6[X6["sid"]]["value"] == up["value"] - 1 and c6[up["sid"]]["value"] > up["value"],
            f"{L}: {m['name']} moved between them: no whole number left, the typed {up['value'] - 1:,} stays and {up['name']} steps {up['value']:,} → {c6[up['sid']]['value']:,}")
-        ok("Made room for " + m["name"] in t6 and up["name"] in t6 and X["name"] not in t6.split(":", 1)[-1], f"{L}: …and the notice names the nudge ({t6[-110:]!r})")
+        ok("Made room for " + m["name"] in t6 and up["name"] in t6 and X6["name"] not in t6.split(":", 1)[-1], f"{L}: …and the notice names the nudge ({t6[-110:]!r})")
         vals = [r["value"] for r in board()]
         ok(all(a > b or (a == 0 and b == 0) for a, b in zip(vals, vals[1:])), f"{L}: values still run strictly down the board")
         pg.click("#eb-cancel"); pg.wait_for_timeout(500)

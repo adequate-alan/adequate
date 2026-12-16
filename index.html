@@ -90,285 +90,287 @@ const SITE = {
 const RANKINGS_CSV = `
 player,pos,team,rank,pos_rank,tier,value,proj_ppg,games,proj_score,sleeper_id,source,tier_name,price_tier
 Jahmyr Gibbs,RB,DET,1,1,1,10000,24.44,12,22.52,9221,manual,Elite RB1,
-Brock Bowers,TE,LV,6,1,1,8412,20.03,9,18.20,11604,manual,Elite TE1,1
-Josh Allen,QB,BUF,8,1,1,8336,20.22,13,19.25,4984,manual,Elite QB1,1
-Jaxon Smith-Njigba,WR,SEA,2,1,1,9287,20.34,13,19.10,9488,manual,High WR1,
-CeeDee Lamb,WR,DAL,3,2,1,8821,19.85,13,18.67,6786,manual,High WR1,
-Christian McCaffrey,RB,SF,4,2,2,8671,19.46,13,18.33,4034,manual,High RB1,
-Kenneth Walker III,RB,KC,5,3,2,8434,18.64,10,17.37,8151,manual,High RB1,
-Ja'Marr Chase,WR,CIN,7,3,1,8378,19.33,13,18.16,7564,manual,High WR1,
-Trey Mcbride,TE,ARI,9,2,1,8315,21.23,13,19.83,8130,manual,Elite TE1,1
-Amon-Ra St. Brown,WR,DET,10,4,2,7402,18.33,13,17.35,7547,manual,WR1,
-Bijan Robinson,RB,ATL,11,4,3,7224,19.03,13,17.96,9509,manual,RB1,
+Jaxon Smith-Njigba,WR,SEA,2,1,1,9287,20.34,13,19.10,9488,manual,Elite WR1,
+CeeDee Lamb,WR,DAL,3,2,2,8583,19.85,13,18.67,6786,manual,High WR1,
+Ja'Marr Chase,WR,CIN,4,3,2,8519,19.33,13,18.16,7564,manual,High WR1,
+Brock Bowers,TE,LV,5,1,1,8412,20.03,9,18.20,11604,manual,Elite TE1,1
+Josh Allen,QB,BUF,6,1,1,8336,20.22,13,19.25,4984,manual,Elite QB1,1
+Trey Mcbride,TE,ARI,7,2,2,8315,21.23,13,19.83,8130,manual,Elite TE1,1
+Christian McCaffrey,RB,SF,8,2,2,8166,19.46,13,18.33,4034,manual,High RB1,
+Kenneth Walker III,RB,KC,9,3,2,8084,18.64,10,17.37,8151,manual,High RB1,
+Chuba Hubbard,RB,CAR,10,4,2,8003,18.42,13,17.43,7594,manual,High RB1,
+Amon-Ra St. Brown,WR,DET,11,4,3,7436,18.33,13,17.35,7547,manual,WR1,
 Joe Burrow,QB,CIN,12,2,1,7147,20.19,13,19.23,6770,manual,Elite QB1,2
-James Cook III,RB,BUF,13,5,3,6974,18.10,13,17.15,8138,manual,RB1,
-Justin Jefferson,WR,MIN,14,5,2,6885,15.49,12,14.81,6794,manual,WR1,
+Bijan Robinson,RB,ATL,13,5,3,6934,19.03,13,17.96,9509,manual,RB1,
+Justin Jefferson,WR,MIN,14,5,3,6927,15.49,12,14.81,6794,manual,WR1,
 Brock Purdy,QB,SF,15,3,2,6831,19.80,12,18.82,8183,manual,High QB1,2
-Chuba Hubbard,RB,CAR,16,6,3,6733,18.42,13,17.43,7594,manual,RB1,
+James Cook III,RB,BUF,16,6,3,6771,18.10,13,17.15,8138,manual,RB1,
 Dak Prescott,QB,DAL,17,4,3,6529,18.69,13,17.93,3294,manual,QB1,2
-Bucky Irving,RB,TB,18,7,3,6500,17.86,13,16.95,11584,manual,RB1,
-Christian Watson,WR,GB,19,6,3,6298,14.11,13,13.68,8167,manual,Low WR1,
-George Kittle,TE,SF,20,3,2,6281,15.11,13,14.52,4217,manual,High TE1,2
-Matthew Golden,WR,GB,21,7,3,6193,12.66,13,12.44,12501,manual,Low WR1,
-DeVonta Smith,WR,PHI,22,8,3,6090,13.56,8,13.05,7525,manual,Low WR1,
-Caleb Williams,QB,CHI,23,5,3,6021,17.54,10,16.78,11560,manual,QB1,3
-C.J. Stroud,QB,HOU,24,6,3,5811,17.62,13,17.01,9758,manual,QB1,3
-Patrick Mahomes II,QB,KC,25,7,3,5607,17.58,13,16.97,4046,manual,QB1,3
-Jordan Love,QB,GB,26,8,3,5411,17.46,13,16.87,6804,manual,QB1,3
-Javonte Williams,RB,DAL,27,8,4,5318,15.97,13,15.31,7588,manual,Low RB1,
-Trevor Lawrence,QB,JAX,28,9,3,5222,17.38,13,16.79,7523,manual,QB1,3
-Tee Higgins,WR,CIN,29,9,4,5080,13.64,11,13.23,6801,manual,High WR2,
-Jonah Coleman,RB,DEN,30,9,4,5046,14.71,9,14.01,13345,manual,Low RB1,
-Jared Goff,QB,DET,31,10,3,5039,17.53,13,16.93,3163,manual,QB1,3
-George Pickens,WR,DAL,32,10,4,4963,15.52,12,14.88,8137,manual,High WR2,
-Nico Collins,WR,HOU,33,11,4,4850,14.42,11,13.89,7569,manual,High WR2,
-Jonathan Taylor,RB,IND,34,10,4,4787,17.79,13,16.89,6813,manual,Low RB1,
-Drake London,WR,ATL,35,12,4,4738,15.57,13,14.96,8112,manual,High WR2,
-Zay Flowers,WR,BAL,36,13,4,4630,14.36,12,13.88,9997,manual,High WR2,
-Isaiah Likely,TE,NYG,37,4,3,4585,16.04,13,15.32,8131,manual,TE1,3
-Malik Nabers,WR,NYG,38,14,4,4523,14.81,13,14.30,11632,manual,High WR2,
-Cam Ward,QB,TEN,39,11,4,4484,14.54,13,14.33,12522,manual,Low QB1,4
-Harold Fannin Jr.,TE,CLE,40,5,4,4448,13.63,13,13.24,12506,manual,TE1,3
-Kirk Cousins,QB,MIN,41,12,4,4439,15.73,14,15.39,1166,manual,Low QB1,4
-Carnell Tate,WR,TEN,42,15,4,4420,13.93,11,13.48,13279,manual,High WR2,
-Bryce Young,QB,CAR,43,13,4,4395,15.77,13,15.40,9228,manual,Low QB1,4
-Blake Corum,RB,LAR,44,11,5,4391,11.27,13,11.24,11586,manual,High RB2,
-D'Andre Swift,RB,CHI,45,12,5,4246,15.46,12,14.83,6790,manual,High RB2,
-Ashton Jeanty,RB,LV,46,13,6,3678,15.16,13,14.61,12527,manual,RB2,
-Jayden Daniels,QB,WAS,47,14,4,3633,16.34,11,15.77,11566,manual,Low QB1,5
-Tony Pollard,RB,TEN,48,14,6,3606,15.10,13,14.56,5967,manual,RB2,
-Fernando Mendoza,QB,LV,49,15,5,3564,15.13,5,14.43,13269,manual,Shaky Plays,5
-Josh Jacobs,RB,GB,50,15,6,3535,16.36,5,14.65,5850,manual,RB2,
-Bo Nix,QB,DEN,51,16,5,3496,15.66,13,15.30,11563,manual,Shaky Plays,5
-Derrick Henry,RB,BAL,52,16,6,3466,15.20,13,14.64,3198,manual,RB2,
-Parker Washington,WR,JAX,53,16,5,3428,13.48,10,13.07,9487,manual,WR2,
-Tetairoa McMillan,WR,CAR,54,17,5,3369,13.47,13,13.15,12526,manual,WR2,
-Mike Evans,WR,SF,55,18,5,3311,12.40,10,12.15,2216,manual,WR2,
-Chris Olave,WR,NO,56,19,5,3254,16.05,13,15.38,8144,manual,WR2,
-Luther Burden III,WR,CHI,57,20,5,3198,11.32,13,11.28,12519,manual,WR2,
-Travis Kelce,TE,KC,58,6,5,3054,14.08,13,13.61,1466,manual,Mid TE1,4
-Sam LaPorta,TE,DET,59,7,5,3046,12.08,13,11.89,10859,manual,Mid TE1,4
-T.J. Hockenson,TE,MIN,60,8,5,3038,13.94,12,13.44,5844,manual,Mid TE1,4
-Bhaysul Tuten,RB,JAX,61,17,7,2796,12.29,11,12.10,12490,manual,Low RB2,
-Tyler Warren,TE,IND,62,9,6,2769,13.10,11,12.73,12518,manual,Low TE1/ High TE2,5
-Matthew Stafford,QB,LAR,63,17,5,2720,16.34,13,15.90,421,manual,Shaky Plays,6
-Rome Odunze,WR,CHI,64,21,6,2665,11.92,13,11.80,11620,manual,Low WR2,
-Zach Charbonnet,RB,SEA,65,18,7,2656,12.95,6,12.47,9753,manual,Low RB2,
-Baker Mayfield,QB,TB,66,18,5,2600,15.10,10,14.75,4892,manual,Shaky Plays,6
-Anthony Richardson,QB,IND,67,19,5,2542,19.31,4,16.41,9229,manual,,6
-Jameson Williams,WR,DET,68,22,6,2538,11.80,13,11.69,8148,manual,Low WR2,
-Dalton Kincaid,TE,BUF,69,10,6,2529,10.82,12,10.80,10236,manual,Low TE1/ High TE2,5
-Tucker Kraft,TE,GB,280,43,99,0,11.84,13,11.67,9484,manual,Out for season,
-Jaylen Warren,RB,PIT,70,19,7,2521,13.61,13,13.27,8228,manual,Low RB2,
-J.J. McCarthy,QB,NYG,71,20,5,2486,13.67,9,13.52,11565,manual,,6
-Garrett Wilson,WR,NYJ,72,23,6,2417,13.34,12,13.01,8146,manual,Low WR2,
-Rhamondre Stevenson,RB,NE,73,20,7,2396,12.37,13,12.19,7611,manual,Low RB2,
-Joe Milton III,QB,PHI,74,21,5,2376,13.01,5,13.00,11557,manual,Shaky Plays,6
-DJ Moore,WR,BUF,75,24,6,2303,11.59,11,11.49,4983,manual,Low WR2,
-Saquon Barkley,RB,PHI,76,21,7,2277,9.92,11,10.11,4866,manual,Low RB2,
-Sam Darnold,QB,SEA,77,22,5,2272,14.91,10,14.56,4943,manual,Shaky Plays,6
-Shedeur Sanders,QB,CLE,78,23,5,2172,15.14,6,14.35,12524,manual,,6
-Breece Hall,RB,NYJ,79,22,7,2163,12.97,8,12.58,8155,manual,Low RB2,
-Justin Herbert,QB,LAC,80,24,5,2076,14.47,12,14.26,6797,manual,Shaky Plays,6
-Omarion Hampton,RB,LAC,82,23,7,2054,11.56,13,11.48,12507,manual,Low RB2,
-Kyren Williams,RB,LAR,83,24,7,1952,13.89,13,13.51,8150,manual,Low RB2,
-Geno Smith,QB,NYJ,81,25,5,2070,13.38,13,13.32,1373,manual,Shaky Plays,6
-Michael Penix Jr.,QB,ATL,85,27,7,1818,13.66,10,13.54,11559,manual,Shaky Plays,7
-Ladd McConkey,WR,LAC,86,25,7,1814,10.37,10,10.48,11635,manual,WR3,
-Brenton Strange,TE,JAX,87,11,7,1779,9.09,12,9.32,9480,manual,TE2,6
-KC Concepcion Jr.,WR,CLE,88,26,7,1773,12.25,13,12.07,13298,manual,WR3,
-Kyle Pitts Sr.,TE,ATL,89,12,7,1739,10.95,13,10.91,7553,manual,TE2,6
-Chase Brown,RB,CIN,90,25,8,1736,13.94,13,13.55,9224,manual,RB3/Flex,
-Stefon Diggs,WR,WAS,91,27,7,1732,11.28,12,11.24,2449,manual,WR3,
-Chig Okonkwo,TE,WAS,92,13,7,1700,9.96,11,10.07,8210,manual,TE2,6
-Rashee Rice,WR,KC,93,28,7,1693,13.43,10,13.03,10229,manual,WR3,
-Quinshon Judkins,RB,CLE,94,26,8,1666,11.56,11,11.48,12512,manual,RB3/Flex,
-Tyler Shough,QB,NO,95,28,7,1664,16.46,11,15.93,12545,manual,Shaky Plays,7
-Colston Loveland,TE,CHI,96,14,7,1663,12.80,11,12.45,12517,manual,TE2,6
-Josh Downs,WR,KC,97,29,7,1654,9.44,14,9.63,9500,manual,WR3,
-Emeka Egbuka,WR,TB,98,30,7,1617,11.96,11,11.82,12514,manual,WR3,
-Cam Skattebo,RB,NYG,99,27,8,1599,12.96,10,12.63,12481,manual,RB3/Flex,
-Jakobi Meyers,WR,JAX,100,31,7,1580,12.67,13,12.45,5947,manual,WR3,
-Jalen Coker,WR,CAR,101,32,7,1544,9.69,12,9.88,11646,manual,WR3,
-Ollie Gordon II,RB,MIA,102,28,8,1534,10.37,11,10.46,12495,manual,RB3/Flex,
-Jeremiyah Love,RB,ARI,103,29,9,1290,12.03,6,11.75,13287,manual,Low RB3/Flex,
-Kyle Monangai,RB,CHI,104,30,9,1229,10.90,8,10.92,12534,manual,Low RB3/Flex,
-Emmet Johnson,RB,KC,105,31,9,1172,9.36,13,9.58,13337,manual,Low RB3/Flex,
-Malik Willis,QB,MIA,106,29,7,1169,12.41,8,12.53,8161,manual,Shaky Plays,7
-Jacoby Brissett,QB,BAL,84,26,6,1914,15.51,12,15.15,3257,manual,Shaky Plays,6
-Travis Ettienne Jr.,RB,NO,107,32,9,1117,12.13,8,11.90,7543,manual,Low RB3/Flex,
-Carson Beck,QB,ARI,108,30,7,1071,9.54,1,11.84,13272,manual,Shaky Plays,7
-Jacorey Croskey-Merritt,RB,WAS,109,33,9,1065,10.69,9,10.74,12533,manual,Low RB3/Flex,
-Davante Adams,WR,LAR,110,33,8,1014,14.58,6,13.69,2133,manual,Low WR3,
-Jordyn Tyson,WR,NO,111,34,8,992,9.23,6,9.67,13281,manual,Low WR3,
-Jaylen Waddle,WR,DEN,112,35,8,971,9.64,13,9.82,7526,manual,Low WR3,
-Deebo Samuel SR.,WR,SF,113,36,8,951,11.67,9,11.55,5872,manual,Low WR3,
-DK Metcalf,WR,PIT,114,37,8,930,10.81,13,10.84,5846,manual,Low WR3,
-Caleb Douglas,WR,MIA,115,38,8,911,11.11,10,11.09,13296,manual,Low WR3,
-Denzel Boston,WR,CLE,116,39,8,891,9.16,12,9.43,13346,manual,Low WR3,
-Keenan Allen,WR,SF,117,40,8,872,9.63,13,9.81,1479,manual,Low WR3,
-Aaron Jones Sr.,RB,MIN,118,34,10,735,11.17,13,11.15,4199,manual,Flex depth,
-Braelon Allen,RB,NYJ,119,35,10,696,10.21,13,10.32,11576,manual,Flex depth,
-David Montgomery,RB,HOU,279,78,99,0,11.06,8,11.05,5892,manual,Out for season,
-RJ Harvey,RB,DEN,120,36,10,623,10.04,8,10.23,12489,manual,Flex depth,
-Jordan Mason,RB,MIN,121,37,10,589,8.52,9,8.97,8408,manual,Flex depth,
-Hunter Henry,TE,NE,122,15,8,579,10.47,13,10.50,3214,manual,Low TE2,7
-Tyler Allgeier,RB,ARI,123,38,10,558,10.46,13,10.53,8132,manual,Flex depth,
-Rico Dowdle,RB,PIT,124,39,10,528,9.73,10,9.96,7021,manual,Flex depth,
-Dallas Goedert,TE,PHI,125,16,8,492,10.64,9,10.64,5022,manual,Low TE2,7
-Khalil Shakir,WR,BUF,126,41,9,477,10.74,13,10.77,8134,manual,Flex Play,
-Pat Bryant,WR,DEN,127,42,9,462,8.74,9,9.17,12492,manual,Flex Play,
-Makai Lemon,WR,PHI,128,43,9,447,8.42,13,8.77,13294,manual,Flex Play,
-Josh Cameron,WR,JAX,129,44,9,432,6.48,13,7.08,13394,manual,Flex Play,
-Jordan Addison,WR,MIN,130,45,9,420,8.80,9,9.20,9756,manual,Flex Play,
-Pat Freiermuth,TE,PIT,131,17,8,418,9.59,13,9.74,7600,manual,Low TE2,7
-Adonai Mitchell,WR,NYJ,132,46,9,405,8.33,9,8.81,11625,manual,Flex Play,
-Sione Vaki,RB,DET,133,40,11,399,3.63,13,4.62,11729,manual,Bench/Handcuff,
-Omar Cooper Jr.,WR,NYJ,134,47,9,392,11.79,5,11.54,13276,manual,Flex Play,
-Justice Hill,RB,BAL,135,41,11,390,7.63,13,8.08,5995,manual,Bench/Handcuff,
-Samaje Perine,RB,CIN,136,42,11,381,6.75,13,7.31,4147,manual,Bench/Handcuff,
-Woody Marks,RB,HOU,137,43,11,372,10.22,12,10.33,12474,manual,Bench/Handcuff,
-Dylan Sampson,RB,CLE,138,44,11,364,7.94,8,8.55,12469,manual,Bench/Handcuff,
-Kaelon Black,RB,SF,139,45,11,356,5.73,13,6.43,13414,manual,Bench/Handcuff,
-Dalton Schultz,TE,HOU,140,18,8,355,9.91,13,10.01,5001,manual,Low TE2,7
-Tyrone Tracy Jr.,RB,NYG,141,46,11,347,5.31,8,6.45,11655,manual,Bench/Handcuff,
-Audric Estime,RB,NO,142,47,11,339,6.51,6,7.63,11579,manual,Bench/Handcuff,
-Mike Washington Jr.,RB,LV,143,48,11,332,5.51,13,6.25,13305,manual,Bench/Handcuff,
-Devin Singletary,RB,NYG,144,49,11,324,5.74,10,6.62,6130,manual,Bench/Handcuff,
-Chris Rodriguez,RB,JAX,145,50,12,307,6.19,12,6.88,10219,manual,Deep bench,
-Tank Dell,WR,HOU,146,48,10,305,7.69,7,8.43,9502,manual,Shaky Flex,
-Mike Gesicki,TE,CIN,147,19,8,302,8.00,12,8.39,4993,manual,Low TE2,7
-Kenny Gainwell,RB,TB,148,51,12,298,8.20,11,8.63,7567,manual,Deep bench,
-Konata Mumpfield,WR,LAR,149,49,10,294,5.50,12,6.32,12718,manual,Shaky Flex,
-Malachi Fields,WR,NYG,150,50,10,284,8.07,13,8.47,13285,manual,Shaky Flex,
-Germie Bernard,WR,PIT,151,51,10,274,9.16,12,9.42,13274,manual,Shaky Flex,
-Antonio Williams,WR,WAS,152,52,11,262,9.00,11,9.31,13301,manual,Bench,
-Ryan Flournoy,WR,DAL,153,53,11,259,8.43,12,8.79,11783,manual,Bench,
-Harrison Wallace III,WR,ARI,154,54,11,257,9.96,4,10.34,13670,manual,Bench,
-Michael Mayer,TE,LV,155,20,8,256,9.92,13,10.02,9482,manual,Low TE2,7
-Elic Ayomanor,WR,TEN,156,55,11,254,7.24,13,7.74,12499,manual,Bench,
-Tre Tucker,WR,LV,157,56,11,252,9.99,13,10.13,10213,manual,Bench,
-Devaughn Vele,WR,NO,158,57,11,249,9.26,13,9.49,11834,manual,Bench,
-Marvin Harrison Jr.,WR,HOU,159,58,11,247,8.33,10,8.79,11628,manual,Bench,
-Xavier Hutchinson,WR,HOU,160,59,11,245,8.11,13,8.50,10218,manual,Bench,
-Brandon Aiyuk,WR,WAS,161,60,11,242,,,,6803,manual,Bench,
-Chimere Dike,WR,TEN,162,61,12,235,6.25,11,6.98,12540,manual,Deep bench,
-Will Shipley,RB,PHI,163,52,12,232,3.81,9,5.19,11577,manual,Deep bench,
-Alvin Kamara,RB,NO,164,53,12,231,7.93,12,8.37,4035,manual,Deep bench,
-Brian Thomas Jr.,WR,JAX,165,62,12,230,6.69,12,7.32,11631,manual,Deep bench,
-Mark Andrews,TE,BAL,166,21,8,229,9.07,13,9.28,5012,manual,Low TE2,7
-Mason Rudolph,QB,PIT,167,31,7,228,9.71,6,10.91,4972,manual,Shaky Plays,7
-Jameis Winston,QB,NYG,170,34,8,225,14.90,12,14.43,2306,manual,Dead,8
-AJ Barner,TE,SEA,171,22,8,223,9.04,13,9.26,11603,manual,Low TE2,7
-Rachaad White,RB,WAS,172,54,12,222,6.47,12,7.12,8136,manual,Deep bench,
-Darren Waller,TE,CAR,173,23,8,220,8.71,12,8.99,2505,manual,Low TE2,7
-Tyler Higbee,TE,LAR,174,24,8,218,8.93,12,9.18,3271,manual,Low TE2,7
-Greg Dulcich,TE,MIA,175,25,9,217,9.34,12,9.53,8172,manual,Low TE2,7
-Sam Roush,TE,CHI,176,26,9,215,3.63,10,4.81,13322,manual,Low TE2,7
-Marcus Mariota,QB,WAS,177,35,8,201,14.99,5,14.15,2307,manual,Dead,8
-Kyler Murray,QB,MIN,178,36,8,200,14.49,6,14.07,5849,manual,Dead,8
-Ted Hurst,WR,TB,179,63,12,183,7.77,12,8.23,13317,manual,Deep bench,
-DeMario Douglas,WR,NE,180,64,12,182,7.30,13,7.79,9501,manual,Deep bench,
-Seth McGowan,RB,IND,181,55,12,166,4.38,11,5.40,13424,manual,Deep bench,
-Jalon Daniels,QB,TB,183,38,8,155,13.44,5,13.27,13425,manual,Dead,8
-A.J. Brown,WR,NE,184,65,12,151,12.18,4,11.73,5859,manual,Deep bench,
-Rashod Batemen,WR,BAL,185,66,12,148,5.52,12,6.33,7571,manual,Deep bench,
-Malik Washington,WR,MIA,186,67,12,141,8.02,11,8.48,11610,manual,Deep bench,
-Courtland Sutton,WR,DEN,187,68,12,139,9.48,12,9.70,5045,manual,Deep bench,
-Ja'Kobi Lane,WR,BAL,188,69,12,138,7.57,7,8.34,13293,manual,Deep bench,
-Tre Harris,WR,LAC,189,70,12,137,6.63,11,7.32,12509,manual,Deep bench,
-Wan'Dale Robinson,WR,TEN,190,71,12,135,10.69,9,10.74,8126,manual,Deep bench,
-Mack Hollins,WR,NE,191,72,12,134,8.53,9,9.00,4177,manual,Deep bench,
-Alec Pierce,WR,IND,192,73,12,133,8.97,2,9.99,8142,manual,Deep bench,
-Xavier Worthy,WR,KC,193,74,12,132,7.79,13,8.21,11624,manual,Deep bench,
-Chris Godwin Jr.,WR,TB,194,75,12,131,8.55,12,8.91,4037,manual,Deep bench,
-Travis Hunter,WR,JAX,195,76,12,130,,,,12530,manual,Deep bench,
-Jaylin Noel,WR,HOU,196,77,12,129,6.00,7,7.12,12536,manual,Deep bench,
-Keon Coleman,WR,BUF,197,78,12,128,6.80,12,7.40,11637,manual,Deep bench,
-Dontayvion Wicks,WR,PHI,198,79,12,127,7.79,6,8.59,9486,manual,Deep bench,
-Romeo Doubs,WR,NE,199,80,12,121,8.15,8,8.78,8121,manual,Deep bench,
-Kendrick Bourne,WR,ARI,200,81,12,120,8.47,7,9.03,4454,manual,Deep bench,
-Corey Kiner,RB,NE,201,56,12,117,3.52,13,4.52,12491,manual,Deep bench,
-Kalif Raymond,WR,CHI,202,82,12,113,7.13,13,7.65,3634,auto,Deep bench,
-TreVeyon Henderson,RB,NE,203,57,12,112,8.24,6,8.99,12529,manual,Deep bench,
-J.K. Dobbins,RB,JAX,204,58,12,111,7.32,11,7.88,6806,manual,Deep bench,
-Emanuel Wilson,RB,SEA,205,59,12,110,9.76,9,9.99,11435,manual,Deep bench,
-Colby Parkinson,TE,LAR,206,27,10,109,7.96,11,8.38,6865,auto,Low TE2,10
-Bam Knight,RB,ARI,207,60,12,108,7.55,8,8.33,8122,manual,Deep bench,
-Brian Robinson,RB,ATL,208,61,12,104,6.37,6,7.53,8154,auto,Deep bench,
-Juwan Johnson,TE,NO,209,28,10,103,10.42,12,10.46,7002,auto,Low TE2,10
-Eli Raridon,TE,NE,210,29,10,89,7.69,11,8.18,13421,manual,Low TE2,10
-Michael Pittman Jr.,WR,PIT,211,83,12,88,6.20,6,7.41,6819,manual,Deep bench,
-Carson Wentz,QB,MIN,212,39,8,87,13.12,4,13.07,3161,manual,Dead,8
-Kendre Miller,RB,DAL,213,62,12,82,6.87,7,7.79,9757,auto,Deep bench,
-Case Keenum,QB,CHI,214,40,8,76,17.61,2,14.84,1737,manual,Dead,8
-Mason Taylor,TE,NYJ,215,30,11,72,8.14,10,8.56,12498,auto,,11
-Drew Lock,QB,SEA,216,41,8,68,15.59,4,14.72,5854,manual,Dead,8
-Daniel Jones,QB,ATL,217,42,8,67,13.15,11,13.13,5870,manual,Dead,8
-Keaton Mitchell,RB,LAC,218,63,12,66,5.16,12,6.00,9511,auto,Deep bench,
-Quentin Johnston,WR,LAC,219,84,12,65,8.26,12,8.66,9754,manual,Deep bench,
-MarShawn Lloyd,RB,GB,220,64,12,64,6.93,10,7.65,11581,manual,Deep bench,
-Kenyon Sadiq,TE,NYJ,221,31,11,62,6.46,13,7.05,13330,auto,,11
-Jaylen Wright,RB,MIA,222,65,12,61,3.94,11,5.02,11643,auto,Deep bench,
-Tyreek Hill,WR,FA,223,85,12,60,,,,3321,auto,Deep bench,
-Tua Tagovailoa,QB,FA,264,45,8,4,11.95,1,12.92,6768,manual,Dead,8
-Cyrus Allen,WR,KC,224,86,12,49,4.32,11,5.35,13413,manual,Deep bench,
-Jake Ferguson,TE,DAL,225,32,11,48,9.08,8,9.42,8110,auto,,11
-Oronde Gadsden II,TE,LAC,226,33,11,47,6.79,12,7.34,12493,auto,,11
-Dohnte Meyers,WR,CIN,227,87,12,44,4.38,13,5.27,13264,auto,Deep bench,
-Jonathon Brooks,RB,CAR,228,66,12,43,5.63,4,7.42,11583,auto,Deep bench,
-Chris Bell,WR,MIA,229,88,12,41,5.89,12,6.64,13311,auto,Deep bench,
-Jauan Jennings,WR,FA,230,89,12,40,5.15,8,6.32,7049,auto,Deep bench,
-Tyjae Spears,RB,TEN,231,67,12,39,6.16,7,7.24,9508,auto,Deep bench,
-Kaleb Johnson,RB,GB,232,68,12,38,4.12,10,5.27,12504,manual,Deep bench,
-De'Zhaun Stribling,WR,SF,233,90,12,37,,,,13417,auto,Deep bench,
-Kimani Vidal,RB,LAC,234,69,12,36,6.85,10,7.54,11647,auto,Deep bench,
-Roman Wilson,WR,PIT,235,91,12,35,5.50,9,6.50,11630,manual,Deep bench,
-Rashid Shaheed,WR,SEA,236,92,12,34,6.90,11,7.53,8676,manual,Deep bench,
-Cade Otton,TE,TB,237,34,11,33,10.52,12,10.54,8111,auto,,11
-Cooper Kupp,WR,SEA,238,93,12,32,6.77,13,7.34,4039,auto,Deep bench,
-Zach Ertz,TE,PHI,239,35,12,31,7.01,5,8.06,1339,auto,,12
-Isiah Pacheco,RB,DET,240,70,12,30,9.18,1,10.40,8205,auto,Deep bench,
-Jayden Reed,WR,GB,241,94,12,29,8.22,2,9.99,10222,auto,Deep bench,
-Tory Horton,WR,SEA,242,95,12,28,4.83,7,6.20,12497,auto,Deep bench,
-Noah Fant,TE,NO,243,36,12,27,6.00,12,6.67,5857,auto,,12
-Kayshon Boutte,WR,HOU,244,96,12,26,6.56,10,7.30,9504,auto,Deep bench,
-Tank Bigsby,RB,PHI,245,71,12,25,4.05,5,6.04,9225,auto,Deep bench,
-Ricky Pearsall,WR,SF,246,97,12,24,,,,11638,auto,Deep bench,
-David Njoku,TE,LAC,247,37,12,23,9.32,6,9.69,4033,auto,,12
-Trey Benson,RB,ARI,248,72,12,22,,,,11589,auto,Deep bench,
-Troy Franklin,WR,DEN,249,98,12,21,5.88,12,6.61,11627,auto,Deep bench,
-Jake Tonges,TE,SF,250,38,12,20,,,,8698,auto,,12
-Josh Palmer,WR,BUF,251,99,12,19,5.28,5,7.12,7670,auto,Deep bench,
-Theo Johnson,TE,NYG,252,39,12,18,5.67,6,6.92,11597,auto,,12
-Jayden Higgins,WR,HOU,253,100,12,17,,,,12484,auto,Deep bench,
-Raheim Sanders,RB,CLE,254,73,12,16,4.96,8,6.17,12472,auto,Deep bench,
-Gunnar Helm,TE,TEN,255,40,12,15,7.83,12,8.23,12502,auto,,12
-Marquise Brown,WR,FA,256,101,12,14,4.80,4,6.87,5848,auto,Deep bench,
-Najee Harris,RB,FA,257,74,12,13,3.91,5,5.94,7528,auto,Deep bench,
-Jerry Jeudy,WR,CLE,258,102,12,12,7.54,12,8.03,6783,auto,Deep bench,
-Ty Johnson,RB,BUF,259,75,12,11,5.38,11,6.25,6039,auto,Deep bench,
-Jalen Nailor,WR,LV,260,103,12,10,5.95,10,6.79,8180,auto,Deep bench,
-Tyson Bagent,QB,CHI,261,43,8,9,10.97,3,11.95,11256,auto,Dead,8
-Xavier Legette,WR,CAR,262,104,12,8,5.66,3,7.80,11626,auto,Deep bench,
-Mac Jones,QB,SF,182,37,8,156,13.97,4,13.40,7527,manual,Dead,8
-Kyle McCord,QB,MIA,169,33,7,226,12.18,5,12.41,12494,manual,Shaky Plays,7
-Justin Fields,QB,KC,263,44,8,5,14.04,3,13.18,7591,manual,Dead,8
-Aaron Rodgers,QB,FA,265,46,8,3,15.38,10,14.99,96,manual,Dead,8
-Spencer Rattler,QB,NO,168,32,7,227,14.33,3,13.69,11562,manual,Shaky Plays,7
-Calvin Ridley,WR,TEN,266,105,12,2,7.23,9,7.92,4981,auto,Deep bench,
-Evan Engram,TE,DEN,267,41,12,1,6.41,13,6.98,4066,auto,,12
-De'Von Achane,RB,MIA,268,76,99,0,17.17,3,14.20,9226,manual,Out for season,
-Jaxson Dart,QB,NYG,269,47,99,0,16.84,2,14.40,12508,manual,Out for season,
-Jalen Hurts,QB,PHI,270,48,99,0,16.82,5,15.72,6904,manual,Out for season,
-Terry McLaurin,WR,WAS,271,106,99,0,10.65,5,10.77,5927,manual,,
-Lamar Jackson,QB,BAL,272,49,99,0,17.39,5,15.84,4881,manual,Out for season,
-Michael Wilson,WR,ARI,273,107,99,0,14.20,9,13.62,10232,manual,,
-Drake Maye,QB,NE,274,50,99,0,18.88,10,17.80,11564,manual,Out for season,
-Puka Nacua,WR,LAR,275,108,99,0,21.75,7,19.36,9493,manual,Out for season,
-Terrance Ferguson,TE,LAR,276,42,99,0,7.50,3,8.93,12487,manual,Out for season,
-Deshaun Watson,QB,CLE,277,51,99,0,16.47,10,15.89,4017,manual,Out for season,
-Jadarian Price,RB,SEA,278,77,99,0,8.28,7,8.89,13286,manual,Out for season,
+George Kittle,TE,SF,18,3,2,6281,15.11,13,14.52,4217,manual,Elite TE1,2
+Matthew Golden,WR,GB,19,6,4,6208,12.66,13,12.44,12501,manual,Low WR1,
+Jonathan Taylor,RB,IND,20,7,4,6032,17.79,13,16.89,6813,manual,Low RB1,
+Jordan Love,QB,GB,21,5,3,6021,17.46,13,16.87,6804,manual,QB1,3
+Christian Watson,WR,GB,22,7,4,5997,14.11,13,13.68,8167,manual,Low WR1,
+Caleb Williams,QB,CHI,23,6,3,5811,17.54,10,16.78,11560,manual,QB1,3
+Drake London,WR,ATL,24,8,4,5793,15.57,13,14.96,8112,manual,Low WR1,
+C.J. Stroud,QB,HOU,25,7,3,5607,17.62,13,17.01,9758,manual,QB1,3
+Tee Higgins,WR,CIN,26,9,4,5596,13.64,11,13.23,6801,manual,Low WR1,
+Javonte Williams,RB,DAL,27,8,4,5587,15.97,13,15.31,7588,manual,Low RB1,
+Patrick Mahomes II,QB,KC,28,8,3,5411,17.58,13,16.97,4046,manual,QB1,3
+Jared Goff,QB,DET,29,9,4,5222,17.53,13,16.93,3163,manual,QB1,3
+Blake Corum,RB,LAR,30,9,4,5175,11.27,13,11.24,11586,manual,Low RB1,
+Trevor Lawrence,QB,JAX,31,10,4,5039,17.38,13,16.79,7523,manual,QB1,3
+Zay Flowers,WR,BAL,32,10,5,4926,14.36,12,13.88,9997,manual,High WR2,
+Carnell Tate,WR,TEN,33,11,5,4746,13.93,11,13.48,13279,manual,High WR2,
+Isaiah Likely,TE,NYG,34,4,3,4585,16.04,13,15.32,8131,manual,TE1,3
+George Pickens,WR,DAL,35,12,5,4572,15.52,12,14.88,8137,manual,High WR2,
+Cam Ward,QB,TEN,36,11,5,4484,14.54,13,14.33,12522,manual,Low QB1,4
+Harold Fannin Jr.,TE,CLE,37,5,4,4448,13.63,13,13.24,12506,manual,Mid TE1,3
+Kirk Cousins,QB,MIN,38,12,5,4439,15.73,14,15.39,1166,manual,Low QB1,4
+Nico Collins,WR,HOU,39,13,5,4404,14.42,11,13.89,7569,manual,High WR2,
+Bryce Young,QB,CAR,40,13,5,4395,15.77,13,15.40,9228,manual,Low QB1,4
+Chris Olave,WR,NO,41,14,5,4243,16.05,13,15.38,8144,manual,High WR2,
+DeVonta Smith,WR,PHI,42,15,5,4087,13.56,8,13.05,7525,manual,High WR2,
+Tony Pollard,RB,TEN,43,10,5,4051,15.10,13,14.56,5967,manual,RB2,
+Parker Washington,WR,JAX,44,16,5,3938,13.48,10,13.07,9487,manual,High WR2,
+Josh Jacobs,RB,GB,45,11,5,3927,16.36,5,14.65,5850,manual,RB2,
+Zach Charbonnet,RB,SEA,46,12,5,3806,12.95,6,12.47,9753,manual,RB2,
+Tetairoa McMillan,WR,CAR,47,17,5,3793,13.47,13,13.15,12526,manual,High WR2,
+Bhaysul Tuten,RB,JAX,48,13,5,3690,12.29,11,12.10,12490,manual,RB2,
+Anthony Richardson,QB,IND,49,14,5,3633,19.31,4,16.41,9229,manual,Low QB1,5
+Ashton Jeanty,RB,LV,50,14,5,3576,15.16,13,14.61,12527,manual,RB2,
+Jayden Daniels,QB,WAS,51,15,5,3564,16.34,11,15.77,11566,manual,Low QB1,5
+Matthew Stafford,QB,LAR,52,16,6,3496,16.34,13,15.90,421,manual,Shaky Plays,5
+Jonah Coleman,RB,DEN,53,15,5,3467,14.71,9,14.01,13345,manual,RB2,
+Malik Nabers,WR,NYG,54,18,6,3167,14.81,13,14.30,11632,manual,Low WR2,
+Bucky Irving,RB,TB,55,16,6,3080,17.86,13,16.95,11584,manual,Low RB2,
+Travis Kelce,TE,KC,56,6,4,3054,14.08,13,13.61,1466,manual,Mid TE1,4
+T.J. Hockenson,TE,MIN,57,7,4,3046,13.94,12,13.44,5844,manual,Mid TE1,4
+Tyler Warren,TE,IND,58,8,5,3038,13.10,11,12.73,12518,manual,Low TE1/ High TE2,4
+Mike Evans,WR,SF,59,19,6,3006,12.40,10,12.15,2216,manual,Low WR2,
+D'Andre Swift,RB,CHI,60,17,6,2865,15.46,12,14.83,6790,manual,Low RB2,
+Rome Odunze,WR,CHI,61,20,6,2853,11.92,13,11.80,11620,manual,Low WR2,
+Sam LaPorta,TE,DET,62,9,5,2769,12.08,13,11.89,10859,manual,Low TE1/ High TE2,5
+Justin Herbert,QB,LAC,63,17,6,2720,14.47,12,14.26,6797,manual,Shaky Plays,6
+Luther Burden III,WR,CHI,64,21,6,2708,11.32,13,11.28,12519,manual,Low WR2,
+Chase Brown,RB,CIN,65,18,6,2665,13.94,13,13.55,9224,manual,Low RB2,
+Baker Mayfield,QB,TB,66,18,6,2600,15.10,10,14.75,4892,manual,Shaky Plays,6
+Ladd McConkey,WR,LAC,67,22,6,2571,10.37,10,10.48,11635,manual,Low WR2,
+Bo Nix,QB,DEN,68,19,6,2542,15.66,13,15.30,11563,manual,,6
+Dalton Kincaid,TE,BUF,69,10,5,2529,10.82,12,10.80,10236,manual,Low TE1/ High TE2,5
+Fernando Mendoza,QB,LV,70,20,6,2486,15.13,5,14.43,13269,manual,,6
+Jaylen Warren,RB,PIT,71,19,6,2478,13.61,13,13.27,8228,manual,Low RB2,
+Jameson Williams,WR,DET,72,23,6,2440,11.80,13,11.69,8148,manual,Low WR2,
+Shedeur Sanders,QB,CLE,73,21,6,2376,15.14,6,14.35,12524,manual,Shaky Plays,6
+DJ Moore,WR,BUF,74,24,6,2316,11.59,11,11.49,4983,manual,Low WR2,
+Derrick Henry,RB,BAL,75,20,6,2305,15.20,13,14.64,3198,manual,Low RB2,
+Sam Darnold,QB,SEA,76,22,6,2272,14.91,10,14.56,4943,manual,Shaky Plays,6
+Garrett Wilson,WR,NYJ,77,25,6,2198,13.34,12,13.01,8146,manual,Low WR2,
+J.J. McCarthy,QB,NYG,78,23,6,2172,13.67,9,13.52,11565,manual,,6
+Rhamondre Stevenson,RB,NE,79,21,6,2144,12.37,13,12.19,7611,manual,Low RB2,
+Geno Smith,QB,NYJ,80,24,6,2076,13.38,13,13.32,1373,manual,Shaky Plays,6
+Joe Milton III,QB,PHI,81,25,6,2070,13.01,5,13.00,11557,manual,Shaky Plays,6
+Omarion Hampton,RB,LAC,82,22,6,1994,11.56,13,11.48,12507,manual,Low RB2,
+Jacoby Brissett,QB,BAL,83,26,7,1914,15.51,12,15.15,3257,manual,Shaky Plays,6
+KC Concepcion Jr.,WR,CLE,84,26,7,1863,12.25,13,12.07,13298,manual,WR3,
+Michael Penix Jr.,QB,ATL,85,27,8,1818,13.66,10,13.54,11559,manual,Shaky Plays,7
+Colston Loveland,TE,CHI,86,11,6,1779,12.80,11,12.45,12517,manual,TE2,6
+Stefon Diggs,WR,WAS,87,27,7,1759,11.28,12,11.24,2449,manual,WR3,
+Brenton Strange,TE,JAX,88,12,6,1739,9.09,12,9.32,9480,manual,TE2,6
+Kyle Pitts Sr.,TE,ATL,89,13,6,1700,10.95,13,10.91,7553,manual,TE2,6
+Tyler Shough,QB,NO,90,28,8,1664,16.46,11,15.93,12545,manual,Shaky Plays,7
+Chig Okonkwo,TE,WAS,91,14,6,1663,9.96,11,10.07,8210,manual,TE2,6
+Breece Hall,RB,NYJ,92,23,7,1661,12.97,8,12.58,8155,manual,RB3/Flex,
+Jalen Coker,WR,CAR,93,28,7,1659,9.69,12,9.88,11646,manual,WR3,
+Jeremiyah Love,RB,ARI,94,24,7,1596,12.03,6,11.75,13287,manual,RB3/Flex,
+Josh Downs,WR,KC,95,29,7,1568,9.44,14,9.63,9500,manual,WR3,
+Jacorey Croskey-Merritt,RB,WAS,96,25,7,1532,10.69,9,10.74,12533,manual,RB3/Flex,
+Deebo Samuel SR.,WR,SF,97,30,7,1481,11.67,9,11.55,5872,manual,WR3,
+Saquon Barkley,RB,PHI,98,26,7,1471,9.92,11,10.11,4866,manual,RB3/Flex,
+Kyle Monangai,RB,CHI,99,27,7,1412,10.90,8,10.92,12534,manual,RB3/Flex,
+Emeka Egbuka,WR,TB,100,31,7,1398,11.96,11,11.82,12514,manual,WR3,
+Kyren Williams,RB,LAR,101,28,7,1355,13.89,13,13.51,8150,manual,RB3/Flex,
+Pat Bryant,WR,DEN,102,32,7,1320,8.74,9,9.17,12492,manual,WR3,
+Cam Skattebo,RB,NYG,103,29,7,1301,12.96,10,12.63,12481,manual,RB3/Flex,
+RJ Harvey,RB,DEN,104,30,7,1249,10.04,8,10.23,12489,manual,RB3/Flex,
+Rashee Rice,WR,KC,105,33,7,1246,13.43,10,13.03,10229,manual,WR3,
+Khalil Shakir,WR,BUF,106,34,7,1177,10.74,13,10.77,8134,manual,WR3,
+Malik Willis,QB,MIA,107,29,8,1169,12.41,8,12.53,8161,manual,Shaky Plays,7
+Travis Ettienne Jr.,RB,NO,108,31,8,1133,12.13,8,11.90,7543,manual,Flex depth,
+Carson Beck,QB,ARI,109,30,8,1071,9.54,1,11.84,13272,manual,Shaky Plays,7
+Ollie Gordon II,RB,MIA,110,32,8,1069,10.37,11,10.46,12495,manual,Flex depth,
+Quinshon Judkins,RB,CLE,111,33,8,1012,11.56,11,11.48,12512,manual,Flex depth,
+Jakobi Meyers,WR,JAX,112,35,8,999,12.67,13,12.45,5947,manual,Low WR3,
+Davante Adams,WR,LAR,113,36,8,957,14.58,6,13.69,2133,manual,Low WR3,
+Aaron Jones Sr.,RB,MIN,114,34,8,955,11.17,13,11.15,4199,manual,Flex depth,
+Caleb Douglas,WR,MIA,115,37,8,917,11.11,10,11.09,13296,manual,Low WR3,
+Braelon Allen,RB,NYJ,116,35,8,904,10.21,13,10.32,11576,manual,Flex depth,
+Jordan Addison,WR,MIN,117,38,8,879,8.80,9,9.20,9756,manual,Low WR3,
+Woody Marks,RB,HOU,118,36,8,855,10.22,12,10.33,12474,manual,Flex depth,
+DK Metcalf,WR,PIT,119,39,8,842,10.81,13,10.84,5846,manual,Low WR3,
+Emmet Johnson,RB,KC,120,37,8,808,9.36,13,9.58,13337,manual,Flex depth,
+Jaylen Waddle,WR,DEN,121,40,8,806,9.64,13,9.82,7526,manual,Low WR3,
+Sean Tucker,RB,TB,122,38,8,764,,,,9506,manual,Flex depth,
+Jordan Mason,RB,MIN,123,39,8,722,8.52,9,8.97,8408,manual,Flex depth,
+Pat Freiermuth,TE,PIT,124,15,7,579,9.59,13,9.74,7600,manual,Low TE2,7
+Denzel Boston,WR,CLE,125,41,9,515,9.16,12,9.43,13346,manual,Flex Play,
+Dallas Goedert,TE,PHI,126,16,7,492,10.64,9,10.64,5022,manual,Low TE2,7
+Jordyn Tyson,WR,NO,127,42,9,488,9.23,6,9.67,13281,manual,Flex Play,
+Dylan Sampson,RB,CLE,128,40,9,467,7.94,8,8.55,12469,manual,Bench/Handcuff,
+Omar Cooper Jr.,WR,NYJ,129,43,9,463,11.79,5,11.54,13276,manual,Flex Play,
+Justice Hill,RB,BAL,130,41,9,441,7.63,13,8.08,5995,manual,Bench/Handcuff,
+Harrison Wallace III,WR,ARI,131,44,9,439,9.96,4,10.34,13670,manual,Flex Play,
+Cade Otton,TE,TB,132,17,7,418,10.52,12,10.54,8111,manual,Low TE2,7
+Tyler Allgeier,RB,ARI,133,42,9,416,10.46,13,10.53,8132,manual,Bench/Handcuff,
+Ted Hurst,WR,TB,134,45,9,414,7.77,12,8.23,13317,manual,Flex Play,
+Keenan Allen,WR,SF,135,46,9,394,9.63,13,9.81,1479,manual,Flex Play,
+Samaje Perine,RB,CIN,136,43,9,393,6.75,13,7.31,4147,manual,Bench/Handcuff,
+Rico Dowdle,RB,PIT,137,44,9,372,9.73,10,9.96,7021,manual,Bench/Handcuff,
+Hunter Henry,TE,NE,138,18,7,355,10.47,13,10.50,3214,manual,Low TE2,7
+Kaelon Black,RB,SF,139,45,10,348,5.73,13,6.43,13414,manual,Bench Depth,
+Raheim Sanders,RB,CLE,140,46,10,345,4.96,8,6.17,12472,manual,Bench Depth,
+Isiah Pacheco,RB,DET,141,47,10,341,9.18,1,10.40,8205,manual,Bench Depth,
+Jaylen Wright,RB,MIA,142,48,10,338,3.94,11,5.02,11643,manual,Bench Depth,
+J.K. Dobbins,RB,JAX,143,49,10,335,7.32,11,7.88,6806,manual,Bench Depth,
+Jonathon Brooks,RB,CAR,144,50,10,331,5.63,4,7.42,11583,manual,Bench Depth,
+Tommy Tremble,TE,CAR,145,19,7,327,,,,7694,manual,Low TE2,7
+Konata Mumpfield,WR,LAR,146,47,10,309,5.50,12,6.32,12718,manual,Bench,
+Sione Vaki,RB,DET,147,51,11,307,3.63,13,4.62,11729,manual,Deep bench,
+Quentin Johnston,WR,LAC,148,48,10,303,8.26,12,8.66,9754,manual,Bench,
+Tyler Higbee,TE,LAR,149,20,7,302,8.93,12,9.18,3271,manual,Low TE2,7
+Tyrone Tracy Jr.,RB,NYG,150,52,11,298,5.31,8,6.45,11655,manual,Deep bench,
+Xavier Hutchinson,WR,HOU,151,49,10,297,8.11,13,8.50,10218,manual,Bench,
+Adonai Mitchell,WR,NYJ,152,50,10,292,8.33,9,8.81,11625,manual,Bench,
+Makai Lemon,WR,PHI,153,51,10,287,8.42,13,8.77,13294,manual,Bench,
+Elic Ayomanor,WR,TEN,154,52,10,282,7.24,13,7.74,12499,manual,Bench,
+Tre Tucker,WR,LV,155,53,10,277,9.99,13,10.13,10213,manual,Bench,
+Josh Cameron,WR,JAX,156,54,10,272,6.48,13,7.08,13394,manual,Bench,
+Ryan Flournoy,WR,DAL,157,55,10,267,8.43,12,8.79,11783,manual,Bench,
+Germie Bernard,WR,PIT,158,56,10,262,9.16,12,9.42,13274,manual,Bench,
+Devaughn Vele,WR,NO,159,57,10,257,9.26,13,9.49,11834,manual,Bench,
+Juwan Johnson,TE,NO,160,21,7,256,10.42,12,10.46,7002,manual,Low TE2,7
+Tank Dell,WR,HOU,161,58,10,253,7.69,7,8.43,9502,manual,Bench,
+Antonio Williams,WR,WAS,162,59,10,248,9.00,11,9.31,13301,manual,Bench,
+Marvin Harrison Jr.,WR,HOU,163,60,10,244,8.33,10,8.79,11628,manual,Bench,
+Malachi Fields,WR,NYG,164,61,11,235,8.07,13,8.47,13285,manual,Deep bench,
+Audric Estime,RB,NO,165,53,11,232,6.51,6,7.63,11579,manual,Deep bench,
+Mike Washington Jr.,RB,LV,166,54,11,231,5.51,13,6.25,13305,manual,Deep bench,
+Brandon Aiyuk,WR,WAS,167,62,11,230,,,,6803,manual,Deep bench,
+AJ Barner,TE,SEA,168,22,7,229,9.04,13,9.26,11603,manual,Low TE2,7
+Mason Rudolph,QB,PIT,169,31,8,228,9.71,6,10.91,4972,manual,Shaky Plays,7
+Spencer Rattler,QB,NO,170,32,8,227,14.33,3,13.69,11562,manual,Shaky Plays,7
+Kyle McCord,QB,MIA,171,33,8,226,12.18,5,12.41,12494,manual,Shaky Plays,7
+Jameis Winston,QB,NYG,172,34,9,225,14.90,12,14.43,2306,manual,Dead,8
+Mike Gesicki,TE,CIN,173,23,7,223,8.00,12,8.39,4993,manual,Low TE2,7
+Devin Singletary,RB,NYG,174,55,11,222,5.74,10,6.62,6130,manual,Deep bench,
+Colby Parkinson,TE,LAR,175,24,7,220,7.96,11,8.38,6865,manual,Low TE2,7
+Dalton Schultz,TE,HOU,176,25,7,218,9.91,13,10.01,5001,manual,Low TE2,7
+Michael Mayer,TE,LV,177,26,9,217,9.92,13,10.02,9482,manual,Low TE2,7
+Mark Andrews,TE,BAL,178,27,9,215,9.07,13,9.28,5012,manual,Low TE2,7
+Marcus Mariota,QB,WAS,179,35,9,201,14.99,5,14.15,2307,manual,Dead,8
+Kyler Murray,QB,MIN,180,36,9,200,14.49,6,14.07,5849,manual,Dead,8
+Chimere Dike,WR,TEN,181,63,11,183,6.25,11,6.98,12540,manual,Deep bench,
+Brian Thomas Jr.,WR,JAX,182,64,11,182,6.69,12,7.32,11631,manual,Deep bench,
+Chris Rodriguez,RB,JAX,183,56,11,166,6.19,12,6.88,10219,manual,Deep bench,
+Mac Jones,QB,SF,184,37,9,156,13.97,4,13.40,7527,manual,Dead,8
+Jalon Daniels,QB,TB,185,38,9,155,13.44,5,13.27,13425,manual,Dead,8
+DeMario Douglas,WR,NE,186,65,11,151,7.30,13,7.79,9501,manual,Deep bench,
+A.J. Brown,WR,NE,187,66,11,148,12.18,4,11.73,5859,manual,Deep bench,
+Rashod Batemen,WR,BAL,188,67,11,141,5.52,12,6.33,7571,manual,Deep bench,
+Malik Washington,WR,MIA,189,68,11,139,8.02,11,8.48,11610,manual,Deep bench,
+Courtland Sutton,WR,DEN,190,69,11,138,9.48,12,9.70,5045,manual,Deep bench,
+Ja'Kobi Lane,WR,BAL,191,70,11,137,7.57,7,8.34,13293,manual,Deep bench,
+Tre Harris,WR,LAC,192,71,11,135,6.63,11,7.32,12509,manual,Deep bench,
+Wan'Dale Robinson,WR,TEN,193,72,11,134,10.69,9,10.74,8126,manual,Deep bench,
+Mack Hollins,WR,NE,194,73,11,133,8.53,9,9.00,4177,manual,Deep bench,
+Alec Pierce,WR,IND,195,74,11,132,8.97,2,9.99,8142,manual,Deep bench,
+Xavier Worthy,WR,KC,196,75,11,131,7.79,13,8.21,11624,manual,Deep bench,
+Chris Godwin Jr.,WR,TB,197,76,11,130,8.55,12,8.91,4037,manual,Deep bench,
+Travis Hunter,WR,JAX,198,77,11,129,,,,12530,manual,Deep bench,
+Jaylin Noel,WR,HOU,199,78,11,128,6.00,7,7.12,12536,manual,Deep bench,
+Keon Coleman,WR,BUF,200,79,11,127,6.80,12,7.40,11637,manual,Deep bench,
+Dontayvion Wicks,WR,PHI,201,80,11,121,7.79,6,8.59,9486,manual,Deep bench,
+Romeo Doubs,WR,NE,202,81,11,120,8.15,8,8.78,8121,manual,Deep bench,
+Kenny Gainwell,RB,TB,203,57,11,117,8.20,11,8.63,7567,manual,Deep bench,
+Kendrick Bourne,WR,ARI,204,82,11,113,8.47,7,9.03,4454,auto,Deep bench,
+Will Shipley,RB,PHI,205,58,11,112,3.81,9,5.19,11577,manual,Deep bench,
+Alvin Kamara,RB,NO,206,59,11,111,7.93,12,8.37,4035,manual,Deep bench,
+Rachaad White,RB,WAS,207,60,11,110,6.47,12,7.12,8136,manual,Deep bench,
+Darren Waller,TE,CAR,208,28,10,109,8.71,12,8.99,2505,auto,Low TE2,10
+Seth McGowan,RB,IND,209,61,11,108,4.38,11,5.40,13424,manual,Deep bench,
+Corey Kiner,RB,NE,210,62,11,104,3.52,13,4.52,12491,auto,Deep bench,
+Greg Dulcich,TE,MIA,211,29,10,103,9.34,12,9.53,8172,auto,Low TE2,10
+Sam Roush,TE,CHI,212,30,10,89,3.63,10,4.81,13322,manual,Low TE2,10
+Kalif Raymond,WR,CHI,213,83,11,88,7.13,13,7.65,3634,manual,Deep bench,
+Carson Wentz,QB,MIN,214,39,9,87,13.12,4,13.07,3161,manual,Dead,8
+TreVeyon Henderson,RB,NE,215,63,11,82,8.24,6,8.99,12529,auto,Deep bench,
+Case Keenum,QB,CHI,216,40,9,76,17.61,2,14.84,1737,manual,Dead,8
+Eli Raridon,TE,NE,217,31,11,72,7.69,11,8.18,13421,auto,,11
+Drew Lock,QB,SEA,218,41,9,68,15.59,4,14.72,5854,manual,Dead,8
+Daniel Jones,QB,ATL,219,42,9,67,13.15,11,13.13,5870,manual,Dead,8
+Emanuel Wilson,RB,SEA,220,64,11,66,9.76,9,9.99,11435,auto,Deep bench,
+Michael Pittman Jr.,WR,PIT,221,84,11,65,6.20,6,7.41,6819,manual,Deep bench,
+Bam Knight,RB,ARI,222,65,11,64,7.55,8,8.33,8122,manual,Deep bench,
+Mason Taylor,TE,NYJ,223,32,11,62,8.14,10,8.56,12498,auto,,11
+Brian Robinson,RB,ATL,224,66,11,61,6.37,6,7.53,8154,auto,Deep bench,
+Tyreek Hill,WR,FA,225,85,11,60,,,,3321,auto,Deep bench,
+Cyrus Allen,WR,KC,226,86,11,49,4.32,11,5.35,13413,manual,Deep bench,
+Kenyon Sadiq,TE,NYJ,227,33,11,48,6.46,13,7.05,13330,auto,,11
+Jake Ferguson,TE,DAL,228,34,11,47,9.08,8,9.42,8110,auto,,11
+Dohnte Meyers,WR,CIN,229,87,11,44,4.38,13,5.27,13264,auto,Deep bench,
+Kendre Miller,RB,DAL,230,67,11,43,6.87,7,7.79,9757,auto,Deep bench,
+Chris Bell,WR,MIA,231,88,11,41,5.89,12,6.64,13311,auto,Deep bench,
+Jauan Jennings,WR,FA,232,89,11,40,5.15,8,6.32,7049,auto,Deep bench,
+Keaton Mitchell,RB,LAC,233,68,11,39,5.16,12,6.00,9511,auto,Deep bench,
+MarShawn Lloyd,RB,GB,234,69,11,38,6.93,10,7.65,11581,manual,Deep bench,
+De'Zhaun Stribling,WR,SF,235,90,11,37,,,,13417,auto,Deep bench,
+Tyjae Spears,RB,TEN,236,70,11,36,6.16,7,7.24,9508,auto,Deep bench,
+Roman Wilson,WR,PIT,237,91,11,35,5.50,9,6.50,11630,manual,Deep bench,
+Rashid Shaheed,WR,SEA,238,92,11,34,6.90,11,7.53,8676,manual,Deep bench,
+Oronde Gadsden II,TE,LAC,239,35,11,33,6.79,12,7.34,12493,auto,,11
+Cooper Kupp,WR,SEA,240,93,11,32,6.77,13,7.34,4039,auto,Deep bench,
+Zach Ertz,TE,PHI,241,36,12,31,7.01,5,8.06,1339,auto,,12
+Kaleb Johnson,RB,GB,242,71,11,30,4.12,10,5.27,12504,auto,Deep bench,
+Jayden Reed,WR,GB,243,94,11,29,8.22,2,9.99,10222,auto,Deep bench,
+Tory Horton,WR,SEA,244,95,11,28,4.83,7,6.20,12497,auto,Deep bench,
+Noah Fant,TE,NO,245,37,12,27,6.00,12,6.67,5857,auto,,12
+Kayshon Boutte,WR,HOU,246,96,11,26,6.56,10,7.30,9504,auto,Deep bench,
+Kimani Vidal,RB,LAC,247,72,11,25,6.85,10,7.54,11647,auto,Deep bench,
+Ricky Pearsall,WR,SF,248,97,11,24,,,,11638,auto,Deep bench,
+David Njoku,TE,LAC,249,38,12,23,9.32,6,9.69,4033,auto,,12
+Tank Bigsby,RB,PHI,250,73,11,22,4.05,5,6.04,9225,auto,Deep bench,
+Troy Franklin,WR,DEN,251,98,11,21,5.88,12,6.61,11627,auto,Deep bench,
+Jake Tonges,TE,SF,252,39,12,20,,,,8698,auto,,12
+Josh Palmer,WR,BUF,253,99,11,19,5.28,5,7.12,7670,auto,Deep bench,
+Theo Johnson,TE,NYG,254,40,12,18,5.67,6,6.92,11597,auto,,12
+Jayden Higgins,WR,HOU,255,100,11,17,,,,12484,auto,Deep bench,
+Trey Benson,RB,ARI,256,74,11,16,,,,11589,auto,Deep bench,
+Gunnar Helm,TE,TEN,257,41,12,15,7.83,12,8.23,12502,auto,,12
+Marquise Brown,WR,FA,258,101,11,14,4.80,4,6.87,5848,auto,Deep bench,
+Najee Harris,RB,FA,259,75,11,13,3.91,5,5.94,7528,auto,Deep bench,
+Jerry Jeudy,WR,CLE,260,102,11,12,7.54,12,8.03,6783,auto,Deep bench,
+Ty Johnson,RB,BUF,261,76,11,11,5.38,11,6.25,6039,auto,Deep bench,
+Jalen Nailor,WR,LV,262,103,11,10,5.95,10,6.79,8180,auto,Deep bench,
+Tyson Bagent,QB,CHI,263,43,9,9,10.97,3,11.95,11256,auto,Dead,8
+Xavier Legette,WR,CAR,264,104,11,8,5.66,3,7.80,11626,auto,Deep bench,
+Justin Fields,QB,KC,265,44,9,5,14.04,3,13.18,7591,manual,Dead,8
+Tua Tagovailoa,QB,FA,266,45,9,4,11.95,1,12.92,6768,manual,Dead,8
+Aaron Rodgers,QB,FA,267,46,9,3,15.38,10,14.99,96,manual,Dead,8
+Calvin Ridley,WR,TEN,268,105,11,2,7.23,9,7.92,4981,auto,Deep bench,
+Evan Engram,TE,DEN,269,42,12,1,6.41,13,6.98,4066,auto,,12
+De'Von Achane,RB,MIA,270,77,99,0,17.17,3,14.20,9226,manual,Out for season,
+Jaxson Dart,QB,NYG,271,47,99,0,16.84,2,14.40,12508,manual,Out for season,
+Jalen Hurts,QB,PHI,272,48,99,0,16.82,5,15.72,6904,manual,Out for season,
+Terry McLaurin,WR,WAS,273,106,99,0,10.65,5,10.77,5927,manual,,
+Lamar Jackson,QB,BAL,274,49,99,0,17.39,5,15.84,4881,manual,Out for season,
+Michael Wilson,WR,ARI,275,107,99,0,14.20,9,13.62,10232,manual,,
+Drake Maye,QB,NE,276,50,99,0,18.88,10,17.80,11564,manual,Out for season,
+Puka Nacua,WR,LAR,277,108,99,0,21.75,7,19.36,9493,manual,Out for season,
+Terrance Ferguson,TE,LAR,278,43,99,0,7.50,3,8.93,12487,manual,Out for season,
+Deshaun Watson,QB,CLE,279,51,99,0,16.47,10,15.89,4017,manual,Out for season,
+Jadarian Price,RB,SEA,280,78,99,0,8.28,7,8.89,13286,manual,Out for season,
+David Montgomery,RB,HOU,281,79,99,0,11.06,8,11.05,5892,manual,Out for season,
+Tucker Kraft,TE,GB,282,44,99,0,11.84,13,11.67,9484,manual,Out for season,
 `;
 
 /* AM PPR (Alan, Oct 14): 12-team 1QB Full PPR, no TE premium. Its own ranks, position order, overall tiers and values,
@@ -377,285 +379,287 @@ Jadarian Price,RB,SEA,278,77,99,0,8.28,7,8.89,13286,manual,Out for season,
 const RANKINGS_CSV_PPR = `
 player,pos,team,rank,pos_rank,tier,value,sleeper_id,source,tier_name
 Jahmyr Gibbs,RB,DET,1,1,1,10000,9221,manual,Tier 1
-Jaxon Smith-Njigba,WR,SEA,2,1,2,9350,9488,manual,Tier 2
-Christian McCaffrey,RB,SF,3,2,2,9093,4034,manual,Tier 2
-Kenneth Walker III,RB,KC,4,3,2,8844,8151,manual,Tier 2
-CeeDee Lamb,WR,DAL,5,2,2,8602,6786,manual,Tier 2
-Ja'Marr Chase,WR,CIN,6,3,2,8366,7564,manual,Tier 2
-Bijan Robinson,RB,ATL,7,4,3,7894,9509,manual,Tier 3
-Amon-Ra St. Brown,WR,DET,8,4,3,7703,7547,manual,Tier 3
-James Cook III,RB,BUF,9,5,3,7517,8138,manual,Tier 3
-Chuba Hubbard,RB,CAR,10,6,3,7335,7594,manual,Tier 3
-Bucky Irving,RB,TB,11,7,3,7158,11584,manual,Tier 3
-Justin Jefferson,WR,MIN,12,5,3,6985,6794,manual,Tier 3
-Christian Watson,WR,GB,13,6,4,6582,8167,manual,Tier 4
-Matthew Golden,WR,GB,14,7,4,6420,12501,manual,Tier 4
-Javonte Williams,RB,DAL,15,8,4,6262,7588,manual,Tier 4
-Brock Bowers,TE,LV,16,1,4,6108,11604,manual,Tier 4
-DeVonta Smith,WR,PHI,17,8,4,5958,7525,manual,Tier 4
-Jonah Coleman,RB,DEN,18,9,4,5811,13345,manual,Tier 4
-Jonathan Taylor,RB,IND,20,10,4,5668,6813,manual,Tier 4
-Blake Corum,RB,LAR,21,11,5,5351,11586,manual,Tier 5
-Tee Higgins,WR,CIN,22,9,5,5251,6801,manual,Tier 5
-George Pickens,WR,DAL,23,10,5,5153,8137,manual,Tier 5
-Nico Collins,WR,HOU,24,11,5,5057,7569,manual,Tier 5
-Drake London,WR,ATL,25,12,5,4963,8112,manual,Tier 5
-Zay Flowers,WR,BAL,26,13,5,4870,9997,manual,Tier 5
-Malik Nabers,WR,NYG,27,14,5,4779,11632,manual,Tier 5
-D'Andre Swift,RB,CHI,28,12,5,4690,6790,manual,Tier 5
-Carnell Tate,WR,TEN,29,15,5,4603,13279,manual,Tier 5
-Trey Mcbride,TE,ARI,19,2,4,5705,8130,manual,Tier 4
-George Kittle,TE,SF,30,3,5,4433,4217,manual,Tier 5
-Ashton Jeanty,RB,LV,31,13,6,4262,12527,manual,Tier 6
-Tony Pollard,RB,TEN,32,14,6,4197,5967,manual,Tier 6
-Josh Jacobs,RB,GB,33,15,6,4133,5850,manual,Tier 6
-Derrick Henry,RB,BAL,34,16,6,4070,3198,manual,Tier 6
-Josh Allen,QB,BUF,35,1,6,4007,4984,manual,Tier 6
-Joe Burrow,QB,CIN,36,2,6,3946,6770,manual,Tier 6
-Parker Washington,WR,JAX,37,16,6,3886,9487,manual,Tier 6
-Tetairoa McMillan,WR,CAR,38,17,6,3827,12526,manual,Tier 6
-Mike Evans,WR,SF,39,18,6,3768,2216,manual,Tier 6
-Chris Olave,WR,NO,40,19,6,3711,8144,manual,Tier 6
-Luther Burden III,WR,CHI,41,20,6,3654,12519,manual,Tier 6
-Bhaysul Tuten,RB,JAX,42,17,7,3440,12490,manual,Tier 7
-Zach Charbonnet,RB,SEA,43,18,7,3348,9753,manual,Tier 7
-Isaiah Likely,TE,NYG,44,4,7,3259,8131,manual,Tier 7
-Rome Odunze,WR,CHI,45,21,7,3172,11620,manual,Tier 7
-Jameson Williams,WR,DET,46,22,7,3087,8148,manual,Tier 7
-Jaylen Warren,RB,PIT,47,19,7,3004,8228,manual,Tier 7
-Rhamondre Stevenson,RB,NE,48,20,7,2924,7611,manual,Tier 7
-Garrett Wilson,WR,NYJ,49,23,7,2846,8146,manual,Tier 7
-DJ Moore,WR,BUF,50,24,7,2769,4983,manual,Tier 7
-Saquon Barkley,RB,PHI,51,21,7,2695,4866,manual,Tier 7
-Breece Hall,RB,NYJ,52,22,7,2623,8155,manual,Tier 7
-Omarion Hampton,RB,LAC,53,23,7,2553,12507,manual,Tier 7
-Kyren Williams,RB,LAR,54,24,7,2485,8150,manual,Tier 7
-Brock Purdy,QB,SF,55,3,7,2418,8183,manual,Tier 7
-Harold Fannin Jr.,TE,CLE,56,5,8,2314,12506,manual,Tier 8
-Chase Brown,RB,CIN,57,25,8,2276,9224,manual,Tier 8
-Quinshon Judkins,RB,CLE,58,26,8,2237,12512,manual,Tier 8
-Cam Skattebo,RB,NYG,59,27,8,2200,12481,manual,Tier 8
-Ladd McConkey,WR,LAC,60,25,8,2163,11635,manual,Tier 8
-KC Concepcion Jr.,WR,CLE,61,26,8,2127,13298,manual,Tier 8
-Stefon Diggs,WR,WAS,62,27,8,2091,2449,manual,Tier 8
-Rashee Rice,WR,KC,63,28,8,2056,10229,manual,Tier 8
-Ollie Gordon II,RB,MIA,64,28,8,2022,12495,manual,Tier 8
-Josh Downs,WR,KC,65,29,8,1988,9500,manual,Tier 8
-Emeka Egbuka,WR,TB,66,30,8,1955,12514,manual,Tier 8
-Jakobi Meyers,WR,JAX,67,31,8,1922,5947,manual,Tier 8
-Jalen Coker,WR,CAR,68,32,8,1890,11646,manual,Tier 8
-Jeremiyah Love,RB,ARI,69,29,9,1801,13287,manual,Tier 9
-Kyle Monangai,RB,CHI,70,30,9,1763,12534,manual,Tier 9
-Travis Kelce,TE,KC,71,6,9,1727,1466,manual,Tier 9
-Dak Prescott,QB,DAL,72,4,9,1691,3294,manual,Tier 9
-Caleb Williams,QB,CHI,73,5,9,1656,11560,manual,Tier 9
-C.J. Stroud,QB,HOU,74,6,9,1621,9758,manual,Tier 9
-Patrick Mahomes II,QB,KC,75,7,9,1588,4046,manual,Tier 9
-Jordan Love,QB,GB,76,8,9,1555,6804,manual,Tier 9
-Trevor Lawrence,QB,JAX,77,9,9,1522,7523,manual,Tier 9
-Jared Goff,QB,DET,78,10,9,1491,3163,manual,Tier 9
-Sam LaPorta,TE,DET,79,7,9,1460,10859,manual,Tier 9
-Emmet Johnson,RB,KC,80,31,9,1430,13337,manual,Tier 9
-Travis Ettienne Jr.,RB,NO,81,32,9,1400,7543,manual,Tier 9
-Jacorey Croskey-Merritt,RB,WAS,82,33,9,1371,12533,manual,Tier 9
-T.J. Hockenson,TE,MIN,83,8,9,1342,5844,manual,Tier 9
-Davante Adams,WR,LAR,84,33,9,1314,2133,manual,Tier 9
-Jordyn Tyson,WR,NO,85,34,9,1287,13281,manual,Tier 9
-Jaylen Waddle,WR,DEN,86,35,9,1260,7526,manual,Tier 9
-Deebo Samuel SR.,WR,SF,87,36,9,1234,5872,manual,Tier 9
-DK Metcalf,WR,PIT,88,37,9,1209,5846,manual,Tier 9
-Caleb Douglas,WR,MIA,89,38,9,1183,13296,manual,Tier 9
-Denzel Boston,WR,CLE,90,39,9,1159,13346,manual,Tier 9
-Keenan Allen,WR,SF,91,40,9,1135,1479,manual,Tier 9
-Aaron Jones Sr.,RB,MIN,92,34,10,988,4199,manual,Tier 10
-Braelon Allen,RB,NYJ,93,35,10,957,11576,manual,Tier 10
-David Montgomery,RB,HOU,94,36,10,926,5892,manual,Tier 10
-RJ Harvey,RB,DEN,95,37,10,896,12489,manual,Tier 10
-Jordan Mason,RB,MIN,96,38,10,868,8408,manual,Tier 10
-Tyler Warren,TE,IND,97,9,10,840,12518,manual,Tier 10
-Dalton Kincaid,TE,BUF,98,10,10,813,10236,manual,Tier 10
-Tucker Kraft,TE,GB,280,43,99,0,9484,manual,Out for season
-Tyler Allgeier,RB,ARI,99,39,10,762,8132,manual,Tier 10
-Rico Dowdle,RB,PIT,100,40,10,737,7021,manual,Tier 10
-Khalil Shakir,WR,BUF,101,41,10,714,8134,manual,Tier 10
-Pat Bryant,WR,DEN,102,42,10,691,12492,manual,Tier 10
-Makai Lemon,WR,PHI,103,43,10,669,13294,manual,Tier 10
-Josh Cameron,WR,JAX,104,44,10,647,13394,manual,Tier 10
-Jordan Addison,WR,MIN,105,45,10,626,9756,manual,Tier 10
-Adonai Mitchell,WR,NYJ,106,46,10,606,11625,manual,Tier 10
-Omar Cooper Jr.,WR,NYJ,107,47,10,587,13276,manual,Tier 10
-Cam Ward,QB,TEN,108,11,10,568,12522,manual,Tier 10
-Kirk Cousins,QB,MIN,109,12,10,550,1166,manual,Tier 10
-Bryce Young,QB,CAR,110,13,10,532,9228,manual,Tier 10
-Jayden Daniels,QB,WAS,111,14,10,515,11566,manual,Tier 10
-Brenton Strange,TE,JAX,112,11,11,489,9480,manual,Tier 11
-Kyle Pitts Sr.,TE,ATL,113,12,11,481,7553,manual,Tier 11
-Chig Okonkwo,TE,WAS,114,13,11,473,8210,manual,Tier 11
-Colston Loveland,TE,CHI,115,14,11,466,12517,manual,Tier 11
-Sione Vaki,RB,DET,116,41,11,458,11729,manual,Tier 11
-Justice Hill,RB,BAL,117,42,11,451,5995,manual,Tier 11
-Samaje Perine,RB,CIN,118,43,11,443,4147,manual,Tier 11
-Woody Marks,RB,HOU,119,44,11,436,12474,manual,Tier 11
-Dylan Sampson,RB,CLE,120,45,11,429,12469,manual,Tier 11
-Kaelon Black,RB,SF,121,46,11,422,13414,manual,Tier 11
-Tyrone Tracy Jr.,RB,NYG,122,47,11,415,11655,manual,Tier 11
-Audric Estime,RB,NO,123,48,11,408,11579,manual,Tier 11
-Mike Washington Jr.,RB,LV,124,49,11,402,13305,manual,Tier 11
-Devin Singletary,RB,NYG,125,50,11,395,6130,manual,Tier 11
-Tank Dell,WR,HOU,126,48,11,389,9502,manual,Tier 11
-Konata Mumpfield,WR,LAR,127,49,11,383,12718,manual,Tier 11
-Malachi Fields,WR,NYG,128,50,11,376,13285,manual,Tier 11
-Germie Bernard,WR,PIT,129,51,11,370,13274,manual,Tier 11
-Antonio Williams,WR,WAS,130,52,12,358,13301,manual,Tier 12
-Ryan Flournoy,WR,DAL,131,53,12,355,11783,manual,Tier 12
-Harrison Wallace III,WR,ARI,132,54,12,352,13670,manual,Tier 12
-Elic Ayomanor,WR,TEN,133,55,12,349,12499,manual,Tier 12
-Tre Tucker,WR,LV,134,56,12,346,10213,manual,Tier 12
-Devaughn Vele,WR,NO,135,57,12,343,11834,manual,Tier 12
-Marvin Harrison Jr.,WR,HOU,136,58,12,340,11628,manual,Tier 12
-Xavier Hutchinson,WR,HOU,137,59,12,337,10218,manual,Tier 12
-Brandon Aiyuk,WR,WAS,138,60,12,334,6803,manual,Tier 12
-Hunter Henry,TE,NE,139,15,12,331,3214,manual,Tier 12
-Dallas Goedert,TE,PHI,140,16,12,329,5022,manual,Tier 12
-Pat Freiermuth,TE,PIT,141,17,12,326,7600,manual,Tier 12
-Dalton Schultz,TE,HOU,142,18,12,323,5001,manual,Tier 12
-Mike Gesicki,TE,CIN,143,19,12,320,4993,manual,Tier 12
-Fernando Mendoza,QB,LV,144,15,12,317,13269,manual,Tier 12
-Bo Nix,QB,DEN,145,16,12,315,11563,manual,Tier 12
-Matthew Stafford,QB,LAR,146,17,12,312,421,manual,Tier 12
-Baker Mayfield,QB,TB,147,18,12,309,4892,manual,Tier 12
-Anthony Richardson,QB,IND,148,19,12,306,9229,manual,Tier 12
-J.J. McCarthy,QB,NYG,149,20,12,304,11565,manual,Tier 12
-Joe Milton III,QB,PHI,150,21,12,301,11557,manual,Tier 12
-Sam Darnold,QB,SEA,151,22,12,298,4943,manual,Tier 12
-Shedeur Sanders,QB,CLE,152,23,12,296,12524,manual,Tier 12
-Justin Herbert,QB,LAC,153,24,12,293,6797,manual,Tier 12
-Geno Smith,QB,NYJ,154,25,12,291,1373,manual,Tier 12
-Michael Mayer,TE,LV,155,20,12,288,9482,manual,Tier 12
-Mark Andrews,TE,BAL,156,21,12,286,5012,manual,Tier 12
-AJ Barner,TE,SEA,157,22,12,283,11603,manual,Tier 12
-Darren Waller,TE,CAR,158,23,12,281,2505,manual,Tier 12
-Tyler Higbee,TE,LAR,159,24,12,278,3271,manual,Tier 12
-Chris Rodriguez,RB,JAX,160,51,13,270,10219,auto,Not on updated list
-Jadarian Price,RB,SEA,161,52,13,266,13286,auto,Not on updated list
-Chimere Dike,WR,TEN,162,61,13,263,12540,auto,Not on updated list
-Kenny Gainwell,RB,TB,163,53,13,259,7567,auto,Not on updated list
-Will Shipley,RB,PHI,164,54,13,256,11577,auto,Not on updated list
-Alvin Kamara,RB,NO,165,55,13,253,4035,auto,Not on updated list
-Brian Thomas Jr.,WR,JAX,166,62,13,250,11631,auto,Not on updated list
-Ted Hurst,WR,TB,167,63,13,246,13317,auto,Not on updated list
-DeMario Douglas,WR,NE,168,64,13,243,9501,auto,Not on updated list
-Rachaad White,RB,WAS,169,56,13,240,8136,auto,Not on updated list
-Michael Penix Jr.,QB,ATL,171,27,13,237,11559,auto,Not on updated list
-Greg Dulcich,TE,MIA,172,25,13,234,8172,auto,Not on updated list
-Sam Roush,TE,CHI,173,26,13,231,13322,auto,Not on updated list
-Colby Parkinson,TE,LAR,174,27,13,228,6865,auto,Not on updated list
-Tyler Shough,QB,NO,175,28,13,225,12545,auto,Not on updated list
-A.J. Brown,WR,NE,176,65,13,222,5859,auto,Not on updated list
-Rashod Batemen,WR,BAL,177,66,13,219,7571,auto,Not on updated list
-Malik Washington,WR,MIA,178,67,13,216,11610,auto,Not on updated list
-Courtland Sutton,WR,DEN,179,68,13,214,5045,auto,Not on updated list
-Ja'Kobi Lane,WR,BAL,180,69,13,211,13293,auto,Not on updated list
-Juwan Johnson,TE,NO,181,28,13,208,7002,auto,Not on updated list
-Seth McGowan,RB,IND,182,57,13,206,13424,auto,Not on updated list
-Corey Kiner,RB,NE,183,58,13,203,12491,auto,Not on updated list
-Tre Harris,WR,LAC,184,70,13,200,12509,auto,Not on updated list
-TreVeyon Henderson,RB,NE,185,59,13,198,12529,auto,Not on updated list
-Wan'Dale Robinson,WR,TEN,186,71,13,195,8126,auto,Not on updated list
-Mack Hollins,WR,NE,187,72,13,193,4177,auto,Not on updated list
-Alec Pierce,WR,IND,188,73,13,190,8142,auto,Not on updated list
-J.K. Dobbins,RB,JAX,189,60,13,188,6806,auto,Not on updated list
-Xavier Worthy,WR,KC,190,74,13,185,11624,auto,Not on updated list
-Chris Godwin Jr.,WR,TB,191,75,13,183,4037,auto,Not on updated list
-Malik Willis,QB,MIA,192,29,13,181,8161,auto,Not on updated list
-Jacoby Brissett,QB,BAL,170,26,13,238,3257,manual,Not on updated list
-Eli Raridon,TE,NE,193,29,13,176,13421,auto,Not on updated list
-Carson Beck,QB,ARI,194,30,13,174,13272,auto,Not on updated list
-Emanuel Wilson,RB,SEA,195,61,13,172,11435,auto,Not on updated list
-Travis Hunter,WR,JAX,196,76,13,169,12530,auto,Not on updated list
-Mason Taylor,TE,NYJ,197,30,13,167,12498,auto,Not on updated list
-Kenyon Sadiq,TE,NYJ,198,31,13,165,13330,auto,Not on updated list
-Bam Knight,RB,ARI,199,62,13,163,8122,auto,Not on updated list
-Brian Robinson,RB,ATL,200,63,13,161,8154,auto,Not on updated list
-Kendre Miller,RB,DAL,201,64,13,159,9757,auto,Not on updated list
-Jaylin Noel,WR,HOU,202,77,13,157,12536,auto,Not on updated list
-Keon Coleman,WR,BUF,203,78,13,155,11637,auto,Not on updated list
-Dontayvion Wicks,WR,PHI,204,79,13,153,9486,auto,Not on updated list
-Keaton Mitchell,RB,LAC,205,65,13,151,9511,auto,Not on updated list
-MarShawn Lloyd,RB,GB,206,66,13,149,11581,auto,Not on updated list
-Romeo Doubs,WR,NE,207,80,13,147,8121,auto,Not on updated list
-Kendrick Bourne,WR,ARI,208,81,13,145,4454,auto,Not on updated list
-Jaylen Wright,RB,MIA,209,67,14,141,11643,auto,Provisional
-Jonathon Brooks,RB,CAR,210,68,14,133,11583,auto,Provisional
-Tyjae Spears,RB,TEN,211,69,14,131,9508,auto,Provisional
-Kaleb Johnson,RB,GB,212,70,14,128,12504,auto,Provisional
-Kimani Vidal,RB,LAC,213,71,14,124,11647,auto,Provisional
-Isiah Pacheco,RB,DET,214,72,14,121,8205,auto,Provisional
-Kalif Raymond,WR,CHI,215,82,14,117,3634,auto,Provisional
-Michael Pittman Jr.,WR,PIT,216,83,14,111,6819,auto,Provisional
-Quentin Johnston,WR,LAC,217,84,14,108,9754,auto,Provisional
-Tyreek Hill,WR,FA,218,85,14,105,3321,auto,Provisional
-Cyrus Allen,WR,KC,219,86,14,102,13413,auto,Provisional
-Dohnte Meyers,WR,CIN,220,87,14,98,13264,auto,Provisional
-Chris Bell,WR,MIA,221,88,14,96,13311,auto,Provisional
-Jauan Jennings,WR,FA,222,89,14,83,7049,auto,Provisional
-De'Zhaun Stribling,WR,SF,223,90,14,80,13417,auto,Provisional
-Roman Wilson,WR,PIT,224,91,14,74,11630,auto,Provisional
-Jake Ferguson,TE,DAL,225,32,14,63,8110,auto,Provisional
-Rashid Shaheed,WR,SEA,226,92,14,61,8676,auto,Provisional
-Cooper Kupp,WR,SEA,227,93,14,59,4039,auto,Provisional
-Tank Bigsby,RB,PHI,228,73,14,56,9225,auto,Provisional
-Oronde Gadsden II,TE,LAC,229,33,14,54,12493,auto,Provisional
-Trey Benson,RB,ARI,230,74,14,52,11589,auto,Provisional
-Jayden Reed,WR,GB,231,94,14,50,10222,auto,Provisional
-Tory Horton,WR,SEA,232,95,14,44,12497,auto,Provisional
-Raheim Sanders,RB,CLE,233,75,14,41,12472,auto,Provisional
-Kayshon Boutte,WR,HOU,234,96,14,40,9504,auto,Provisional
-Ricky Pearsall,WR,SF,235,97,14,39,11638,auto,Provisional
-Troy Franklin,WR,DEN,236,98,14,37,11627,auto,Provisional
-Cade Otton,TE,TB,237,34,14,36,8111,auto,Provisional
-Josh Palmer,WR,BUF,238,99,14,35,7670,auto,Provisional
-Jayden Higgins,WR,HOU,239,100,14,34,12484,auto,Provisional
-Zach Ertz,TE,PHI,240,35,14,33,1339,auto,Provisional
-Marquise Brown,WR,FA,241,101,14,32,5848,auto,Provisional
-Najee Harris,RB,FA,242,76,14,31,7528,auto,Provisional
-Noah Fant,TE,NO,243,36,14,29,5857,auto,Provisional
-David Njoku,TE,LAC,244,37,14,28,4033,auto,Provisional
-Ty Johnson,RB,BUF,246,77,14,26,6039,auto,Provisional
-Jerry Jeudy,WR,CLE,247,102,14,25,6783,auto,Provisional
-Jake Tonges,TE,SF,248,38,14,24,8698,auto,Provisional
-Jalen Nailor,WR,LV,249,103,14,23,8180,auto,Provisional
-Theo Johnson,TE,NYG,250,39,14,22,11597,auto,Provisional
-Xavier Legette,WR,CAR,251,104,14,21,11626,auto,Provisional
-Gunnar Helm,TE,TEN,252,40,14,20,12502,auto,Provisional
-Calvin Ridley,WR,TEN,253,105,14,19,4981,auto,Provisional
-Evan Engram,TE,DEN,254,41,14,18,4066,auto,Provisional
-Mason Rudolph,QB,PIT,245,31,14,27,4972,auto,Provisional
-Jameis Winston,QB,NYG,257,34,14,15,2306,auto,Provisional
-Marcus Mariota,QB,WAS,258,35,14,14,2307,manual,Provisional
-Kyler Murray,QB,MIN,259,36,14,13,5849,manual,Provisional
-Jalon Daniels,QB,TB,261,38,14,11,13425,manual,Provisional
-Carson Wentz,QB,MIN,262,39,14,10,3161,auto,Provisional
-Case Keenum,QB,CHI,263,40,14,9,1737,auto,Provisional
-Drew Lock,QB,SEA,264,41,14,8,5854,auto,Provisional
-Daniel Jones,QB,ATL,265,42,14,7,5870,manual,Provisional
-Tua Tagovailoa,QB,FA,268,45,14,2,6768,manual,Provisional
-Tyson Bagent,QB,CHI,266,43,14,6,11256,auto,Provisional
-Mac Jones,QB,SF,260,37,14,12,7527,manual,Provisional
-Kyle McCord,QB,MIA,256,33,14,16,12494,manual,Provisional
-Justin Fields,QB,KC,267,44,14,3,7591,manual,Provisional
-Aaron Rodgers,QB,FA,269,46,14,1,96,manual,Provisional
-Spencer Rattler,QB,NO,255,32,14,17,11562,manual,Provisional
-Lamar Jackson,QB,BAL,270,47,99,0,4881,manual,Out for season
-De'Von Achane,RB,MIA,271,78,99,0,9226,auto,Out for season
-Jaxson Dart,QB,NYG,272,48,99,0,12508,auto,Out for season
-Jalen Hurts,QB,PHI,273,49,99,0,6904,manual,Out for season
-Terry McLaurin,WR,WAS,274,106,99,0,5927,manual,Out for season
-Michael Wilson,WR,ARI,275,107,99,0,10232,manual,Out for season
-Puka Nacua,WR,LAR,276,108,99,0,9493,manual,Out for season
-Terrance Ferguson,TE,LAR,277,42,99,0,12487,manual,Out for season
-Drake Maye,QB,NE,278,50,99,0,11564,manual,Out for season
-Deshaun Watson,QB,CLE,279,51,99,0,4017,manual,Out for season
+Jaxon Smith-Njigba,WR,SEA,2,1,1,9350,9488,manual,Tier 1
+Christian McCaffrey,RB,SF,3,2,2,8678,4034,manual,Tier 2
+Kenneth Walker III,RB,KC,4,3,2,8613,8151,manual,Tier 2
+Chuba Hubbard,RB,CAR,5,4,2,8550,7594,manual,Tier 2
+CeeDee Lamb,WR,DAL,6,2,2,8487,6786,manual,Tier 2
+Ja'Marr Chase,WR,CIN,7,3,2,8424,7564,manual,Tier 2
+Amon-Ra St. Brown,WR,DET,8,4,3,7694,7547,manual,Tier 3
+Bijan Robinson,RB,ATL,9,5,3,7514,9509,manual,Tier 3
+James Cook III,RB,BUF,10,6,3,7338,8138,manual,Tier 3
+Justin Jefferson,WR,MIN,11,5,3,7167,6794,manual,Tier 3
+Jonathan Taylor,RB,IND,12,7,4,6772,6813,manual,Tier 4
+Matthew Golden,WR,GB,13,6,4,6609,12501,manual,Tier 4
+Christian Watson,WR,GB,14,7,4,6449,8167,manual,Tier 4
+Javonte Williams,RB,DAL,15,8,4,6293,7588,manual,Tier 4
+Drake London,WR,ATL,16,8,4,6141,8112,manual,Tier 4
+Tee Higgins,WR,CIN,17,9,4,5992,6801,manual,Tier 4
+Blake Corum,RB,LAR,18,9,4,5847,11586,manual,Tier 4
+Brock Bowers,TE,LV,19,1,4,5706,11604,manual,Tier 4
+Zay Flowers,WR,BAL,20,10,5,5358,9997,manual,Tier 5
+Carnell Tate,WR,TEN,21,11,5,5262,13279,manual,Tier 5
+George Pickens,WR,DAL,22,12,5,5169,8137,manual,Tier 5
+Nico Collins,WR,HOU,23,13,5,5077,7569,manual,Tier 5
+Trey Mcbride,TE,ARI,24,2,5,4986,8130,manual,Tier 5
+Chris Olave,WR,NO,25,14,5,4898,8144,manual,Tier 5
+DeVonta Smith,WR,PHI,26,15,5,4810,7525,manual,Tier 5
+Tony Pollard,RB,TEN,27,10,5,4725,5967,manual,Tier 5
+Josh Jacobs,RB,GB,28,11,5,4641,5850,manual,Tier 5
+Zach Charbonnet,RB,SEA,29,12,5,4558,9753,manual,Tier 5
+Bhaysul Tuten,RB,JAX,30,13,5,4477,12490,manual,Tier 5
+George Kittle,TE,SF,31,3,5,4397,4217,manual,Tier 5
+Ashton Jeanty,RB,LV,32,14,5,4319,12527,manual,Tier 5
+Parker Washington,WR,JAX,33,16,5,4242,9487,manual,Tier 5
+Tetairoa McMillan,WR,CAR,34,17,5,4167,12526,manual,Tier 5
+Jonah Coleman,RB,DEN,35,15,5,4093,13345,manual,Tier 5
+Josh Allen,QB,BUF,36,1,5,4020,4984,manual,Tier 5
+Joe Burrow,QB,CIN,37,2,5,3948,6770,manual,Tier 5
+Bucky Irving,RB,TB,38,16,6,3783,11584,manual,Tier 6
+Malik Nabers,WR,NYG,39,18,6,3689,11632,manual,Tier 6
+D'Andre Swift,RB,CHI,40,17,6,3598,6790,manual,Tier 6
+Isaiah Likely,TE,NYG,41,4,6,3510,8131,manual,Tier 6
+Chase Brown,RB,CIN,42,18,6,3423,9224,manual,Tier 6
+Mike Evans,WR,SF,43,19,6,3339,2216,manual,Tier 6
+Rome Odunze,WR,CHI,44,20,6,3257,11620,manual,Tier 6
+Luther Burden III,WR,CHI,45,21,6,3176,12519,manual,Tier 6
+Ladd McConkey,WR,LAC,46,22,6,3098,11635,manual,Tier 6
+Jameson Williams,WR,DET,47,23,6,3022,8148,manual,Tier 6
+Jaylen Warren,RB,PIT,48,19,6,2947,8228,manual,Tier 6
+Derrick Henry,RB,BAL,49,20,6,2875,3198,manual,Tier 6
+Rhamondre Stevenson,RB,NE,50,21,6,2804,7611,manual,Tier 6
+DJ Moore,WR,BUF,51,24,6,2735,4983,manual,Tier 6
+Brock Purdy,QB,SF,52,3,6,2667,8183,manual,Tier 6
+Garrett Wilson,WR,NYJ,53,25,6,2602,8146,manual,Tier 6
+Omarion Hampton,RB,LAC,54,22,6,2537,12507,manual,Tier 6
+KC Concepcion Jr.,WR,CLE,55,26,7,2330,13298,manual,Tier 7
+Harold Fannin Jr.,TE,CLE,56,5,7,2289,12506,manual,Tier 7
+Breece Hall,RB,NYJ,57,23,7,2248,8155,manual,Tier 7
+Jeremiyah Love,RB,ARI,58,24,7,2209,13287,manual,Tier 7
+Travis Kelce,TE,KC,59,6,7,2169,1466,manual,Tier 7
+Jacorey Croskey-Merritt,RB,WAS,60,25,7,2131,12533,manual,Tier 7
+Stefon Diggs,WR,WAS,61,27,7,2093,2449,manual,Tier 7
+T.J. Hockenson,TE,MIN,62,7,7,2056,5844,manual,Tier 7
+Jalen Coker,WR,CAR,63,28,7,2020,11646,manual,Tier 7
+Saquon Barkley,RB,PHI,64,26,7,1984,4866,manual,Tier 7
+Kyle Monangai,RB,CHI,65,27,7,1949,12534,manual,Tier 7
+Josh Downs,WR,KC,66,29,7,1915,9500,manual,Tier 7
+Kyren Williams,RB,LAR,67,28,7,1881,8150,manual,Tier 7
+Dak Prescott,QB,DAL,68,4,7,1847,3294,manual,Tier 7
+Jordan Love,QB,GB,69,5,7,1815,6804,manual,Tier 7
+Caleb Williams,QB,CHI,70,6,7,1783,11560,manual,Tier 7
+C.J. Stroud,QB,HOU,71,7,7,1751,9758,manual,Tier 7
+Patrick Mahomes II,QB,KC,72,8,7,1720,4046,manual,Tier 7
+Deebo Samuel SR.,WR,SF,73,30,7,1690,5872,manual,Tier 7
+Emeka Egbuka,WR,TB,74,31,7,1660,12514,manual,Tier 7
+Pat Bryant,WR,DEN,75,32,7,1630,12492,manual,Tier 7
+Cam Skattebo,RB,NYG,76,29,7,1601,12481,manual,Tier 7
+Rashee Rice,WR,KC,77,33,7,1573,10229,manual,Tier 7
+RJ Harvey,RB,DEN,78,30,7,1545,12489,manual,Tier 7
+Khalil Shakir,WR,BUF,79,34,7,1518,8134,manual,Tier 7
+Travis Ettienne Jr.,RB,NO,80,31,8,1448,7543,manual,Tier 8
+Ollie Gordon II,RB,MIA,81,32,8,1407,12495,manual,Tier 8
+Quinshon Judkins,RB,CLE,82,33,8,1366,12512,manual,Tier 8
+Jakobi Meyers,WR,JAX,83,35,8,1327,5947,manual,Tier 8
+Tyler Warren,TE,IND,84,8,8,1289,12518,manual,Tier 8
+Davante Adams,WR,LAR,85,36,8,1252,2133,manual,Tier 8
+Jared Goff,QB,DET,86,9,8,1216,3163,manual,Tier 8
+Trevor Lawrence,QB,JAX,87,10,8,1181,7523,manual,Tier 8
+Sam LaPorta,TE,DET,88,9,8,1147,10859,manual,Tier 8
+Aaron Jones Sr.,RB,MIN,89,34,8,1114,4199,manual,Tier 8
+Braelon Allen,RB,NYJ,90,35,8,1082,11576,manual,Tier 8
+Caleb Douglas,WR,MIA,91,37,8,1051,13296,manual,Tier 8
+Jordan Addison,WR,MIN,92,38,8,1021,9756,manual,Tier 8
+DK Metcalf,WR,PIT,93,39,8,991,5846,manual,Tier 8
+Jaylen Waddle,WR,DEN,94,40,8,963,7526,manual,Tier 8
+Dalton Kincaid,TE,BUF,95,10,8,935,10236,manual,Tier 8
+Woody Marks,RB,HOU,96,36,8,908,12474,manual,Tier 8
+Emmet Johnson,RB,KC,97,37,8,882,13337,manual,Tier 8
+Sean Tucker,RB,TB,98,38,8,857,9506,manual,Tier 8
+Jordan Mason,RB,MIN,99,39,8,832,8408,manual,Tier 8
+Denzel Boston,WR,CLE,100,41,9,714,13346,manual,Tier 9
+Jordyn Tyson,WR,NO,101,42,9,694,13281,manual,Tier 9
+Omar Cooper Jr.,WR,NYJ,102,43,9,675,13276,manual,Tier 9
+Harrison Wallace III,WR,ARI,103,44,9,657,13670,manual,Tier 9
+Ted Hurst,WR,TB,104,45,9,639,13317,manual,Tier 9
+Dylan Sampson,RB,CLE,105,40,9,622,12469,manual,Tier 9
+Justice Hill,RB,BAL,106,41,9,605,5995,manual,Tier 9
+Cam Ward,QB,TEN,107,11,9,588,12522,manual,Tier 9
+Kirk Cousins,QB,MIN,108,12,9,572,1166,manual,Tier 9
+Bryce Young,QB,CAR,109,13,9,557,9228,manual,Tier 9
+Anthony Richardson,QB,IND,110,14,9,542,9229,manual,Tier 9
+Jayden Daniels,QB,WAS,111,15,9,527,11566,manual,Tier 9
+Colston Loveland,TE,CHI,112,11,9,512,12517,manual,Tier 9
+Keenan Allen,WR,SF,113,46,9,498,1479,manual,Tier 9
+Tyler Allgeier,RB,ARI,114,42,9,485,8132,manual,Tier 9
+Samaje Perine,RB,CIN,115,43,9,472,4147,manual,Tier 9
+Rico Dowdle,RB,PIT,116,44,9,459,7021,manual,Tier 9
+Brenton Strange,TE,JAX,117,12,9,446,9480,manual,Tier 9
+Kyle Pitts Sr.,TE,ATL,118,13,9,434,7553,manual,Tier 9
+Chig Okonkwo,TE,WAS,119,14,9,422,8210,manual,Tier 9
+Konata Mumpfield,WR,LAR,120,47,10,407,12718,manual,Tier 10
+Quentin Johnston,WR,LAC,121,48,10,403,9754,manual,Tier 10
+Xavier Hutchinson,WR,HOU,122,49,10,399,10218,manual,Tier 10
+Adonai Mitchell,WR,NYJ,123,50,10,395,11625,manual,Tier 10
+Makai Lemon,WR,PHI,124,51,10,391,13294,manual,Tier 10
+Elic Ayomanor,WR,TEN,125,52,10,387,12499,manual,Tier 10
+Tre Tucker,WR,LV,126,53,10,383,10213,manual,Tier 10
+Josh Cameron,WR,JAX,127,54,10,379,13394,manual,Tier 10
+Matthew Stafford,QB,LAR,128,16,10,375,421,manual,Tier 10
+Justin Herbert,QB,LAC,129,17,10,372,6797,manual,Tier 10
+Baker Mayfield,QB,TB,130,18,10,368,4892,manual,Tier 10
+Bo Nix,QB,DEN,131,19,10,364,11563,manual,Tier 10
+Ryan Flournoy,WR,DAL,132,55,10,361,11783,manual,Tier 10
+Germie Bernard,WR,PIT,133,56,10,357,13274,manual,Tier 10
+Pat Freiermuth,TE,PIT,134,15,10,354,7600,manual,Tier 10
+Devaughn Vele,WR,NO,135,57,10,350,11834,manual,Tier 10
+Tank Dell,WR,HOU,136,58,10,347,9502,manual,Tier 10
+Kaelon Black,RB,SF,137,45,10,343,13414,manual,Tier 10
+Raheim Sanders,RB,CLE,138,46,10,340,12472,manual,Tier 10
+Isiah Pacheco,RB,DET,139,47,10,336,8205,manual,Tier 10
+Jaylen Wright,RB,MIA,140,48,10,333,11643,manual,Tier 10
+J.K. Dobbins,RB,JAX,141,49,10,330,6806,manual,Tier 10
+Antonio Williams,WR,WAS,142,59,10,326,13301,manual,Tier 10
+Marvin Harrison Jr.,WR,HOU,143,60,10,323,11628,manual,Tier 10
+Dallas Goedert,TE,PHI,144,16,10,320,5022,manual,Tier 10
+Cade Otton,TE,TB,145,17,10,317,8111,manual,Tier 10
+Hunter Henry,TE,NE,146,18,10,314,3214,manual,Tier 10
+Tommy Tremble,TE,CAR,147,19,10,310,7694,manual,Tier 10
+Jonathon Brooks,RB,CAR,148,50,10,307,11583,manual,Tier 10
+Fernando Mendoza,QB,LV,149,20,10,304,13269,manual,Tier 10
+Shedeur Sanders,QB,CLE,150,21,10,301,12524,manual,Tier 10
+Sam Darnold,QB,SEA,151,22,10,298,4943,manual,Tier 10
+J.J. McCarthy,QB,NYG,152,23,10,295,11565,manual,Tier 10
+Geno Smith,QB,NYJ,153,24,10,292,1373,manual,Tier 10
+Joe Milton III,QB,PHI,154,25,10,289,11557,manual,Tier 10
+Tyler Higbee,TE,LAR,155,20,10,287,3271,manual,Tier 10
+Juwan Johnson,TE,NO,156,21,10,284,7002,manual,Tier 10
+AJ Barner,TE,SEA,157,22,10,281,11603,manual,Tier 10
+Mike Gesicki,TE,CIN,158,23,10,278,4993,manual,Tier 10
+Colby Parkinson,TE,LAR,159,24,10,275,6865,manual,Tier 10
+Dalton Schultz,TE,HOU,160,25,10,273,5001,manual,Tier 10
+David Montgomery,RB,HOU,161,51,13,265,5892,auto,Not on updated list
+Sione Vaki,RB,DET,162,52,13,262,11729,auto,Not on updated list
+Tyrone Tracy Jr.,RB,NYG,163,53,13,259,11655,auto,Not on updated list
+Audric Estime,RB,NO,164,54,13,256,11579,auto,Not on updated list
+Mike Washington Jr.,RB,LV,165,55,13,253,13305,auto,Not on updated list
+Devin Singletary,RB,NYG,166,56,13,251,6130,auto,Not on updated list
+Malachi Fields,WR,NYG,167,61,13,248,13285,auto,Not on updated list
+Brandon Aiyuk,WR,WAS,168,62,13,245,6803,auto,Not on updated list
+Michael Mayer,TE,LV,169,26,13,243,9482,auto,Not on updated list
+Mark Andrews,TE,BAL,170,27,13,240,5012,auto,Not on updated list
+Darren Waller,TE,CAR,171,28,13,237,2505,auto,Not on updated list
+Chris Rodriguez,RB,JAX,172,57,13,235,10219,auto,Not on updated list
+Jadarian Price,RB,SEA,173,58,13,232,13286,auto,Not on updated list
+Chimere Dike,WR,TEN,174,63,13,230,12540,auto,Not on updated list
+Kenny Gainwell,RB,TB,175,59,13,227,7567,auto,Not on updated list
+Will Shipley,RB,PHI,176,60,13,225,11577,auto,Not on updated list
+Alvin Kamara,RB,NO,177,61,13,222,4035,auto,Not on updated list
+Brian Thomas Jr.,WR,JAX,178,64,13,220,11631,auto,Not on updated list
+DeMario Douglas,WR,NE,179,65,13,217,9501,auto,Not on updated list
+Rachaad White,RB,WAS,180,62,13,215,8136,auto,Not on updated list
+Jacoby Brissett,QB,BAL,181,26,13,213,3257,auto,Not on updated list
+Michael Penix Jr.,QB,ATL,182,27,13,210,11559,auto,Not on updated list
+Greg Dulcich,TE,MIA,183,29,13,208,8172,auto,Not on updated list
+Sam Roush,TE,CHI,184,30,13,206,13322,auto,Not on updated list
+Tyler Shough,QB,NO,185,28,13,204,12545,auto,Not on updated list
+A.J. Brown,WR,NE,186,66,13,201,5859,auto,Not on updated list
+Rashod Batemen,WR,BAL,187,67,13,199,7571,auto,Not on updated list
+Malik Washington,WR,MIA,188,68,13,197,11610,auto,Not on updated list
+Courtland Sutton,WR,DEN,189,69,13,195,5045,auto,Not on updated list
+Ja'Kobi Lane,WR,BAL,190,70,13,193,13293,auto,Not on updated list
+Seth McGowan,RB,IND,191,63,13,191,13424,auto,Not on updated list
+Corey Kiner,RB,NE,192,64,13,189,12491,auto,Not on updated list
+Tre Harris,WR,LAC,193,71,13,187,12509,auto,Not on updated list
+TreVeyon Henderson,RB,NE,194,65,13,184,12529,auto,Not on updated list
+Wan'Dale Robinson,WR,TEN,195,72,13,182,8126,auto,Not on updated list
+Mack Hollins,WR,NE,196,73,13,181,4177,auto,Not on updated list
+Alec Pierce,WR,IND,197,74,13,179,8142,auto,Not on updated list
+Xavier Worthy,WR,KC,198,75,13,177,11624,auto,Not on updated list
+Chris Godwin Jr.,WR,TB,199,76,13,175,4037,auto,Not on updated list
+Malik Willis,QB,MIA,200,29,13,173,8161,auto,Not on updated list
+Eli Raridon,TE,NE,201,31,13,171,13421,auto,Not on updated list
+Carson Beck,QB,ARI,202,30,13,169,13272,auto,Not on updated list
+Emanuel Wilson,RB,SEA,203,66,13,167,11435,auto,Not on updated list
+Travis Hunter,WR,JAX,204,77,13,165,12530,auto,Not on updated list
+Mason Taylor,TE,NYJ,205,32,13,164,12498,auto,Not on updated list
+Kenyon Sadiq,TE,NYJ,206,33,13,162,13330,auto,Not on updated list
+Bam Knight,RB,ARI,207,67,13,160,8122,auto,Not on updated list
+Brian Robinson,RB,ATL,208,68,13,158,8154,auto,Not on updated list
+Kendre Miller,RB,DAL,209,69,13,157,9757,auto,Not on updated list
+Jaylin Noel,WR,HOU,210,78,13,155,12536,auto,Not on updated list
+Keon Coleman,WR,BUF,211,79,13,153,11637,auto,Not on updated list
+Dontayvion Wicks,WR,PHI,212,80,13,151,9486,auto,Not on updated list
+Keaton Mitchell,RB,LAC,213,70,13,150,9511,auto,Not on updated list
+MarShawn Lloyd,RB,GB,214,71,13,148,11581,auto,Not on updated list
+Romeo Doubs,WR,NE,215,81,13,147,8121,auto,Not on updated list
+Kendrick Bourne,WR,ARI,216,82,13,145,4454,auto,Not on updated list
+Tyjae Spears,RB,TEN,217,72,14,131,9508,auto,Provisional
+Kaleb Johnson,RB,GB,218,73,14,128,12504,auto,Provisional
+Kimani Vidal,RB,LAC,219,74,14,124,11647,auto,Provisional
+Kalif Raymond,WR,CHI,220,83,14,117,3634,auto,Provisional
+Michael Pittman Jr.,WR,PIT,221,84,14,111,6819,auto,Provisional
+Tyreek Hill,WR,FA,222,85,14,105,3321,auto,Provisional
+Cyrus Allen,WR,KC,223,86,14,102,13413,auto,Provisional
+Dohnte Meyers,WR,CIN,224,87,14,98,13264,auto,Provisional
+Chris Bell,WR,MIA,225,88,14,96,13311,auto,Provisional
+Jauan Jennings,WR,FA,226,89,14,83,7049,auto,Provisional
+De'Zhaun Stribling,WR,SF,227,90,14,80,13417,auto,Provisional
+Roman Wilson,WR,PIT,228,91,14,74,11630,auto,Provisional
+Jake Ferguson,TE,DAL,229,34,14,63,8110,auto,Provisional
+Rashid Shaheed,WR,SEA,230,92,14,61,8676,auto,Provisional
+Cooper Kupp,WR,SEA,231,93,14,59,4039,auto,Provisional
+Tank Bigsby,RB,PHI,232,75,14,56,9225,auto,Provisional
+Oronde Gadsden II,TE,LAC,233,35,14,54,12493,auto,Provisional
+Trey Benson,RB,ARI,234,76,14,52,11589,auto,Provisional
+Jayden Reed,WR,GB,235,94,14,50,10222,auto,Provisional
+Tory Horton,WR,SEA,236,95,14,44,12497,auto,Provisional
+Kayshon Boutte,WR,HOU,237,96,14,40,9504,auto,Provisional
+Ricky Pearsall,WR,SF,238,97,14,39,11638,auto,Provisional
+Troy Franklin,WR,DEN,239,98,14,37,11627,auto,Provisional
+Josh Palmer,WR,BUF,240,99,14,35,7670,auto,Provisional
+Jayden Higgins,WR,HOU,241,100,14,34,12484,auto,Provisional
+Zach Ertz,TE,PHI,242,36,14,33,1339,auto,Provisional
+Marquise Brown,WR,FA,243,101,14,32,5848,auto,Provisional
+Najee Harris,RB,FA,244,77,14,31,7528,auto,Provisional
+Noah Fant,TE,NO,245,37,14,29,5857,auto,Provisional
+David Njoku,TE,LAC,246,38,14,28,4033,auto,Provisional
+Mason Rudolph,QB,PIT,247,31,14,27,4972,auto,Provisional
+Ty Johnson,RB,BUF,248,78,14,26,6039,auto,Provisional
+Jerry Jeudy,WR,CLE,249,102,14,25,6783,auto,Provisional
+Jake Tonges,TE,SF,250,39,14,24,8698,auto,Provisional
+Jalen Nailor,WR,LV,251,103,14,23,8180,auto,Provisional
+Theo Johnson,TE,NYG,252,40,14,22,11597,auto,Provisional
+Xavier Legette,WR,CAR,253,104,14,21,11626,auto,Provisional
+Gunnar Helm,TE,TEN,254,41,14,20,12502,auto,Provisional
+Calvin Ridley,WR,TEN,255,105,14,19,4981,auto,Provisional
+Evan Engram,TE,DEN,256,42,14,18,4066,auto,Provisional
+Spencer Rattler,QB,NO,257,32,14,17,11562,manual,Provisional
+Kyle McCord,QB,MIA,258,33,14,16,12494,manual,Provisional
+Jameis Winston,QB,NYG,259,34,14,15,2306,auto,Provisional
+Marcus Mariota,QB,WAS,260,35,14,14,2307,manual,Provisional
+Kyler Murray,QB,MIN,261,36,14,13,5849,manual,Provisional
+Mac Jones,QB,SF,262,37,14,12,7527,manual,Provisional
+Jalon Daniels,QB,TB,263,38,14,11,13425,manual,Provisional
+Carson Wentz,QB,MIN,264,39,14,10,3161,auto,Provisional
+Case Keenum,QB,CHI,265,40,14,9,1737,auto,Provisional
+Drew Lock,QB,SEA,266,41,14,8,5854,auto,Provisional
+Daniel Jones,QB,ATL,267,42,14,7,5870,manual,Provisional
+Tyson Bagent,QB,CHI,268,43,14,6,11256,auto,Provisional
+Justin Fields,QB,KC,269,44,14,3,7591,manual,Provisional
+Tua Tagovailoa,QB,FA,270,45,14,2,6768,manual,Provisional
+Aaron Rodgers,QB,FA,271,46,14,1,96,manual,Provisional
+Lamar Jackson,QB,BAL,272,47,99,0,4881,manual,Out for season
+De'Von Achane,RB,MIA,273,79,99,0,9226,auto,Out for season
+Jaxson Dart,QB,NYG,274,48,99,0,12508,auto,Out for season
+Jalen Hurts,QB,PHI,275,49,99,0,6904,manual,Out for season
+Terry McLaurin,WR,WAS,276,106,99,0,5927,manual,Out for season
+Michael Wilson,WR,ARI,277,107,99,0,10232,manual,Out for season
+Puka Nacua,WR,LAR,278,108,99,0,9493,manual,Out for season
+Terrance Ferguson,TE,LAR,279,43,99,0,12487,manual,Out for season
+Drake Maye,QB,NE,280,50,99,0,11564,manual,Out for season
+Deshaun Watson,QB,CLE,281,51,99,0,4017,manual,Out for season
+Tucker Kraft,TE,GB,282,44,99,0,9484,manual,Out for season
 `;
 
 /* =====================================================================
@@ -24044,12 +24048,20 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
        ramp from the other side: these formats end their weekly RB starters around RB20, so one factor per tier would put 39%
        on Tuten → Stevenson (board 15%) and 49% on Brown → Breece Hall (board 13%); easing spreads them over the spots beside
        each boundary (23%, 13%, 27%, 24%) and the third lands inside the tier. Warren sits exactly on his tier's price; only
-       Brown is eased toward Tier 8. That pair, those spots, those two formats only, up to 30%. */
+       Brown is eased toward Tier 8. That pair, those spots, those two formats only, up to 30%.
+       A fifth (Week 15, Dec 16): in 8-team, 0 PPR leagues (any TE premium), DJ Moore (WR24) → Garrett Wilson (WR25, last of
+       the eight WRs in Week 15's Tier 6) drops ~28% (597 → 432) where AM PPR has them 4.9% apart. The same ramp again: these
+       formats end their weekly WR starters at WR24, so the drop from Tier 6 to Tier 7 is spread over the spots beside the
+       boundary (Jameson Williams → Moore 18%, Moore → Wilson 28%, Wilson → KC Concepcion 26%) and the second lands inside
+       the tier. Only Moore and Wilson are eased. That pair, those spots, those three formats only, up to 30%. */
     const CLIFF_OK = [{ teams: 8, rec: 0, tep: 0, pos: "TE", a: "10236", c: "1466", at: 9, max: 0.33 },
       { teams: 8, rec: 0, tep: 1, pos: "WR", a: "4983", c: "5859", at: 21, max: 0.30 },
       { teams: 8, rec: 0.5, tep: 1, pos: "RB", a: "4866", c: "5967", at: 20, max: 0.30 },
       { teams: 8, rec: 0, tep: 0, pos: "RB", a: "8228", c: "9224", at: 20, max: 0.30 },
-      { teams: 8, rec: 0, tep: 0.5, pos: "RB", a: "8228", c: "9224", at: 20, max: 0.30 }];
+      { teams: 8, rec: 0, tep: 0.5, pos: "RB", a: "8228", c: "9224", at: 20, max: 0.30 },
+      { teams: 8, rec: 0, tep: 0, pos: "WR", a: "4983", c: "8146", at: 24, max: 0.30 },
+      { teams: 8, rec: 0, tep: 0.5, pos: "WR", a: "4983", c: "8146", at: 24, max: 0.30 },
+      { teams: 8, rec: 0, tep: 1, pos: "WR", a: "4983", c: "8146", at: 24, max: 0.30 }];
     // an exception covers one pair at one pair of spots in one format, up to its recorded size; anything else is a cliff
     const cliffKnown = (f, pos, aSid, cSid, at, cAt) => CLIFF_OK.find(k => k.teams === f.teams && k.rec === f.rec && k.tep === f.tep && k.pos === pos && k.a === aSid && k.c === cSid && k.at === at && cAt === at + 1);
     const cliffOk = (f, pos, aSid, cSid, at, cAt, drop) => { const k = cliffKnown(f, pos, aSid, cSid, at, cAt); return !!k && drop <= k.max; };
@@ -24070,7 +24082,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       }
     }
     check("AM PPR's overall tiers create no format cliffs in 36 1QB formats", cliffs.slice(0, 5), !cliffs.length);
-    if (tolerated.length) check("Documented format-cliff exceptions still within their recorded size (8-team Standard Kincaid → Kelce, 8-team Standard TEP+1.0 DJ Moore → A.J. Brown, 8-team Half PPR TEP+1.0 Barkley → Pollard, 8-team Standard TEP 0 / +0.5 Jaylen Warren → Chase Brown)", tolerated, true);
+    if (tolerated.length) check("Documented format-cliff exceptions still within their recorded size (8-team Standard Kincaid → Kelce, 8-team Standard TEP+1.0 DJ Moore → A.J. Brown, 8-team Half PPR TEP+1.0 Barkley → Pollard, 8-team Standard TEP 0 / +0.5 Jaylen Warren → Chase Brown, 8-team Standard DJ Moore → Garrett Wilson)", tolerated, true);
     // the exceptions stay narrow (Alan, Nov 25): the same drop on any other pair, spot, format or position, or a bigger one, is still a cliff
     const X = { teams: 8, rec: 0.5, tep: 1 }, narrow = [
       ["the documented pair", cliffOk(X, "RB", "4866", "5967", 20, 21, 0.25), true],
