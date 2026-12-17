@@ -18993,7 +18993,12 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     const g = nflGameState(team, week);
     if (g.kind === "upcoming" || g.kind === "live") return { w: week, kind: g.kind, g };
     const c = SLSTATS[week], st = c && c.map ? c.map.get(sid) : undefined, lg = kdLeagueWeek(week), lp = lg ? lg.get(sid) : undefined;
-    if (st && pos === "K" && Number(st.gms_active) === 0 && !(Number(st.gp) > 0) && lp == null) return { w: week, kind: "inactive", g };
+    // Sleeper lists every rostered player in a week's players_points, so a team on its bye and an inactive kicker come
+    // back as placeholder zeros: no game (bye) and a documented inactive line win over a 0, never a game played. A
+    // nonzero league score, and any score in a week his team played, stays Sleeper's (genuine 0 and negatives kept).
+    const zero = lp == null || lp === 0;
+    if (g.kind === "bye" && zero) return { w: week, kind: "bye", g };
+    if (st && pos === "K" && Number(st.gms_active) === 0 && !(Number(st.gp) > 0) && zero) return { w: week, kind: "inactive", g };
     if (lp != null) return { w: week, kind: "played", pts: lp, st: st || null, src: "league", g };
     if (st) return { w: week, kind: "played", pts: sleeperPoints(st, sc), st, src: "stats", g };
     if (g.kind === "bye") return { w: week, kind: "bye", g };
@@ -19150,10 +19155,11 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     const sleeperPts = opts.pts;
     if (g.kind === "bye") return { kind: "bye", game: g, est: 0, text: "Bye" };
     if (g.kind === "final" && isKD(e.pos)) {   // K / D/ST: Sleeper's league points, else Sleeper's line; no line is never DNP
-      const k = sleeperPts != null ? null : kdWeek(e.sid, e.pos, e.team, week, sc), pts = sleeperPts ?? (k && k.kind === "played" ? k.pts : null);
+      const k = kdWeek(e.sid, e.pos, e.team, week, sc);   // its inactive check also sees this roster's placeholder 0
+      if (k.kind === "inactive" && !sleeperPts) return { kind: "final", game: g, pts: 0, est: 0, dnp: true, text: "DNP" };
+      const pts = sleeperPts ?? (k.kind === "played" ? k.pts : null);
       if (pts != null) return { kind: "final", game: g, pts, est: pts, text: "Final" };
-      if (k && k.kind === "inactive") return { kind: "final", game: g, pts: 0, est: 0, dnp: true, text: "DNP" };
-      return { kind: "final", game: g, pts: null, est: 0, pending: true, nodata: !!k && k.why !== "loading", text: k && k.why !== "loading" ? "Final · no stats" : "Final · pts pending" };
+      return { kind: "final", game: g, pts: null, est: 0, pending: true, nodata: k.why !== "loading", text: k.why !== "loading" ? "Final · no stats" : "Final · pts pending" };
     }
     if (g.kind === "final") {
       const pts = sleeperPts ?? weekPoints(e.sid, e.pos, week), d = statsCache[STATS_SEASONS[0]];

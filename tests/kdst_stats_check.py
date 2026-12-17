@@ -90,6 +90,11 @@ for w in range(1, CUR):
     if w in sched["BUF"]: LINES[w]["BUF"] = dline(17, sack=2)
     if w in sched[slp[K_A][2]]: LINES[w][K_A] = {"gms_active": 1} if w == 14 else {"gp": 1, "gms_active": 1, "xpa": 2, "xpm": 2, "fga": 1, "fgm": 1, "fgm_30_39": 1}
     if w in sched[K_B_TEAM] and w < 14: LINES[w][K_B] = {"gp": 1, "gms_active": 1, "xpa": 1, "xpm": 1, "fga": 1, "fgm": 1, "fgm_40_49": 1}   # no Wk 14 line
+# Dec 17 pre-merge check: Sleeper lists every rostered player in a week's players_points, so a D/ST on its bye and an
+# inactive kicker come back as placeholder zeros. Neither is a game played: BYE / inactive wins over a placeholder 0.
+K_B_OUT = max(w for w in range(1, 12) if w in sched[K_B_TEAM])            # a documented inactive week for the bench kicker
+LINES[K_B_OUT][K_B] = {"gms_active": 0}
+PLACEHOLDER = {7: {"JAX": 0}, 13: {"NYJ": 0}, K_B_OUT: {K_B: 0}}            # JAX's Wk 7 bye, NYJ's Wk 13 bye, K_B inactive
 dpts = lambda st: sum(SCORING.get(k, 0) * v for k, v in st.items())
 # this league's Sleeper points: JAX and K_A every week (JAX Wk 14 = 11.0, not the line's 9.0); NYJ and K_B never
 LEAGUE_PTS = {w: {} for w in range(1, CUR)}
@@ -125,6 +130,7 @@ def matchups(w):
         pp = {}
         if w < CUR:
             for j, sid in enumerate(r["players"]):
+                if sid in PLACEHOLDER.get(w, {}): pp[sid] = PLACEHOLDER[w][sid]; continue
                 if sid in ("NYJ", K_B): continue                                   # no league points for them: the line path
                 if sid in LEAGUE_PTS[w] or sid in ("JAX", "BUF", K_A): v = LEAGUE_PTS[w].get(sid)
                 else: v = round(4 + (j * 1.7 + w) % 15, 2)
@@ -207,7 +213,7 @@ with sync_playwright() as pw:
     check(f"JAX D/ST season: 13 games (Wk 7 bye), {JAX_SEASON:.1f} pts from the league's own Sleeper points, PPG", J and J["gp"] == "13" and close(J["fpts"], JAX_SEASON) and close(J["ppg"], JAX_SEASON / 13), str(J))
     check(f"NYJ D/ST season: 12 games (Wk 13 bye, Wk 14 no line), {NYJ_SEASON:.1f} pts from Sleeper's lines", N and N["gp"] == "12" and close(N["fpts"], NYJ_SEASON) and close(N["ppg"], NYJ_SEASON / 12), str(N))
     check("D/ST and K get a DEF / K season finish, never an AM rank", all(x and re.match(r"^(DEF|K)\d+$", x["srk"]) and x["am"] == "—" for x in (J, N, KA, KB)), str([J, N, KA, KB]))
-    ka_g, kb_g = sum(K_A in v for v in LINES.values()), sum(K_B in v for v in LINES.values())
+    ka_g, kb_g = sum(K_A in v for v in LINES.values()), sum(K_B in v for v in LINES.values()) - 1   # K_B's inactive week isn't a game
     check(f"K season lines: {ka_g} and {kb_g} games, points in this scoring (a 0-point week counts as played)", KA and KB and KA["gp"] == str(ka_g) and KB["gp"] == str(kb_g)
           and close(KA["fpts"], 5 * (ka_g - 1)) and close(KB["fpts"], 5 * kb_g), str((KA, KB)))
     dj = opened(pg, "JAX")
@@ -244,6 +250,12 @@ with sync_playwright() as pw:
     check("Wk 12: JAX 0.0 Final (a zero from the league kept)", J and J["wk"].startswith("0.0") and "final" in J["wk"].lower(), str(J))
     check("Wk 12: NYJ -3.0 Final (a negative computed from the line in this scoring)", N and N["wk"].startswith("-3.0"), str(N))
 
+    rosters(pg, 7)
+    J = pg.evaluate(ROW, "JAX")
+    check("Wk 7: JAX BYE even though the league lists a placeholder 0.0", J and J["wk"] == "BYE", str(J))
+    rosters(pg, K_B_OUT)
+    KB = pg.evaluate(ROW, K_B)
+    check(f"Wk {K_B_OUT}: inactive K with a league placeholder 0.0 reads DNP, not 0.0 Final", KB and KB["wk"].startswith("DNP"), str(KB))
     # My Team
     pg.click("#tab-myteam"); pg.wait_for_selector("#myteam-body tr.mt-row"); pg.wait_for_timeout(800)
     forms = pg.evaluate("""() => [...document.querySelectorAll('#myteam-body tr.mt-row')].map(tr => ({ name: (tr.querySelector('.pl-text') || {}).innerText || '', form: tr.querySelector('.mt-l3') ? tr.querySelector('.mt-l3').innerText.replace(/\\s+/g, ' ').trim() : '',
