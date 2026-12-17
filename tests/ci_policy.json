@@ -156,7 +156,8 @@
       "sf_tier_follow_w12_check",
       "sf_tier_follow_w13_check",
       "auto_step_check",
-      "kdst_stats_check"
+      "kdst_stats_check",
+      "kdst_matchup_check"
     ],
     "weights": {
       "inflight_check": 395,
@@ -189,6 +190,7 @@
       "roster_grid_check": 45,
       "standings_views_check": 75,
       "kdst_stats_check": 120,
+      "kdst_matchup_check": 90,
       "team_list_check": 30,
       "trade_count_check": 60,
       "meter_glide_check": 55,
