@@ -16282,7 +16282,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     LT.schedTried[id] = true; LT.schedLoading = id;
     Promise.all(missing.map(w => slGetTimed(`/league/${id}/matchups/${w}`)
       .then(list => { LT.mx[mxKey(id, w)] = { at: Date.now(), list: Array.isArray(list) ? list : [] }; }).catch(() => {})))
-      .then(() => { if (LT.schedLoading === id) LT.schedLoading = null; done(); });
+      .then(() => { if (LT.schedLoading === id) LT.schedLoading = null; viewStale.add("myteam"); done(); });   // My Team's K/DEF recent form reads these weeks' league points
   }
   // Shared standings cutoff: a partial Monday score never enters a completed-week comparison.
   function standingsCompletedWeek(d) {
@@ -18396,7 +18396,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     const wkCell = (o, e) => {
       const hc = e ? hcWk(hcEnt(e), o, w, R.pp[e.sid] != null ? "sl" : "") : "";
       if (!o) return `<td class="ro-wk"${hc}><span class="muted">—</span></td>`;
-      if (o.kind === "final") return o.dnp ? `<td class="ro-wk dnp"${hc}>DNP<small>Final</small></td>` : o.pending ? `<td class="ro-wk dnp"${hc}>—<small>Final · pts pending</small></td>` : `<td class="ro-wk final"${hc}><b>${fp(o.pts)}</b><small>Final</small></td>`;
+      if (o.kind === "final") return o.dnp ? `<td class="ro-wk dnp"${hc}>DNP<small>Final</small></td>` : o.pending ? `<td class="ro-wk dnp"${hc}>—<small>${o.nodata ? "Final · no stats" : "Final · pts pending"}</small></td>` : `<td class="ro-wk final"${hc}><b>${fp(o.pts)}</b><small>Final</small></td>`;
       if (o.kind === "live") return `<td class="ro-wk live"${hc}><b>${fp(o.pts)}</b><small><span class="ro-live">Live</span></small>${o.proj != null ? `<small class="ro-lp">Live proj ${fp(o.est)}</small>` : ""}</td>`;
       if (o.kind === "bye") return `<td class="ro-wk off"${hc}>BYE</td>`;
       if (o.kind === "out") return `<td class="ro-wk out"${hc}>OUT</td>`;
@@ -18415,13 +18415,13 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     const cols = 8;
     const row = (lab, sid, cls = "") => {
       if (!sid || sid === "0") return `<tr class="ro-row empty"><td class="ro-slot">${slotBadge(lab)}</td><td colspan="${cols - 1}" class="muted">Empty</td></tr>`;
-      const e = entry(sid), sn = season.get(e.sid), open = LT.rOpen.has(sid);
+      const e = entry(sid), sn = season.get(e.sid) || (isKD(e.pos) ? kdSeason().get(e.sid) : null), open = LT.rOpen.has(sid);
       const nameEl = EDIT_POS.includes(e.pos) ? nameLink(e.sid, e.name) : `<span class="pl-name">${esc(e.name)}</span>`;
       const main = `<tr class="ro-row ${cls}${open ? " open" : ""}${e.o && (e.o.kind === "bye" || e.o.kind === "out") ? " dim" : ""}" data-ro-open="${esc(sid)}" tabindex="0" aria-expanded="${open}">
         <td class="ro-slot">${slotBadge(lab)}</td>
         <td class="ro-pl"><div class="pl-cell">${face(e.sid, e.name, "sm")}<div class="pl-text"><span class="pl-head">${nameEl}${e.team ? `<span class="ro-tm">${teamLogo(e.team, "xs")}${nflTag(e.team)}</span>` : ""}${inj(e)}</span>${game(e)}</div></div></td>
         ${wkCell(e.o, e)}
-        <td class="ro-srk"${sn && sn.g ? ` data-hc="szn:${esc(e.sid)}"` : ` title="No games this season"`}>${sn && sn.g ? `<span class="rk-dot" style="--c: var(--${e.pos.toLowerCase()})">${e.pos}${sn.rank}</span>` : `<span class="muted">—</span>`}</td>
+        <td class="ro-srk"${sn && sn.g ? ` data-hc="szn:${esc(e.sid)}"` : ` title="No games this season"`}>${sn && sn.g ? `<span class="rk-dot" style="--c: ${isKD(e.pos) ? "var(--pick)" : `var(--${e.pos.toLowerCase()})`}">${e.pos}${sn.rank}</span>` : `<span class="muted">—</span>`}</td>
         <td class="ro-rk" title="${e.ranked ? `League-adjusted AM rank: ${esc(posLabel(e.p))} · #${overallRank(e.p)} overall` : "Not on the AM Board"}">${e.ranked ? `<span class="ro-am"><small>#${overallRank(e.p)}</small><span class="rk-chip" style="--c: var(--${e.pos.toLowerCase()})">${esc(posLabel(e.p))}</span></span>` : `<span class="muted">—</span>`}</td>
         <td class="ro-num">${sn ? sn.g : "—"}</td>
         <td class="ro-num"${sn && sn.g ? ` data-hc="szn:${esc(e.sid)}"` : ""}>${sn && sn.g ? fp(sn.pts) : "—"}</td>
@@ -18432,7 +18432,8 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       return main + `<tr class="ro-detail"><td></td><td colspan="${cols - 1}"><div class="ro-det">
         ${e.ranked ? `<span><i>AM value</i><b>${fmt(dv(e.p))}</b></span><span><i>League rank</i><b>#${overallRank(e.p)} · ${esc(posLabel(e.p))}</b></span>${base}` : `<span><i>AM</i><b>Not ranked</b></span>`}
         ${dx ? `<span><i>Matchup</i><b class="fa-mx-v ${dx.grade}">${esc(VERDICT[dx.grade])}</b></span>` : ""}
-        ${EDIT_POS.includes(e.pos) ? `<span class="ro-det-form"><i>Recent form</i>${recentForm(e.sid, e.pos, e.team)}</span>` : ""}
+        ${isKD(e.pos) && sn && kdBoxText(sn) ? `<span><i>${STATS_SEASONS[0]} season</i><b>${esc(kdBoxText(sn))}</b></span>` : ""}
+        ${EDIT_POS.includes(e.pos) || isKD(e.pos) ? `<span class="ro-det-form"><i>Recent form</i>${recentForm(e.sid, e.pos, e.team)}</span>` : ""}
         ${EDIT_POS.includes(e.pos) ? `<button class="btn link inline" type="button" data-player="${esc(e.sid)}">Player page</button>` : ""}</div></td></tr>`;
     };
     const sortBench = list => list.slice().sort((a, b) => { const A = rosterEntry(a, map), B = rosterEntry(b, map);
@@ -18659,6 +18660,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   const RF_MIN_PTS = 2, RF_MIN_PCT = 0.15, RF_DIR_PCT = 0.25;
   function recentForm(sid, pos, team) { return recentFormHtml(recentFormData(sid, pos, team)); }
   function recentFormData(sid, pos, team) {
+    if (isKD(pos)) return kdFormData(sid, pos, team);   // K and D/ST: Sleeper's lines, never OUT for a missing one
     const season = STATS_SEASONS[0], log = sid ? seasonLog(season, sid, pos) : null, byW = new Map((log ? log.games : []).map(g => [g.w, g]));
     const sched = team ? teamGames(season, team) : [], rowW = new Map(sched.map(r => [r[0], r]));
     const last = Math.max(0, ...(log ? log.games.map(g => g.w) : []), ...sched.filter(r => r[4] != null).map(r => r[0]));
@@ -18716,12 +18718,13 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     if (back.length) return { key: "back", text: "Back", tip: `Played Week ${weeks[0].w} after missing Wk ${back.sort((a, b) => a - b).join(", ")}` };
     return null;
   }
-  function recentFormHtml({ weeks, avg, trend, avail }) {
+  function recentFormHtml({ weeks, avg, trend, avail, loading }) {
+    if (loading) return `<span class="muted">Loading…</span>`;
     if (!weeks.length) return `<span class="muted">–</span>`;
     const tr = trend ? `<span class="rf-trend ${trend.key}" title="${esc(trend.title)}">${trend.label}</span>` : "";
     const av = avail ? `<span class="rf-avail ${esc(avail.key)}" title="${esc(avail.tip)}">${esc(avail.text)}</span>` : "";
     // oldest to newest, left to right, each score with its week underneath
-    const cell = x => `<span class="rf-col">${x.tag ? `<b class="rf-tag ${x.tag.toLowerCase()}" title="Week ${x.w}: ${x.tag === "BYE" ? "bye week" : "didn't play"}">${x.tag}</b>` : `<span class="rf-v"${x.short ? ` title="${esc(x.short)}"` : ""}>${fp(x.pts)}${x.short ? `<span class="inj-star">*</span>` : ""}</span>`}<span class="rf-wk">Wk ${x.w}</span></span>`;
+    const cell = x => `<span class="rf-col">${x.tag ? `<b class="rf-tag ${x.nd ? "nd" : x.tag.toLowerCase()}" title="${esc(x.tip || `Week ${x.w}: ${x.tag === "BYE" ? "bye week" : "didn't play"}`)}">${x.tag}</b>` : `<span class="rf-v"${x.short ? ` title="${esc(x.short)}"` : ""}>${fp(x.pts)}${x.short ? `<span class="inj-star">*</span>` : ""}</span>`}<span class="rf-wk">Wk ${x.w}</span></span>`;
     const sub = [avg != null ? `Avg ${fp(avg)}` : "", tr, av].filter(Boolean).join(" · ");
     return `<span class="rf"><span class="rf-scores">${weeks.slice().reverse().map(cell).join("")}</span>${sub ? `<span class="rf-sub">${sub}</span>` : ""}</span>`;
   }
@@ -18927,6 +18930,143 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     });
   }
   const slProjFor = (sid, week) => { const c = SLPROJ[week]; const st = c && c !== "loading" && c.map ? c.map.get(String(sid)) : null; return st ? { raw: st } : null; };
+  /* Kicker and team-defense results (Alan, Dec 17: "defenses and kickers should have their stats", never AM rankings).
+     AM's stats file (data/stats) holds QB/RB/WR/TE game logs only, so a K or D/ST had no weekly points, no season line and,
+     in Recent form, read OUT and "Missed Wk N" for every game his team played: a missing stat line taken for an absence.
+     Their results come from Sleeper's keyless weekly stats (same host and the same memory-only rule as the K/DEF
+     projections above: fetched in the visitor's browser, never stored or committed), scored with the league's own
+     settings by sleeperPoints; this league's own Sleeper matchup points win for any week he was on one of its rosters
+     (Sleeper's stat corrections and custom scoring stay Sleeper's). A completed week reads his points (0 and negative
+     kept as they are), BYE from his team's schedule, "—" when no line is there or it couldn't be loaded (never OUT),
+     and Inactive only when Sleeper's own line says he wasn't active. Availability (Out / Doubtful / Questionable / IR)
+     still comes from the injury report alone. K and D/ST stay off the AM boards: no rank, tier, value or trade value. */
+  const KD_POS = ["K", "DEF"];
+  const isKD = pos => KD_POS.includes(pos);
+  const SLSTATS = {};   // week -> { at, map: Map(sid -> Sleeper's raw line) | null, err }
+  const SLSTATS_URL = (season, week) => `https://api.sleeper.app/v1/stats/nfl/regular/${season}/${week}`;
+  let SLSTATS_BUSY = false;
+  function parseSleeperStats(j) {
+    const map = new Map();
+    if (j && typeof j === "object" && !Array.isArray(j)) Object.entries(j).forEach(([sid, st]) => {
+      if (st && typeof st === "object" && (/^[A-Z]{2,3}$/.test(sid) || !slPlayers || (slPlayers[sid] && slPlayers[sid][1] === "K"))) map.set(String(sid), st); });
+    return map;
+  }
+  const kdTeam = sid => (/^[A-Z]{2,3}$/.test(sid) ? sid : slPlayers && slPlayers[sid] ? slPlayers[sid][2] || "" : "");
+  const kdName = sid => (/^[A-Z]{2,3}$/.test(sid) ? `${sid} D/ST` : slPlayers && slPlayers[sid] ? slPlayers[sid][0] : `Player ${sid}`);
+  // weeks of this season with a game already final or under way
+  function kdWeeksStarted() {
+    const d = statsCache[STATS_SEASONS[0]]; if (!d || !d.schedule) return [];
+    const now = Date.now(), s = new Set();
+    Object.values(d.schedule).forEach(rows => rows.forEach(r => { if (r[4] != null || (r[3] && etMs(r[3], r[6]) <= now)) s.add(r[0]); }));
+    return [...s].sort((a, b) => a - b);
+  }
+  // loads every started week once (the latest two again every 10 minutes, a failed week after 2), then redraws the roster views
+  function loadKdStats() {
+    if (SLSTATS_BUSY) return;
+    const weeks = kdWeeksStarted(), last = weeks.length ? weeks[weeks.length - 1] : 0, now = Date.now();
+    const need = weeks.filter(w => { const c = SLSTATS[w]; return !c || now - c.at > (c.err ? 2 * 60e3 : w >= last - 1 ? 10 * 60e3 : 6 * 3600e3); });
+    if (!need.length) return;
+    SLSTATS_BUSY = true;
+    const season = STATS_SEASONS[0];
+    Promise.all(need.map(w => fetch(SLSTATS_URL(season, w)).then(r => (r.ok ? r.json() : Promise.reject(new Error("HTTP " + r.status))))
+      .then(j => { SLSTATS[w] = { at: Date.now(), map: parseSleeperStats(j) }; })
+      .catch(() => { const old = SLSTATS[w]; SLSTATS[w] = { at: Date.now(), map: old && old.map ? old.map : null, err: true }; })))
+      .then(() => { SLSTATS_BUSY = false; KD_SEASON.key = ""; if (activeData()) { renderMyTeam(); renderLeague(); } });
+  }
+  // this league's Sleeper points for K/DEF in a week (every roster's players_points), when its matchups are loaded
+  const KD_LG = new WeakMap();
+  function kdLeagueWeek(week) {
+    const d = activeData(); if (!d || slSource() !== "sleeper" || typeof LT === "undefined") return null;
+    const data = LT.mx[mxKey(d.league.league_id, week)]; if (!data || !data.list) return null;
+    let m = KD_LG.get(data);
+    if (!m) {
+      m = new Map();
+      data.list.forEach(x => Object.entries(x.players_points || {}).forEach(([sid, v]) => { if (v != null && isFinite(Number(v)) && (/^[A-Z]{2,3}$/.test(sid) || (slPlayers && slPlayers[sid] && slPlayers[sid][1] === "K"))) m.set(String(sid), Number(v)); }));
+      KD_LG.set(data, m);
+    }
+    return m;
+  }
+  /* One K/DEF week: { w, kind: "played", pts, st, src: "league" | "stats" } | "inactive" | "bye" | "nodata" (why: "loading",
+     "unavailable" = Sleeper couldn't be reached, "none" = no line for him) | "upcoming" / "live" / "none" (no NFL team) */
+  function kdWeek(sid, pos, team, week, sc = scoringNow()) {
+    sid = String(sid);
+    const g = nflGameState(team, week);
+    if (g.kind === "upcoming" || g.kind === "live") return { w: week, kind: g.kind, g };
+    const c = SLSTATS[week], st = c && c.map ? c.map.get(sid) : undefined, lg = kdLeagueWeek(week), lp = lg ? lg.get(sid) : undefined;
+    // Sleeper lists every rostered player in a week's players_points, so a team on its bye and an inactive kicker come
+    // back as placeholder zeros: no game (bye) and a documented inactive line win over a 0, never a game played. A
+    // nonzero league score, and any score in a week his team played, stays Sleeper's (genuine 0 and negatives kept).
+    const zero = lp == null || lp === 0;
+    if (g.kind === "bye" && zero) return { w: week, kind: "bye", g };
+    if (st && pos === "K" && Number(st.gms_active) === 0 && !(Number(st.gp) > 0) && zero) return { w: week, kind: "inactive", g };
+    if (lp != null) return { w: week, kind: "played", pts: lp, st: st || null, src: "league", g };
+    if (st) return { w: week, kind: "played", pts: sleeperPoints(st, sc), st, src: "stats", g };
+    if (g.kind === "bye") return { w: week, kind: "bye", g };
+    if (g.kind === "none") return { w: week, kind: "none", g };
+    if (!c) loadKdStats();
+    return { w: week, kind: "nodata", why: !c ? "loading" : !c.map ? "unavailable" : "none", g };
+  }
+  const KD_NODATA = { loading: "loading Sleeper's stats", unavailable: "Sleeper's stats couldn't be loaded", none: "no stat line from Sleeper" };
+  /* Season lines for every K and D/ST Sleeper has a line for (the same shape as seasonRanks: pos, pts, g, rank, ppg),
+     plus box-score totals from the lines (sacks, takeaways, TDs, points allowed; field goals and extra points). Empty
+     until every started week has been fetched once, so a half-loaded season never shows as a rank. */
+  const KD_SEASON = { key: "", map: new Map() };
+  const KD_BOX = { DEF: ["sack", "int", "fum_rec", "def_td", "def_st_td", "safe", "pts_allow"], K: ["fgm", "fga", "xpm", "xpa", "fgm_50p"] };
+  function kdSeason() {
+    const weeks = kdWeeksStarted(), sc = scoringNow(), d = activeData();
+    if (weeks.some(w => !SLSTATS[w])) { loadKdStats(); return new Map(); }
+    const key = [d ? d.league.league_id : "", JSON.stringify(sc), ...weeks.map(w => `${SLSTATS[w].at}:${(kdLeagueWeek(w) || { size: -1 }).size}`)].join("|");
+    if (KD_SEASON.key === key) return KD_SEASON.map;
+    const acc = new Map();
+    for (const w of weeks) {
+      const ids = new Set([...(SLSTATS[w].map ? SLSTATS[w].map.keys() : []), ...((kdLeagueWeek(w) || new Map()).keys())]);
+      for (const sid of ids) {
+        const pos = /^[A-Z]{2,3}$/.test(sid) ? "DEF" : "K", k = kdWeek(sid, pos, kdTeam(sid), w, sc);
+        if (k.kind !== "played") continue;
+        const r = acc.get(sid) || { sid, pos, pts: 0, g: 0, bn: 0, box: {}, missing: [] };
+        r.pts += k.pts; r.g++;
+        if (k.st) { r.bn++; KD_BOX[pos].forEach(x => { if (k.st[x] != null && isFinite(Number(k.st[x]))) r.box[x] = (r.box[x] || 0) + Number(k.st[x]); });
+          if (pos === "DEF" && k.st.pts_allow != null) r.box.pa_n = (r.box.pa_n || 0) + 1;
+          if (pos === "K" && Number(k.st.fgm_lng) > (r.box.lng || 0)) r.box.lng = Number(k.st.fgm_lng); }
+        acc.set(sid, r);
+      }
+    }
+    const missing = weeks.filter(w => !SLSTATS[w].map), map = new Map();
+    KD_POS.forEach(pos => [...acc.values()].filter(r => r.pos === pos).sort((a, b) => b.pts - a.pts)
+      .forEach((r, i) => map.set(r.sid, { ...r, rank: i + 1, ppg: r.g ? r.pts / r.g : null, missing })));
+    KD_SEASON.key = key; KD_SEASON.map = map;
+    return map;
+  }
+  // the box-score line under a K or D/ST (only what Sleeper's lines hold; Sleeper leaves a zero stat out of a line)
+  function kdBoxText(r) {
+    if (!r || !r.bn) return "";
+    const b = r.box, n = k => b[k] || 0, f = v => fmt(Math.round(v * 10) / 10);
+    const pl = (v, one, many) => `${f(v)} ${v === 1 ? one : many}`;
+    if (r.pos === "DEF") return [pl(n("sack"), "sack", "sacks"), `${pl(n("int") + n("fum_rec"), "takeaway", "takeaways")} (${f(n("int"))} INT, ${f(n("fum_rec"))} FR)`,
+      n("def_td") + n("def_st_td") ? `${f(n("def_td") + n("def_st_td"))} TD` : "", n("safe") ? `${f(n("safe"))} safet${n("safe") === 1 ? "y" : "ies"}` : "",
+      b.pa_n ? `${fp(n("pts_allow") / b.pa_n)} pts allowed/g` : ""].filter(Boolean).join(" · ");
+    return [`FG ${f(n("fgm"))}/${f(n("fga"))}`, `XP ${f(n("xpm"))}/${f(n("xpa"))}`, n("fgm_50p") ? `${f(n("fgm_50p"))} from 50+` : "", b.lng ? `long ${f(b.lng)}` : ""].filter(Boolean).join(" · ");
+  }
+  // Recent form for a K or D/ST: his team's last three completed weeks, the same shape as recentFormData's answer
+  function kdFormData(sid, pos, team) {
+    sid = String(sid);
+    const sc = scoringNow(), started = kdWeeksStarted();
+    if (started.some(w => !SLSTATS[w])) { loadKdStats(); return { weeks: [], loading: true, avg: null, base: null, played: [], done: [], trend: null, avail: null }; }
+    const d = activeData();   // this league's own points for past weeks: its season of matchups (Rosters loads the same)
+    if (d && slSource() === "sleeper" && typeof LT !== "undefined" && started.some(w => w <= regularWeeks(d) && !LT.mx[mxKey(d.league.league_id, w)]))
+      loadSchedule(d, () => { KD_SEASON.key = ""; if (currentTab === "myteam") renderMyTeam(); });
+    const all = started.map(w => kdWeek(sid, pos, team, w, sc)).filter(k => ["played", "inactive", "bye", "nodata"].includes(k.kind));
+    const weeks = all.slice(-3).reverse().map(k => k.kind === "played" ? { w: k.w, pts: k.pts }
+      : k.kind === "bye" ? { w: k.w, tag: "BYE" }
+      : k.kind === "inactive" ? { w: k.w, tag: "OUT", tip: `Week ${k.w}: inactive (Sleeper's game line)` }
+      : { w: k.w, tag: "—", nd: true, tip: `Week ${k.w}: ${KD_NODATA[k.why]}` });
+    const avail = availability(sid, team, weeks);
+    const played = weeks.filter(x => x.pts != null), avg = played.length ? played.reduce((a, x) => a + x.pts, 0) / played.length : null;
+    const games = all.filter(k => k.kind === "played"), done = games.slice(-3).map(k => ({ w: k.w, pts: k.pts }));
+    const base = games.length > 3 ? games.reduce((a, k) => a + k.pts, 0) / games.length : null;
+    const avgFull = done.length ? done.reduce((a, x) => a + x.pts, 0) / done.length : null;
+    return { weeks, avg, base, played, avgFull, done, trend: weeks.length ? formTrend(done, base) : null, avail };
+  }
   // Score a Sleeper stat line with a league's scoring_settings (every key they share), plus the points/yards-allowed
   // brackets when the line only has the expected totals. Sleeper's own pts_* summaries are never added in.
   const PA_BRACKETS = [[0, "pts_allow_0"], [6, "pts_allow_1_6"], [13, "pts_allow_7_13"], [20, "pts_allow_14_20"], [27, "pts_allow_21_27"], [34, "pts_allow_28_34"], [Infinity, "pts_allow_35p"]];
@@ -19014,6 +19154,13 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     const sc = opts.sc || leagueScoring(), g = nflGameState(e.team, week), now = currentWeek();
     const sleeperPts = opts.pts;
     if (g.kind === "bye") return { kind: "bye", game: g, est: 0, text: "Bye" };
+    if (g.kind === "final" && isKD(e.pos)) {   // K / D/ST: Sleeper's league points, else Sleeper's line; no line is never DNP
+      const k = kdWeek(e.sid, e.pos, e.team, week, sc);   // its inactive check also sees this roster's placeholder 0
+      if (k.kind === "inactive" && !sleeperPts) return { kind: "final", game: g, pts: 0, est: 0, dnp: true, text: "DNP" };
+      const pts = sleeperPts ?? (k.kind === "played" ? k.pts : null);
+      if (pts != null) return { kind: "final", game: g, pts, est: pts, text: "Final" };
+      return { kind: "final", game: g, pts: null, est: 0, pending: true, nodata: k.why !== "loading", text: k.why !== "loading" ? "Final · no stats" : "Final · pts pending" };
+    }
     if (g.kind === "final") {
       const pts = sleeperPts ?? weekPoints(e.sid, e.pos, week), d = statsCache[STATS_SEASONS[0]];
       if (pts != null) return { kind: "final", game: g, pts, est: pts, text: "Final" };
@@ -19022,7 +19169,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       return d && d.through_week >= week && after ? { kind: "final", game: g, pts: 0, est: 0, dnp: true, text: "DNP" } : { kind: "final", game: g, pts: null, est: 0, pending: true, text: "Final · pts pending" };
     }
     if (e.p && outForSeason(e.p)) return { kind: "out", game: g, est: 0, text: "Out", season: true };   // Out for season tier: 0 every week
-    if (g.kind === "upcoming" && week === now && e.p) {
+    if (g.kind === "upcoming" && week === now && (e.p || e.pos === "K")) {   // a kicker's injury report counts too (Dec 17)
       const rep = currentReport(e.team), inj = rep && rep.week === week ? rowOf(rep, e.sid) : null;
       if (inj && /^(out|ir|injured reserve)/i.test(inj.status || "")) return { kind: "out", game: g, est: 0, text: "Out" };   // once his game starts, his points speak
     }
@@ -24515,7 +24662,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     const opp = g.oppTeam ? `${g.home ? "vs" : "@"} ${esc(g.oppTeam)}` : "";
     const kick = g.kick ? new Date(g.kick).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit", timeZone: "America/New_York" }) + " ET" : "";
     const sub = [`Week ${week}`, opp, o.kind === "upcoming" ? kick : ""].filter(Boolean).join(" · ");
-    const state = { upcoming: "Pregame projection", live: "Live", final: o.dnp ? "Final · did not play" : o.pending ? "Final · points pending" : "Final", bye: "Bye week", out: o.season ? "Out for season" : "Out (injury report)", none: "No game found" }[o.kind] || (o.text || "");
+    const state = { upcoming: "Pregame projection", live: "Live", final: o.dnp ? "Final · did not play" : o.nodata ? "Final · no stat line available" : o.pending ? "Final · points pending" : "Final", bye: "Bye week", out: o.season ? "Out for season" : "Out (injury report)", none: "No game found" }[o.kind] || (o.text || "");
     let body = hcRow("Status", esc(state));
     if (o.kind === "final" && o.pts != null && !o.dnp) body += hcRow("Points", `<b>${fp(o.pts)}</b>`, "actual");
     if (o.kind === "live") {
@@ -24534,8 +24681,14 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   };
   /* Season production card (PPG / FPTS / Szn rk cells): seasonRanks() in the league's scoring, the same map the cells read */
   HC_KINDS.szn = sid => {
-    const p = hcPlayerBySid(sid), r = seasonRanks().get(String(sid)); if (!r) return null;
+    const p = hcPlayerBySid(sid), kd = !seasonRanks().get(String(sid)), r = seasonRanks().get(String(sid)) || kdSeason().get(String(sid)); if (!r) return null;
     const pos = r.pos, sub = `${STATS_SEASONS[0]} season · ${esc(scoringLabel())}`;
+    if (kd) {   // K / D/ST: Sleeper's weekly lines (kdSeason)
+      const box = kdBoxText(r), gap = r.missing && r.missing.length ? `Sleeper's stats for Wk ${r.missing.join(", ")} couldn't be loaded. ` : "";
+      const body = hcRow("Games played", String(r.g)) + hcRow("Fantasy points", `<b>${fp(r.pts)}</b>`, `· ${esc(pos)}${r.rank} by total`) + hcRow("Points per game", `<b>${fp(r.ppg)}</b>`) + (box ? hcRow("Box score", esc(box)) : "");
+      return hcHead({ name: kdName(String(sid)), pos, team: kdTeam(String(sid)), sleeperId: String(sid), id: String(sid) }, sub) + hcSec("", body) +
+        hcFoot(`${gap}Actual points from Sleeper's weekly stats in this league's scoring, and Sleeper's own points for weeks he was on a roster in this league. Not ranked on the AM Board.`);
+    }
     let body = hcRow("Games played", String(r.g), r.short ? `· ${r.short} injury-shortened` : "") +
       hcRow("Fantasy points", `<b>${fp(r.pts)}</b>`, `· ${esc(pos)}${r.rank} by total`) +
       hcRow("Points per game", `<b>${fp(r.ppg)}</b>`, r.short ? "· includes injury-shortened games" : "");
