@@ -3225,6 +3225,9 @@ td.ro-num:last-child, th.ro-num:last-child { padding-right: 14px; }
 .ro-det b { font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
 .ro-det .ro-det-sub { display: block; font-size: 0.7rem; color: var(--muted); margin-top: 1px; }
 .ro-det b.muted { color: var(--muted); font-weight: 600; }
+.mt-kd-btn { background: none; border: 0; padding: 0; margin: 0; font: inherit; color: inherit; cursor: pointer; text-align: left; }
+.mt-kd-btn[aria-expanded="true"] { text-decoration: underline; text-underline-offset: 3px; }
+#panel-myteam tr.mt-kd-det td { background: color-mix(in srgb, var(--bg) 40%, var(--surface)); padding-top: 8px; padding-bottom: 10px; white-space: normal; }
 .ro-note { margin-top: 8px; }
 .ro-sched { border: 1px solid var(--line-soft); border-radius: var(--radius); background: var(--surface); padding: 10px 12px 8px; min-width: 0; }
 .ro-sw-list { list-style: none; margin: 0 0 8px; padding: 0; }
@@ -15650,6 +15653,16 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       <button type="button" data-mt-shop="${esc(e.sid)}" title="Trade Finder: what ${esc(e.name)} could bring back">Shop</button>
       <button type="button" data-mt-cmp="${esc(e.sid)}" title="Open ${esc(e.name)} and pick a player to compare with">Compare</button>
       <button type="button" data-mt-repl="${esc(e.sid)}" data-pos="${esc(e.pos)}" title="Trade Finder: ${esc(e.pos)}s on other rosters who'd start for you">Target replacement</button></span>`;
+  /* K / D/ST detail (Alan, Dec 17): a tap or click on a kicker's or D/ST's name opens a compact detail row under it, the
+     Rosters card's pattern (no player page: they aren't on the AM Board), so the matchup breakdown never depends on hover:
+     this week's opponent and what it allows to kickers / D/STs (kdMxDetail), the season line and the box score. */
+  const MT_KD_OPEN = new Set();
+  function mtKdDetail(e) {
+    const wk = upcomingWeek(), g = e.team && wk ? nflGameState(e.team, wk) : null, sn = kdSeason().get(e.sid), box = sn ? kdBoxText(sn) : "";
+    const mx = g && g.oppTeam ? kdMxDetail(e.pos, e.team, g, wk) : `<span class="ro-det-mx"><i>Matchup</i><b class="muted">${!e.team ? "No NFL team" : g && g.kind === "bye" ? `Bye in Week ${wk}` : "No game found"}</b></span>`;
+    const szn = sn ? `<span><i>${STATS_SEASONS[0]} season</i><b>${fp(sn.pts)} pts · ${fp(sn.ppg)} PPG · ${sn.g} GP · ${esc(e.pos)}${sn.rank}</b>${box ? `<small class="ro-det-sub">${esc(box)}</small>` : ""}</span>` : "";
+    return `<tr class="mt-kd-det"><td></td><td colspan="6"><div class="ro-det">${mx}${szn}<span><i>AM</i><b>Not ranked</b></span></div></td></tr>`;
+  }
   function renderMyTeam() {
     const box = $("myteam-body"), d = activeData();
     if (!d) { box.innerHTML = ""; return; }
@@ -15668,12 +15681,12 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       const badge = e.pos ? `<span class="pos ${esc(e.pos)}">${esc(e.ranked ? posLabel(e.p) : e.pos)}</span>` : "";
       return `<tr class="mt-row">
         <td class="slot">${esc(slot)}</td>
-        <td class="mt-pl"><div class="pl-cell">${face(e.sid, e.name)}<div class="pl-text">${nameLink(EDIT_POS.includes(e.pos) ? e.sid : "", e.name)}${nflMark(e.team)}</div></div>${e.ranked && EDIT_POS.includes(e.pos) ? mtActions(e) : ""}</td>
+        <td class="mt-pl"><div class="pl-cell">${face(e.sid, e.name)}<div class="pl-text">${isKD(e.pos) ? `<button type="button" class="pl-name pl-link mt-kd-btn" data-mt-kd="${esc(e.sid)}" aria-expanded="${MT_KD_OPEN.has(e.sid)}" title="Matchup, season and box score">${esc(e.name)}</button>` : nameLink(EDIT_POS.includes(e.pos) ? e.sid : "", e.name)}${nflMark(e.team)}</div></div>${e.ranked && EDIT_POS.includes(e.pos) ? mtActions(e) : ""}</td>
         <td class="pos-col">${badge}</td>
         <td class="rk"${e.ranked ? ` title="AM value ${fmt(dv(e.p))}"` : ""}>${e.ranked ? overallRank(e.p) : `<span class="muted">—</span>`}</td>
         ${mtWeek(e)}
         <td class="mt-mu">${e.team && (EDIT_POS.includes(e.pos) || isKD(e.pos)) ? faMatch(e) : `<span class="muted">—</span>`}</td>
-        <td class="mt-l3">${recentForm(e.sid, e.pos, e.team)}</td></tr>`;
+        <td class="mt-l3">${recentForm(e.sid, e.pos, e.team)}</td></tr>${isKD(e.pos) && MT_KD_OPEN.has(e.sid) ? mtKdDetail(e) : ""}`;
     };
     const section = (title, rowsHtml) => rowsHtml ? `<tr class="tier mt-sec"><td colspan="7">${title}<span class="mt-sec-n">${(rowsHtml.match(/<tr class="mt-row(?! empty-slot)/g) || []).length}</span></td></tr>${rowsHtml}` : "";
     // Sleeper's lineup; before one is set (all slots empty), AM's best lineup by value
@@ -15741,6 +15754,8 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   $("myteam-body").addEventListener("click", e => {
     const ot = e.target.closest("[data-open-team]");
     if (ot) { openTeam(ot.dataset.openTeam); return; }
+    const kd = e.target.closest("[data-mt-kd]");
+    if (kd) { const sid = kd.dataset.mtKd; if (!MT_KD_OPEN.delete(sid)) MT_KD_OPEN.add(sid); renderMyTeam(); const b = $("myteam-body").querySelector(`[data-mt-kd="${CSS.escape(sid)}"]`); if (b) b.focus({ preventScroll: true }); return; }
     const sh = e.target.closest("[data-mt-shop]");
     if (sh) { openFinder(sh.dataset.mtShop); return; }
     const cp = e.target.closest("[data-mt-cmp]");
@@ -19066,8 +19081,9 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     const si = tw.cols.indexOf("snaps"), snaps = t => { const r = tw.teams[t] && tw.teams[t][String(w)]; return r ? r[si] : null; };
     const c = [];
     Object.entries(d.schedule || {}).forEach(([t, rows]) => { const r = rows.find(x => x[0] === w); if (r && snaps(t) === Number(st.tm_off_snp) && snaps(r[1]) === Number(st.tm_def_snp)) c.push(t); });
-    if (c.length === 1) return c[0];
-    const cur = kdTeam(sid); return c.includes(cur) ? cur : null;
+    // the game is identified by both teams' snap counts, never by where he plays now (he may have changed teams);
+    // two games with the same counts leave him unplaced: { team } or { tie: [candidate teams] }
+    return c.length === 1 ? { team: c[0] } : c.length ? { tie: c } : null;
   }
   function kdAllowed(pos, before) {
     const d = statsCache[STATS_SEASONS[0]]; if (!d || !d.schedule || !before) return null;
@@ -19076,16 +19092,20 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     const sc = scoringNow(), lg = activeData();
     const key = [pos, before, lg ? lg.league.league_id : "", JSON.stringify(sc), d.updated, ...weeks.map(w => `${SLSTATS[w].at}:${(kdLeagueWeek(w) || { size: -1 }).size}`)].join("|");
     if (KD_MX.key === key) return KD_MX.data;
-    const acc = new Map(), add = (o, w, pts) => { const r = acc.get(o) || { opp: o, pts: 0, g: 0, weeks: [], missing: [] }; if (pts == null) r.missing.push(w); else { r.pts += pts; r.g++; r.weeks.push(w); } acc.set(o, r); };
+    // pts: points, null = no stats that week, "unres" = a kicker line that week couldn't be placed (the sample is incomplete)
+    const acc = new Map(), add = (o, w, pts) => { const r = acc.get(o) || { opp: o, pts: 0, g: 0, weeks: [], missing: [], unres: [] }; if (pts === "unres") r.unres.push(w); else if (pts == null) r.missing.push(w); else { r.pts += pts; r.g++; r.weeks.push(w); } acc.set(o, r); };
     for (const w of weeks) {
       const games = [];   // [the team facing O, O]
       Object.entries(d.schedule).forEach(([t, rows]) => { const r = rows.find(x => x[0] === w); if (r && r[4] != null) games.push([r[1], t]); });
-      const kick = new Map();   // team -> kicker sids with a line that week
+      const kick = new Map(), unres = new Set();   // team -> kicker sids with a line that week; teams a tied line could belong to
       if (pos === "K") (SLSTATS[w].map ? [...SLSTATS[w].map] : []).forEach(([sid, st]) => {
         if (/^[A-Z]{2,3}$/.test(sid)) return;
-        const t = kdKickTeam(sid, st, w); if (t) kick.set(t, [...(kick.get(t) || []), sid]); });
+        const t = kdKickTeam(sid, st, w); if (!t) return;
+        if (t.tie) { if (kdWeek(sid, "K", t.tie[0], w, sc).kind === "played") t.tie.forEach(x => unres.add(x)); return; }
+        kick.set(t.team, [...(kick.get(t.team) || []), sid]); });
       for (const [t, o] of games) {
         if (pos === "DEF") { const k = kdWeek(t, "DEF", t, w, sc); add(o, w, k.kind === "played" ? k.pts : null); continue; }
+        if (unres.has(t)) { add(o, w, "unres"); continue; }   // never a partial week: leave it out and say so
         const ks = (kick.get(t) || []).map(sid => kdWeek(sid, "K", t, w, sc)).filter(k => k.kind === "played");
         add(o, w, ks.length ? ks.reduce((a, k) => a + k.pts, 0) : null);
       }
@@ -19098,15 +19118,17 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     return data;
   }
   const KD_WHO = { K: "kickers", DEF: "D/STs" };
+  // the weeks a sample leaves out, and why
+  const kdGaps = r => (r.missing.length ? ` · no stats for ${r.missing.map(w => "Wk " + w).join(", ")}` : "") + (r.unres && r.unres.length ? ` · sample incomplete: ${r.unres.map(w => "Wk " + w).join(", ")} left out (kicker's team unresolved)` : "");
   const wkSpan = ws => (ws.length ? (ws.length === 1 ? `Wk ${ws[0]}` : `Wk ${Math.min(...ws)}–${Math.max(...ws)}`) : "");
   // "BUF allows 8.4 pts/g to D/STs" + "13 games, Wk 1–14 · 5th-most of 32", or why it's unavailable
   function kdAllowedText(pos, opp, week) {
     const m = kdAllowed(pos, week);
     if (m == null) return { ok: false, text: `Loading what ${opp} allows to ${KD_WHO[pos]}…` };
     const r = m.get(opp);
-    if (!r || !r.g) return { ok: false, text: week <= 1 ? `No games before Week ${week} yet` : `No ${pos === "DEF" ? "D/ST" : "kicker"} results against ${opp} before Week ${week}` + (r && r.missing.length ? ` (no stats for ${wkSpan(r.missing)})` : "") };
+    if (!r || !r.g) return { ok: false, text: week <= 1 ? `No games before Week ${week} yet` : `No ${pos === "DEF" ? "D/ST" : "kicker"} results against ${opp} before Week ${week}` + (r && r.missing.length ? ` (no stats for ${wkSpan(r.missing)})` : "") + (r && r.unres && r.unres.length ? ` (incomplete: ${wkSpan(r.unres)} left out, kicker's team unresolved)` : "") };
     return { ok: true, r, text: `${opp} allows ${fp(r.ppg)} pts/g to ${KD_WHO[pos]}`,
-      sub: `${r.g} game${r.g === 1 ? "" : "s"}, ${wkSpan(r.weeks)} · ${ordinal(r.rank)}-most of ${r.n}${r.missing.length ? ` · no stats for ${r.missing.map(w => "Wk " + w).join(", ")}` : ""}` };
+      sub: `${r.g} game${r.g === 1 ? "" : "s"}, ${wkSpan(r.weeks)} · ${ordinal(r.rank)}-most of ${r.n}${kdGaps(r)}` };
   }
   // the Rosters detail row's matchup for a K or D/ST in the selected week (any game state: the sample is the weeks before it)
   function kdMxDetail(pos, team, g, week) {
@@ -24752,6 +24774,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     const t = kdAllowedText(pos, g.oppTeam, week), sub = `Week ${week} · ${g.home ? "vs" : "@"} ${esc(g.oppTeam)} · ${esc(scoringLabel())}`;
     let body = hcRow("Opponent", `${esc(g.oppTeam)}`, esc(g.kind === "upcoming" ? g.text : g.kind === "final" ? g.text : g.kind));
     if (t.ok) body += hcRow(`Allows to ${KD_WHO[pos]}`, `<b>${fp(t.r.ppg)}</b> pts/g`, `· ${esc(ordinal(t.r.rank))}-most of ${t.r.n}`) + hcRow("Sample", esc(`${t.r.g} game${t.r.g === 1 ? "" : "s"}, ${wkSpan(t.r.weeks)}`), t.r.missing.length ? esc(`· no stats for ${t.r.missing.map(w => "Wk " + w).join(", ")}`) : "")
+      + (t.r.unres && t.r.unres.length ? hcRow("Incomplete", esc(`${t.r.unres.map(w => "Wk " + w).join(", ")} left out: a kicker's team that week couldn't be told apart`)) : "")
       + (g.kind === "upcoming" ? hcRow("Matchup", `<span class="fa-mx-v ${t.r.grade}">${esc(VERDICT[t.r.grade])}</span>`) : "");
     else body += hcRow(`Allows to ${KD_WHO[pos]}`, `<span class="hc-muted">${esc(t.text)}</span>`);
     const who = pos === "DEF" ? `the defenses that faced ${esc(g.oppTeam)} scored` : `the kickers who faced ${esc(g.oppTeam)} scored`;
