@@ -25,7 +25,8 @@ def ok(cond, msg):
 STATE = """() => { const vis = e => !!e && !e.hidden && getComputedStyle(e).display !== 'none' && e.getClientRects().length > 0;
   const top = e => (vis(e) ? Math.round(e.getBoundingClientRect().top + scrollY) : null), $ = id => document.getElementById(id);
   const row = document.querySelector('#rank-body tr.player'), sum = $('rk-sum');
-  return { btn: vis($('rk-more')), open: $('rk-more').getAttribute('aria-expanded'), sum: vis(sum) ? (sum.querySelector('.rk-sum-t') || sum).textContent : null, strong: [...sum.querySelectorAll('b')].map(b => b.textContent),
+  return { btn: vis($('rk-more')), open: $('rk-more').getAttribute('aria-expanded'), sum: vis(sum) ? (() => { const c = (sum.querySelector('.rk-sum-t') || sum).cloneNode(true), p = c.querySelector('.rk-sum-pub'); if (p) { if (p.previousSibling && p.previousSibling.nodeType === 3) p.previousSibling.textContent = p.previousSibling.textContent.replace(/ · $/, ''); p.remove(); } return c.textContent; })() : null,
+    pub: (sum.querySelector('.rk-sum-pub') || {}).textContent || null, strong: [...sum.querySelectorAll('b')].map(b => b.textContent),
     week: vis($('rk-week-lab')), sort: vis($('rk-sort-lab')), show: vis($('owner-filter-wrap')), search: vis($('rank-search')), chips: vis($('pos-chips')),
     rowTop: row ? top(row) : null, chipsTop: top($('pos-chips')), searchTop: top($('rank-search')), btnTop: top($('rk-more')), btnH: vis($('rk-more')) ? $('rk-more').offsetHeight : 0,
     rows: document.querySelectorAll('#rank-body tr.player').length, head: $('rk-head-row').textContent.replace(/\\s+/g, ' ').trim(),
@@ -120,6 +121,7 @@ with sync_playwright() as p:
     pg = page(390, theme="light", league=True)
     s = pg.evaluate(STATE)
     ok(s["btn"] and not s["show"] and not s["week"] and s["sum"] == "Full season · AM Rank · All players", f"with a league Show is folded too and named in the line ({s['sum']!r})")
+    ok(s["pub"] and s["pub"].startswith("Updated "), f"with a league the line ends with the board's Updated date (header line hidden; tests/last_updated_check.py checks the date) ({s['pub']!r})")
     shot(pg, "phone_closed_league_390_light")
     pg.tap("#rk-more"); pg.wait_for_timeout(250)
     ok(pg.evaluate(STATE)["show"], "opening shows the Show filter")
