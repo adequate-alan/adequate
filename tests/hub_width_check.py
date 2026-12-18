@@ -42,7 +42,10 @@ with sync_playwright() as pw:
         pg.goto(f"http://127.0.0.1:{PORT}/#league"); pg.wait_for_selector("[data-lsub='power']"); pg.wait_for_timeout(1500)
         seen = {}
         for tab in ("power", "standings", "matchups", "rosters", "tx", "waivers"):
-            pg.click(f"[data-lsub='{tab}']"); pg.wait_for_timeout(1800); seen[tab] = pg.evaluate(EDGES)
+            pg.click(f"[data-lsub='{tab}']"); pg.wait_for_timeout(1800)
+            # widths are measured in the site's own fonts: a face still loading (or a fallback) changes every column width
+            fonts = pg.evaluate("() => document.fonts.ready.then(() => [...document.fonts].filter(f => f.status !== 'unloaded').map(f => f.family.replace(/\"/g, '') + ' ' + f.weight + ' ' + f.status))")
+            seen[tab] = pg.evaluate(EDGES); seen[tab]["fonts"] = fonts
         hub = seen["power"]["hub"]
         full = {t: s["c"] for t, s in seen.items() if t != "matchups"}
         check(f"{W}px: Power, Standings, Rosters, Transactions and Waivers share the hub's left and right edges",
@@ -50,7 +53,7 @@ with sync_playwright() as pw:
         m = seen["matchups"]["c"]
         check(f"{W}px: Matchups stays a centered column inside the hub", m[0] >= hub[0] - 1 and m[1] <= hub[1] + 1 and abs((m[0] - hub[0]) - (hub[1] - m[1])) <= 3, f"hub {hub} · {m}")
         fa = seen["waivers"]["fa"]
-        check(f"{W}px: the Waiver table fits its wrap (no clipped Fit column)", bool(fa) and fa[0] <= fa[1] + 1, str(fa))
+        check(f"{W}px: the Waiver table fits its wrap (no clipped Fit column)", bool(fa) and fa[0] <= fa[1] + 1, f"{fa} fonts {seen['waivers']['fonts']}")
         check(f"{W}px: no sub-tab makes the page scroll sideways", all(s["page"] <= 0 for s in seen.values()), str({t: s["page"] for t, s in seen.items()}))
         check(f"{W}px: no page errors", not errs, str(errs[:2]))
         pg.close()
