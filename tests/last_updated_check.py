@@ -15,7 +15,11 @@ Checks, on the desktop rail (1440, both themes) and the header line at phone wid
   4. With AM PPR as the edited board, both directions still read each board's own date.
   5. A board whose history can't be read, or has only scheduled runs, reads "Date unavailable", never a guess, and the
      other board keeps its date.
-  6. Rankings untouched: the first rows' values on each board equal the published blocks; no sideways scroll; no
+  6. With a Sleeper league connected (synthetic Superflex league) the header line is hidden, so at 390 and 320 the phone
+     summary line under the controls carries the date: the league's board in the League-adjusted view, and in the AM Board
+     view "Updated Dec 15" / "Updated Dec 9" for the board picked, both ways, with no
+     sideways scroll and the header line still hidden.
+  7. Rankings untouched: the first rows' values on each board equal the published blocks; no sideways scroll; no
      page errors.
 """
 import json, os, re, sys, threading, functools, http.server
@@ -61,22 +65,43 @@ RAIL = """() => { const r = document.getElementById('rk-rail'), vis = r && !r.hi
   const m = document.getElementById('meta');
   return { vis, board: row('rr-board'), pub: row('rr-pub'), meta: m.textContent.trim(), metaTitle: m.title, metaShown: !m.hidden && getComputedStyle(m).display !== 'none' && m.scrollWidth <= m.clientWidth + 1,
            top: [...document.querySelectorAll('#rank-body tr.player')].slice(0, 5).map(tr => Number(((tr.querySelector('.val .num, .val .num-btn') || {}).textContent || '').replace(/\\D/g, ''))),
+           sum: (() => { const e = document.getElementById('rk-sum'), p = e && e.querySelector('.rk-sum-pub'), r = p && p.getBoundingClientRect();
+             return p ? { text: p.textContent.trim(), title: p.title, shown: !e.hidden && getComputedStyle(e).display !== 'none' && r.width > 0 && r.right <= innerWidth + 0.5 } : null; })(),
            sideways: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
            sel: document.getElementById('rk-board').value }; }"""
 
 with sync_playwright() as p:
     br = p.chromium.launch(**({"executable_path": os.environ["CHROMIUM"]} if os.environ.get("CHROMIUM") else {}))
 
-    def page(width, theme="dark", ppr=PPR_HIST, sf=SF_HIST, edit=None, height=1000):
+    LID = "LU1"
+    LG = {"league_id": LID, "name": "Demo League", "season": "2026", "status": "in_season", "total_rosters": 2, "divisions": None,
+          "roster_positions": ["QB", "RB", "RB", "WR", "WR", "TE", "FLEX", "SUPER_FLEX"] + ["BN"] * 6,
+          "scoring_settings": {"rec": 1, "pass_td": 4, "pass_yd": 0.04, "rush_yd": 0.1, "rec_yd": 0.1, "rush_td": 6, "rec_td": 6, "bonus_rec_te": 0.5},
+          "settings": {"num_teams": 2, "type": 0}}
+    USERS = [{"user_id": f"u{i}", "display_name": f"mgr{i}", "metadata": {"team_name": f"Team {i}"}, "avatar": ""} for i in (1, 2)]
+    ROSTERS = [{"roster_id": i, "owner_id": f"u{i}", "co_owners": [], "players": [], "starters": [], "reserve": [], "taxi": [],
+                "settings": {"wins": 3, "losses": 3, "ties": 0, "fpts": 600, "pf": 600, "streak": "1W", "division": 0}} for i in (1, 2)]
+    def sleeper_api(route):
+        path = route.request.url.split("/v1", 1)[-1].split("?")[0]
+        body = LG if path == f"/league/{LID}" else USERS if path.endswith("/users") else ROSTERS if path.endswith("/rosters") \
+            else {"season": "2026", "week": 15, "season_type": "regular"} if path == "/state/nfl" else []
+        route.fulfill(status=200, content_type="application/json", body=json.dumps(body))
+    SL = {"source": "sleeper", "username": "mgr1", "userId": "u1", "displayName": "mgr1", "season": "2026",
+          "leagues": [{"id": LID, "name": LG["name"], "season": "2026", "status": "in_season", "format": ""}],
+          "activeId": LID, "data": {LID: {"league": LG, "users": USERS, "rosters": ROSTERS, "syncedAt": 0}}, "view": "league"}
+
+    def page(width, theme="dark", ppr=PPR_HIST, sf=SF_HIST, edit=None, height=1000, league=False):
         ctx = br.new_context(viewport={"width": width, "height": height}, timezone_id="America/New_York", locale="en-US")
         errs = []
+        if league: ctx.route("https://api.sleeper.app/**", sleeper_api)
         ctx.route(re.compile(r"https://(sleepercdn\.com|a\.espncdn\.com|api\.sleeper\.app|fonts\.(googleapis|gstatic)\.com|use\.typekit\.net|p\.typekit\.net)/.*"), lambda r: r.abort())
         def hist(body):
             return (lambda r: r.fulfill(status=404, body="") if body is None else r.fulfill(status=200, content_type="application/json", body=json.dumps(body)))
         ctx.route(re.compile(re.escape(BASE) + r"/data/rank_history\.json.*"), hist(sf))
         ctx.route(re.compile(re.escape(BASE) + r"/data/boards/ppr/rank_history\.json.*"), hist(ppr))
         init = f"if (!sessionStorage.getItem('t')) {{ sessionStorage.setItem('t', '1'); localStorage.clear(); localStorage.setItem('spm_theme', '{theme}');" \
-               + (f" localStorage.setItem('spm_edit_board', '{edit}');" if edit else "") + " }"
+               + (f" localStorage.setItem('spm_edit_board', '{edit}');" if edit else "") \
+               + (f" localStorage.setItem('spm_sleeper', {json.dumps(json.dumps(SL))});" if league else "") + " }"
         ctx.add_init_script(init)
         pg = ctx.new_page(); pg.on("pageerror", lambda e: errs.append(str(e)))
         pg.goto(BASE + "/#rankings"); pg.wait_for_selector("#rank-body tr.player"); pg.wait_for_timeout(1500)
@@ -135,6 +160,32 @@ with sync_playwright() as p:
         pick(pg, "sf-tep"); expect(f"{w} PPR -> SF", pg.evaluate(RAIL), "AM SF PPR TE+", "Dec 15", rail=False)
         ok(not errs, f"{w}: no page errors ({errs[:2]})")
         ctx.close()
+
+    # 6. a connected league on phones: the header line is hidden, the summary line under the controls carries the date
+    for w in (390, 320):
+        for theme in ("dark", "light"):
+            ctx, pg, errs = page(w, theme, height=844, league=True)
+            pg.wait_for_timeout(1500)
+            st = pg.evaluate(RAIL); tag = f"{w} {theme} league, League-adjusted view"
+            ok(st["sum"] and st["sum"]["text"] == "Updated Dec 15" and st["sum"]["shown"] and not st["metaShown"],
+               f"{tag}: the league's own board (Superflex: AM SF PPR TE+) dates the line ({st['sum']})")
+            pg.click(".vt-btn[data-view=base]"); pg.wait_for_timeout(900)   # the AM Board view, where the board picker switches boards
+            ok(pg.evaluate("() => !document.getElementById('rk-board-lab').hidden"), f"{w} {theme} league: AM Board view shows the board picker")
+            for step, (bid, label, date) in enumerate((("sf-tep", "AM SF PPR TE+", "Dec 15"), ("ppr", "AM PPR", "Dec 9"), ("sf-tep", "AM SF PPR TE+", "Dec 15"))):
+                if step: pick(pg, bid)
+                st = pg.evaluate(RAIL); tag = f"{w} {theme} league, {'start' if not step else 'to'} {label}"
+                ok(st["sel"] == bid, f"{tag}: board picker on {bid} ({st['sel']})")
+                ok(not st["metaShown"], f"{tag}: the header's Updated line stays hidden with a league connected")
+                ok(st["sum"] and st["sum"]["text"] == f"Updated {date}" and st["sum"]["shown"], f"{tag}: the summary line shows 'Updated {date}' in view ({st['sum']})")
+                ok(st["sum"] and st["sum"]["title"].startswith(f"{label} rankings last published {date}, 2026"), f"{tag}: its tooltip names the board ({st['sum'] and st['sum']['title']!r})")
+                ok(not st["sideways"], f"{tag}: no sideways page scroll")
+                if SHOTS and theme == "dark" and step < 2: pg.screenshot(path=os.path.join(SHOTS, f"league{w}_{bid}.png"))
+            ok(not errs, f"{w} {theme} league: no page errors ({errs[:2]})")
+            ctx.close()
+    # without a league the summary line doesn't repeat the header's date
+    ctx, pg, errs = page(390, height=844)
+    st = pg.evaluate(RAIL); ok(st["sum"] is None and st["metaShown"], f"390 no league: the date stays in the header only ({st['sum']}, {st['meta']!r})")
+    ctx.close()
 
     # 5. missing metadata: unavailable, never a guess, and the other board keeps its own date
     for tag, body in (("history can't be read", None), ("only scheduled runs", ONLY_S)):

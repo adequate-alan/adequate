@@ -7441,6 +7441,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     const b = rankBoard(), u = lastPublished(b);
     $("meta").textContent = "Updated " + (u.state === "ok" ? u.short : u.state === "loading" ? "…" : "date unavailable");
     $("meta").title = lastPubTitle(b, u);
+    try { rkFoldSync(); } catch (e) {}   // the phone summary line repeats it while the header line is hidden (league connected)
     if (u.state === "loading") try { loadHistory(b).then(() => { if (rankBoard() === b) setMeta(); }); } catch (e) {}   // before the history code has run: the setTimeout below asks again
   };
   setTimeout(setMeta, 0);   // after the whole script has run (histFor and rankBoard are defined further down)
@@ -8158,10 +8159,14 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       if (statCol() && rkShow() !== "ros" && rkShow() !== RK.sort) parts.push([`${RK_STATS[rkShow()].label} column`, true]);
     }
     if (showOn) parts.push([txt(of), of.value !== "all"]);
-    btn.hidden = !parts.length; sum.hidden = !parts.length;
+    /* the board's last publish (Alan, Dec 17): with a league connected the header's "Updated" line is hidden and the rail
+       never shows on phones, so this line carries it, quiet and never counted as a changed setting */
+    let pubH = "";
+    if ($("meta").hidden) { const b = rankBoard(), u = lastPublished(b); pubH = `<span class="rk-sum-pub" title="${esc(lastPubTitle(b, u))}">Updated ${esc(u.state === "ok" ? u.short : u.state === "loading" ? "…" : "date unavailable")}</span>`; }
+    btn.hidden = !parts.length; sum.hidden = !parts.length && !pubH;
     let offer = false; try { offer = edOffer(); } catch (e) {}   // H1: a visitor's Edit rankings, in this line on phones
     document.body.classList.toggle("ed-in-sum", offer && parts.length > 0);
-    const html = (offer ? `<span class="rk-sum-ed"><button class="btn link inline" type="button" data-ed-reveal>Edit rankings</button></span><span class="rk-sum-t">` : "") + parts.map(([t, on]) => (on ? `<b>${esc(t)}</b>` : esc(t))).join(" · ") + (offer ? "</span>" : "");
+    const html = (offer ? `<span class="rk-sum-ed"><button class="btn link inline" type="button" data-ed-reveal>Edit rankings</button></span><span class="rk-sum-t">` : "") + parts.map(([t, on]) => (on ? `<b>${esc(t)}</b>` : esc(t))).concat(pubH ? [pubH] : []).join(" · ") + (offer ? "</span>" : "");
     if (sum._html !== html) { sum.innerHTML = html; sum._html = html; }
     const n = parts.filter(x => x[1]).length, badge = btn.querySelector(".rk-more-n");   // how many choices aren't the default: on the button itself, so a folded filter shows even before the line is read
     if (badge) { badge.hidden = !n; badge.textContent = n || ""; }
