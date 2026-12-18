@@ -11980,14 +11980,15 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     if (m.gone) return;
     m.gone = true; clearTimeout(m.timer);
     if (m === TST.front) { TST.front = null; const t = $("toast"); toastFade(t); t.hidden = true; }
-    else { const i = TST.olds.indexOf(m); if (i >= 0) TST.olds.splice(i, 1); toastFade(m.el); m.el.remove(); }
+    else { const i = TST.olds.indexOf(m); if (i >= 0) TST.olds.splice(i, 1); if (m.el && m.el.id !== "toast") { toastFade(m.el); m.el.remove(); } }   // never the live region itself
     if (!TST.front && !TST.olds.length) { TST.open = TST.tap = TST.hover = false; }
     toastLayout();
   }
   function toastPark() {   // the message on #toast steps back into the stack (its content and listeners move with it)
     const t = $("toast"), m = TST.front;
     TST.front = null;
-    if (!m || m.gone || t.hidden || !t.firstChild) { t.hidden = true; return; }
+    if (!m || m.gone) { t.hidden = true; return; }
+    if (t.hidden || !t.firstChild) { m.gone = true; clearTimeout(m.timer); t.hidden = true; return; }   // already hidden or emptied elsewhere: nothing to park
     if (m.end - Date.now() < 400) { m.gone = true; clearTimeout(m.timer); return; }   // nearly gone anyway: just replaced
     const o = document.createElement("div");
     o.className = "toast toast-old"; o.setAttribute("role", "group"); o.setAttribute("aria-label", "Earlier message");

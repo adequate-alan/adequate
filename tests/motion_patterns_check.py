@@ -142,6 +142,14 @@ with sync_playwright() as pw:
         pg.locator("#roster-A li.tc-pl").first.locator("button.remove").click(); pg.wait_for_timeout(40)
         pg.locator("#toast .toast-act").click(); pg.wait_for_timeout(60)
         check(f"[{tag}] Undo mid-collapse puts him back in his place and ends the collapse", rows(pg, "A") == b0 and not pg.evaluate("document.querySelector('.tc-ghost')"), str((b0, rows(pg, "A"))))
+        # regression (CI, Dec 18): a toast hidden and emptied from outside the manager, then replaced, must never take
+        # the #toast live region with it when its own timer runs out
+        pg.wait_for_timeout(8500); add(pg, "A", "Chuba Hubbard"); add(pg, "B", "Brock Purdy")
+        pg.evaluate("() => { const t = document.getElementById('toast'); t.textContent = ''; t.hidden = true; }")
+        pg.evaluate("() => document.querySelector('.roster li.tc-pl button.remove').dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }))"); pg.wait_for_timeout(400)
+        pg.evaluate("() => { const t = document.getElementById('toast'); t.textContent = ''; t.hidden = true; }")
+        pg.evaluate("() => document.querySelector('.roster li.tc-pl button.remove').dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }))"); pg.wait_for_timeout(8600)
+        check(f"[{tag}] the #toast live region survives an outside reset and later timers", pg.evaluate("!!document.getElementById('toast')"))
         check(f"[{tag}] no sideways page scroll", pg.evaluate("document.documentElement.scrollWidth - innerWidth") <= 0)
         check(f"[{tag}] no page errors", not errs, str(errs[:2])); ctx.close()
 
