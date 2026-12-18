@@ -32,7 +32,7 @@ STATE = """() => { const sum = document.getElementById('tf-sum'), ctl = document
 CARDS = """() => [...document.querySelectorAll('#tf-body .tf-card.tf-cc')].map(c => { const vis = e => { const r = e.getBoundingClientRect(); return r.width > 2 && r.height > 2; }, cr = c.getBoundingClientRect();
   const inside = e => { const r = e.getBoundingClientRect(); return r.left >= cr.left - 1 && r.right <= cr.right + 1; };
   const rows = [...c.querySelectorAll('.tf-cpl')], b = c.querySelector('[data-tf-full]'), big = c.querySelector('.tf-verdict-big'), dec = c.querySelector('.tf-diff .tf-dec, .tf-diff'), team = c.querySelector('.tf-team b');
-  return { key: b.dataset.tfKey, open: c.classList.contains('open'), exp: b.getAttribute('aria-expanded'), btn: b.textContent.trim(), h: Math.round(cr.height), full: !!c.querySelector('.tf-full'),
+  return { key: b.dataset.tfKey, open: c.classList.contains('open'), exp: b.getAttribute('aria-expanded'), btn: b.textContent.trim(), h: c.offsetHeight, full: !!c.querySelector('.tf-full'),
     rows: rows.length, faces: rows.filter(r => r.querySelector('.face') && vis(r.querySelector('.face'))).length, pos: rows.filter(r => /^(QB|RB|WR|TE)\\d+$/.test(r.querySelector('.tf-pr').textContent.trim())).length,
     vals: rows.filter(r => /^[\\d,]+$/.test(r.querySelector('.tf-v').textContent.trim()) && inside(r.querySelector('.tf-v'))).length,
     cut: rows.filter(r => { const n = r.querySelector('.tf-name'); return n.scrollWidth > n.clientWidth + 1 || !inside(n); }).length,

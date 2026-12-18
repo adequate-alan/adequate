@@ -28,14 +28,14 @@ ROLLS = """() => [...document.querySelectorAll('.num-roll')].map(o => { const h 
   // the figure it covers: the counting element in the same host nearest to it
   let el = null, d = 1e9; for (const x of h.querySelectorAll('.num-rolling')) { const b = x.getBoundingClientRect(), dd = Math.abs((right ? a.right - b.right : a.left - b.left)) + Math.abs(a.top - b.top); if (dd < d) { d = dd; el = x; } }
   const b = el ? el.getBoundingClientRect() : null;
-  return { text: o.textContent, hidden: o.getAttribute('aria-hidden'), host: h.className || h.id, real: el ? el.textContent : null,
+  return { text: o.dataset.shown || o.textContent, hidden: o.getAttribute('aria-hidden'), host: h.className || h.id, real: el ? el.textContent : null,
            dx: b ? Math.abs((right ? a.right - b.right : a.left - b.left)) : 99, dy: b ? Math.abs(a.top - b.top) : 99 }; })"""
 # what assistive tech reads from the live region: its text without aria-hidden nodes
 LIVE = "() => { const c = document.getElementById('tc-verdict').cloneNode(true); c.querySelectorAll('[aria-hidden=\"true\"]').forEach(n => n.remove()); return c.textContent; }"
 
 SWAP = """() => { const bs = () => [...document.querySelectorAll('#verdict-gap > b')].map(x => x.textContent);
   const b0 = bs(); document.getElementById('swap-btn').click();
-  return { b0, b1: bs(), rolls: [...document.querySelectorAll('.num-roll')].filter(o => !o.parentElement.classList.contains('side-total')).map(o => o.textContent) }; }"""
+  return { b0, b1: bs(), rolls: [...document.querySelectorAll('.num-roll')].filter(o => !o.parentElement.classList.contains('side-total')).map(o => o.dataset.shown || o.textContent) }; }"""
 def run_seq(pg):
     """Adds, a removal, a swap that puts the other side ahead, a clear and a rebuild, each 40ms after the last result."""
     def add(side, name):
@@ -86,7 +86,7 @@ with sync_playwright() as pw:
             check(f"[{tag}] the count ends with nothing left behind", not pg.evaluate(ROLLS) and not pg.evaluate("() => document.querySelectorAll('.num-rolling').length"))
             # mid-count change: starts from the number on screen, the last change wins
             add(pg, "A", "Jahmyr Gibbs", wait=0); pg.wait_for_timeout(90)
-            shown, first = pg.evaluate("""() => { const o = () => (document.querySelector('.side-total .num-roll') || {}).textContent || '';
+            shown, first = pg.evaluate("""() => { const o = () => { const x = document.querySelector('.side-total .num-roll'); return x ? (x.dataset.shown || x.textContent) : ''; };
               const was = o(); document.querySelector('#roster-A button.remove').click(); return [was, o()]; }""")
             check(f"[{tag}] a change mid-count starts from the number on screen", shown and first == shown, str((shown, first)))
             pg.wait_for_timeout(450)
