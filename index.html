@@ -1433,6 +1433,15 @@ main { padding-block: 20px 72px; }
 .fb-ic { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .fb-spin { color: var(--muted); animation: fb-spin var(--dur-spin) linear infinite; }
 .fb-ok { color: var(--success); }
+/* Checkmark draw (Alan, Dec 18, motion pattern 8): when a button reaches its real success state (fbRun / fbSet "done":
+   a confirmed sync, save, publish or clipboard write), the ring draws from the top, then the tick, inside --dur-confirm.
+   The label and the state are there at once; only the strokes draw. A failure (×) and "unchanged" never draw.
+   Reduced motion: the finished check. */
+.fb-ok .fb-ring, .fb-ok .fb-tick { stroke-dasharray: 1; stroke-dashoffset: 0; }
+.fb-ok .fb-ring { transform: rotate(-90deg); transform-origin: 8px 8px; }
+[data-fb="done"] .fb-st[data-s="done"] .fb-ring { animation: fb-draw 240ms var(--ease-out) both; }
+[data-fb="done"] .fb-st[data-s="done"] .fb-tick { animation: fb-draw 170ms var(--ease-out) 150ms both; }
+@keyframes fb-draw { from { stroke-dashoffset: 1; } }
 .fb-same { color: var(--muted); }
 .fb-bad { color: var(--accent-secondary); }
 @keyframes fb-spin { to { transform: rotate(360deg); } }
@@ -1755,6 +1764,16 @@ body.editing #panel-rankings td.val { min-width: 330px; }
 :root { --dur-count: 260ms; --dur-meter: 450ms; }
 .num-rolling { -webkit-text-fill-color: transparent; }
 .num-roll { position: absolute; z-index: 1; pointer-events: none; user-select: none; white-space: nowrap; font-variant-numeric: tabular-nums; overflow: visible; }
+/* odometer columns (Dec 18, motion pattern 2): one digit tall, the strip of digits slides inside (transform only) */
+/* verdict decode (Dec 18, motion pattern 3; verdictDecode): the heading's real text is drawn transparent while an
+   aria-hidden copy, one cell per character, resolves over it */
+#verdict-title.vd-decoding { -webkit-text-fill-color: transparent; }
+.vd-dec { position: absolute; left: 0; top: 0; z-index: 1; pointer-events: none; user-select: none; }
+.vd-dec > span { position: absolute; display: block; white-space: pre; overflow: hidden; }
+.vd-dec > span.vd-x { text-align: center; color: var(--text-secondary); }
+.num-roll .nr-c { display: inline-block; vertical-align: top; height: 1lh; overflow: hidden; }
+.num-roll .nr-s { display: block; }
+.num-roll .nr-s > span { display: block; height: 1lh; text-align: center; }
 @keyframes tc-tick { 0%, 30% { background: var(--fill-2); box-shadow: 0 0 0 4px var(--fill-2); } 100% { background: transparent; box-shadow: 0 0 0 4px transparent; } }
 .roster li.tc-pl.tc-new { animation: tc-new-in var(--dur-pop) var(--ease-out), tc-new-tint var(--dur-confirm) linear; }
 @keyframes tc-new-in { from { opacity: 0; transform: translateY(-4px); } }
@@ -1813,6 +1832,20 @@ body.editing #panel-rankings td.val { min-width: 330px; }
 }
 .remove:hover { background: var(--custom-bg); color: var(--rose-ink); }
 .roster-empty { color: var(--muted); font-size: 0.86rem; padding: 8px 0 !important; border: 0 !important; }
+/* remove collapse (Dec 18, motion pattern 10; tcCollapse): the inert copy of a removed row fading where it was */
+.roster.tc-ghost { position: absolute; z-index: 1; pointer-events: none; margin: 0; }
+.roster.tc-ghost li { border-bottom: 0; }
+/* swipe to reveal Remove (Dec 18, motion pattern 7; tcSwipeSetup, touch only): the row's content follows the finger
+   (--sw), uncovering the action at its right edge; transform only */
+.roster li.tc-pl { position: relative; touch-action: pan-y pinch-zoom; }   /* sideways drags come to the page script; vertical scroll and pinch zoom stay native */
+.roster li.tc-pl.tc-sw-on { overflow: hidden; }
+.tc-sw-act { position: absolute; top: 4px; bottom: 4px; right: 0; width: 76px; display: none; align-items: center; justify-content: center;
+  border-radius: var(--radius-sm, 6px); background: color-mix(in srgb, var(--accent-secondary) 18%, var(--surface)); color: var(--rose-ink);
+  font-size: 0.78rem; font-weight: 650; cursor: pointer; transform: translateX(calc(84px + var(--sw, 0px))); }
+.tc-pl.tc-sw-on .tc-sw-act { display: flex; }
+.tc-pl.tc-sw-on > :not(.tc-sw-act) { transform: translateX(var(--sw, 0px)); }
+.tc-pl.tc-sw-ease > *, .tc-pl.tc-sw-ease .tc-sw-act { transition: transform var(--dur-panel) var(--ease-out); }
+@media (prefers-reduced-motion: reduce) { .tc-pl.tc-sw-ease > *, .tc-pl.tc-sw-ease .tc-sw-act { transition: none; } }
 
 .verdict {
   margin-top: 16px; background: var(--surface); border: 1px solid var(--line-soft); border-radius: var(--radius); padding: 18px 22px;
@@ -2186,6 +2219,9 @@ button.rs-card:focus-visible { outline: 2px solid var(--focus-ring); outline-off
 #panel-finder .tf-diff .tf-dec { color: var(--text-secondary); font-weight: 600; }   /* the reading that decides the verdict (P1-8) */
 #panel-finder .tf-card.good-fit { box-shadow: inset 3px 0 0 color-mix(in srgb, var(--rb) 70%, transparent), 0 6px 18px -14px var(--shadow-color); }
 #panel-finder .tf-card.bad-fit { background: var(--surface); box-shadow: none; }
+/* offer depth (Dec 18, motion pattern 9; tfDepthPaint) */
+#panel-finder .tf-card.tf-front { transform: translateY(-2px); box-shadow: 0 0 0 1px var(--line), 0 14px 30px -16px var(--shadow-color); position: relative; z-index: 1; }
+#panel-finder .tf-card.tf-back { transform: scale(.985); }
 /* dimmed, still readable (contrast pass, Oct 13): photos and badges fade, names and values take the secondary gray; full on hover / focus */
 #panel-finder .tf-card.bad-fit :is(.face, img) { opacity: 0.62; }
 #panel-finder .tf-card.bad-fit :is(.tf-name, .tf-v, .tf-with + b) { color: var(--text-secondary); }
@@ -2557,6 +2593,19 @@ html.theme-vt::view-transition { pointer-events: none; }
 html.theme-vt::view-transition-group(root) { animation: none; }
 html.theme-vt::view-transition-old(root), html.theme-vt::view-transition-new(root) { animation-duration: 200ms; animation-timing-function: cubic-bezier(.4, 0, .2, 1); }
 @media (prefers-reduced-motion: reduce) { html.theme-vt::view-transition-old(root), html.theme-vt::view-transition-new(root) { animation: none; } }
+/* Theme wipe (Dec 18, motion pattern 1; setTheme): from the toggle, the new picture is uncovered by a growing blob mask
+   (an irregular soft edge with droplets ahead of it) while the old picture stays still underneath. Mask size and
+   position only, on the snapshot: nothing on the page itself animates. */
+:root { --dur-theme-wipe: 480ms; }
+html.theme-wipe::view-transition-old(root) { animation: none; }
+html.theme-wipe::view-transition-new(root) {
+  -webkit-mask-image: var(--wipe-img); mask-image: var(--wipe-img); -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+  animation: theme-wipe var(--dur-theme-wipe) cubic-bezier(.4, 0, .2, 1) both; }
+@keyframes theme-wipe {
+  from { -webkit-mask-size: 0 0; mask-size: 0 0; -webkit-mask-position: var(--wipe-x) var(--wipe-y); mask-position: var(--wipe-x) var(--wipe-y); }
+  to { -webkit-mask-size: var(--wipe-s) var(--wipe-s); mask-size: var(--wipe-s) var(--wipe-s);
+    -webkit-mask-position: calc(var(--wipe-x) - var(--wipe-s) / 2) calc(var(--wipe-y) - var(--wipe-s) / 2); mask-position: calc(var(--wipe-x) - var(--wipe-s) / 2) calc(var(--wipe-y) - var(--wipe-s) / 2); } }
+@media (prefers-reduced-motion: reduce) { html.theme-wipe::view-transition-new(root) { animation: none; -webkit-mask-image: none; mask-image: none; } }
 
 /* ---------- League settings (by hand) and league imports ---------- */
 .fmt-chip {
@@ -3782,7 +3831,16 @@ td.ro-num:last-child, th.ro-num:last-child { padding-right: 14px; }
 .pr-star-names { display: none; }
 .pr-head span:last-child { text-align: right; }
 .pr-star-faces .face { box-shadow: 0 0 0 2px var(--surface); }
-.pr-stars .face + .face { margin-left: -6px; }
+/* Avatar fan-out (Alan, Dec 18, motion pattern 5). The top players' portraits overlap until the row is pointed at, has
+   keyboard focus or is opened (a tap on phones); then they spread to readable spacing, and they close up again when it
+   isn't. Their room is laid out spread at all times (4px gaps), and the overlap is drawn with a transform toward the right
+   end, so the names and columns beside them never move. Transform only; reduced motion: no movement. */
+.pr-stars .face + .face { margin-left: 4px; }
+.pr-star-faces .face { position: relative; transform: translateX(var(--fan, 0px)); transition: transform var(--dur-pop) var(--ease-in); }
+.pr-star-faces .face:nth-last-child(2) { --fan: 10px; } .pr-star-faces .face:nth-last-child(3) { --fan: 20px; }
+.pr-star-faces .face:nth-last-child(4) { --fan: 30px; } .pr-star-faces .face:nth-last-child(5) { --fan: 40px; } .pr-star-faces .face:nth-last-child(6) { --fan: 50px; }
+.pr-row:focus-visible .pr-star-faces .face, .pr-item.open > .pr-row .pr-star-faces .face { --fan: 0px; transition: transform var(--dur-panel) var(--ease-out); }
+@media (hover: hover) { .pr-row:hover .pr-star-faces .face { --fan: 0px; transition: transform var(--dur-panel) var(--ease-out); } }
 .pr-row:hover .pr-stars .face { box-shadow: 0 0 0 2px var(--surface-hover); }
 
 /* ---------- League tab: team breakdown ---------- */
@@ -4693,6 +4751,17 @@ dialog.signin input:not([type="checkbox"]):not([type="radio"]):focus { outline: 
 .toast:has(.toast-act):not([hidden]) { display: flex; align-items: center; width: max-content; }   /* message and action on one line where they fit */
 .toast:not([hidden]) { animation: toast-in var(--dur-pop) var(--ease-out); }
 .toast-ghost { pointer-events: none; animation: none; }
+/* the stack (Dec 18, motion pattern 6; toastLayout): earlier messages sit behind the front one, scaled down and peeking
+   over its top edge; open (hover, focus, tap) they stand above it, each readable */
+.toast-old { pointer-events: auto; }
+.toast:has(.toast-act).toast-old { display: flex; align-items: center; width: max-content; }
+.toast.toast-stacked { transform: translate(-50%, var(--ty, 0)) scale(var(--ts, 1)); transform-origin: 50% 100%;
+  transition: transform var(--dur-panel) var(--ease-out), opacity var(--dur-panel) var(--ease-out); animation: none; }
+.toast.toast-stacked.toast-peek { opacity: .9; }
+.toast.toast-stacked.toast-peek > * { opacity: 0; }
+.toast.toast-stacked > * { transition: opacity var(--dur-pop) var(--ease-out); }
+.toast.toast-stacked::after { content: ""; position: absolute; left: 0; right: 0; bottom: -9px; height: 9px; }   /* no hover gap between two open messages */
+@media (prefers-reduced-motion: reduce) { .toast.toast-stacked, .toast.toast-stacked > * { transition: none; } }
 @keyframes toast-in { from { opacity: 0; transform: translate(-50%, 6px); } }
 
 /* ---------- Small screens ---------- */
@@ -6058,11 +6127,11 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
           <span id="eb-count"></span>
           <button class="btn link" id="eb-close" type="button" hidden title="Hide the editor. Nothing is changed.">Close editor</button>
           <button class="btn" id="eb-cancel" type="button">Cancel changes</button>
-          <button class="btn primary fb-btn" id="eb-save" type="button" data-fb-key="eb-save" data-fb="idle"><span class="fb-st" data-s="idle"><span>Save changes</span></span><span class="fb-st" data-s="done"><svg class="fb-ic fb-ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg><span>Saved</span></span><span class="fb-st" data-s="fail"><svg class="fb-ic fb-bad" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg><span>Not saved</span></span></button>
+          <button class="btn primary fb-btn" id="eb-save" type="button" data-fb-key="eb-save" data-fb="idle"><span class="fb-st" data-s="idle"><span>Save changes</span></span><span class="fb-st" data-s="done"><svg class="fb-ic fb-ok" viewBox="0 0 16 16" aria-hidden="true"><circle class="fb-ring" cx="8" cy="8" r="6.6" pathLength="1"/><path class="fb-tick" d="M5.1 8.4l2 2 3.9-4.3" pathLength="1"/></svg><span>Saved</span></span><span class="fb-st" data-s="fail"><svg class="fb-ic fb-bad" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg><span>Not saved</span></span></button>
         </div>
         <div class="eb-group eb-local" id="eb-local" hidden>
           <span id="eb-local-text"></span>
-          <button class="btn publish fb-btn" id="eb-publish" type="button" data-fb-key="eb-publish" data-fb="idle"><span class="fb-st" data-s="idle"><span>Publish to live site</span></span><span class="fb-st" data-s="busy"><svg class="fb-ic fb-spin" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 8A5.5 5.5 0 1 1 8 2.5"/></svg><span>Publishing…</span></span><span class="fb-st" data-s="done"><svg class="fb-ic fb-ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg><span>Published</span></span><span class="fb-st" data-s="fail"><svg class="fb-ic fb-bad" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg><span>Publish failed</span></span></button>
+          <button class="btn publish fb-btn" id="eb-publish" type="button" data-fb-key="eb-publish" data-fb="idle"><span class="fb-st" data-s="idle"><span>Publish to live site</span></span><span class="fb-st" data-s="busy"><svg class="fb-ic fb-spin" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 8A5.5 5.5 0 1 1 8 2.5"/></svg><span>Publishing…</span></span><span class="fb-st" data-s="done"><svg class="fb-ic fb-ok" viewBox="0 0 16 16" aria-hidden="true"><circle class="fb-ring" cx="8" cy="8" r="6.6" pathLength="1"/><path class="fb-tick" d="M5.1 8.4l2 2 3.9-4.3" pathLength="1"/></svg><span>Published</span></span><span class="fb-st" data-s="fail"><svg class="fb-ic fb-bad" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg><span>Publish failed</span></span></button>
           <button class="btn danger" id="eb-discard" type="button">Discard browser edits</button>
         </div>
         <button class="btn link" id="eb-signout" type="button" hidden title="Remove your GitHub token from this browser">Sign out</button>
@@ -7561,7 +7630,34 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
      All colors come from the theme tokens at the top of the stylesheet; this only flips
      data-theme on <html> and remembers it. Charts and every page follow automatically. */
   let themeSeq = 0, themeWant = null;   // themeWant: the theme the latest switch asked for (data-theme flips a frame later)
-  function setTheme(t, animate) {
+  /* Theme wipe (Alan, Dec 18, motion pattern 1, "dark-mode wipe"): a switch made with the header toggle reveals the new
+     theme from the toggle outward, as a soft blob with an irregular edge and a few droplets just ahead of it, until it
+     covers the farthest corner (--dur-theme-wipe). It is the same single View Transition as before (the page is
+     snapshotted, the theme flips in one style pass); only the new picture's mask grows, on the compositor. A switch from
+     another tab, or a toggle that isn't on screen, keeps the 200ms crossfade; reduced motion, a hidden tab or no View
+     Transitions switch at once, and the first theme at load never animates. A switch mid-wipe starts a new one from the
+     page as it stands (the browser ends the old transition at once). */
+  let wipeImg = null;
+  function themeWipeMask() {   // one blob + droplets in a 2x2 box, drawn once; the blob's edge never comes inside r .74
+    if (wipeImg) return wipeImg;
+    const pts = [], n = 64;
+    for (let i = 0; i < n; i++) {
+      const a = i / n * Math.PI * 2, r = .82 + .035 * Math.sin(a * 5 + .7) + .025 * Math.sin(a * 9 + 2.1) + .015 * Math.sin(a * 14 + 4);
+      pts.push((Math.cos(a) * r).toFixed(4) + " " + (Math.sin(a) * r).toFixed(4));
+    }
+    const drops = [[.35, .9, .03], [1.3, .93, .022], [2.2, .89, .035], [3.1, .95, .02], [4.05, .9, .028], [4.9, .94, .024], [5.7, .91, .032]]
+      .map(([a, r, d]) => `<circle cx='${(Math.cos(a) * r).toFixed(3)}' cy='${(Math.sin(a) * r).toFixed(3)}' r='${d}'/>`).join("");
+    const svg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='-1 -1 2 2'><filter id='s' x='-10%' y='-10%' width='120%' height='120%'><feGaussianBlur stdDeviation='.008'/></filter><g filter='url(#s)' fill='#000'><polygon points='${pts.join(" ")}'/>${drops}</g></svg>`;
+    return (wipeImg = `url("data:image/svg+xml,${encodeURIComponent(svg)}")`);
+  }
+  function themeWipeFrom(el) {   // the toggle's centre and the mask's final size, or null when the toggle isn't on screen
+    const r = el && el.getBoundingClientRect(), W = innerWidth, H = innerHeight;
+    if (!r || !r.width || r.bottom < 0 || r.top > H || r.right < 0 || r.left > W) return null;
+    const x = r.left + r.width / 2, y = r.top + r.height / 2, far = Math.hypot(Math.max(x, W - x), Math.max(y, H - y));
+    const hit = document.elementFromPoint(x, y); if (!hit || !el.contains(hit)) return null;   // covered (an open drawer or sheet): crossfade
+    return { x, y, size: Math.ceil(far / .74 * 2) + 8 };
+  }
+  function setTheme(t, animate, from) {
     const root = document.documentElement, seq = ++themeSeq;
     themeWant = t;
     const apply = () => {
@@ -7575,16 +7671,19 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     };
     if (!animate) { apply(); return; }
     // a newer switch owns the classes; an older one finishing (or skipped by it) leaves them alone
-    const end = () => { if (seq === themeSeq) root.classList.remove("theme-switching", "theme-vt"); };
+    const end = () => { if (seq === themeSeq) root.classList.remove("theme-switching", "theme-vt", "theme-wipe"); };
     const motion = !(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
     if (motion && document.startViewTransition && document.visibilityState === "visible") {
+      const w = from && themeWipeFrom(from);
+      root.classList.toggle("theme-wipe", !!w);
+      if (w) { const st = root.style; st.setProperty("--wipe-x", w.x + "px"); st.setProperty("--wipe-y", w.y + "px"); st.setProperty("--wipe-s", w.size + "px"); st.setProperty("--wipe-img", themeWipeMask()); }
       root.classList.add("theme-vt");
-      try { document.startViewTransition(apply).finished.finally(end); return; } catch (e) { root.classList.remove("theme-vt"); }
+      try { const vt = document.startViewTransition(apply); vt.ready.catch(() => {}); vt.finished.finally(end); return; } catch (e) { root.classList.remove("theme-vt", "theme-wipe"); }   // a newer switch skips this one: its ready promise rejects, which is expected
     }
     apply(); requestAnimationFrame(() => requestAnimationFrame(end));   // reduced motion, a hidden tab or no View Transitions: instant
   }
   setTheme(document.documentElement.getAttribute("data-theme") === "light" ? "light" : "dark", false);
-  $("theme-toggle").addEventListener("click", () => setTheme(themeWant === "light" ? "dark" : "light", true));
+  $("theme-toggle").addEventListener("click", e => setTheme(themeWant === "light" ? "dark" : "light", true, e.currentTarget));
   // another tab changed the theme
   window.addEventListener("storage", e => { if (e.key === "spm_theme" && (e.newValue === "light" || e.newValue === "dark")) setTheme(e.newValue, true); });
 
@@ -9231,8 +9330,10 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       const b = e.target.closest("button.remove"); if (!b) return;
       const id = Number(b.dataset.id), at = sides[side].indexOf(id), p = byId.get(id);
       const from = origin.has(id) ? origin.get(id) : undefined;
+      const gone = tcGoneFrom(b.closest("li.tc-pl"));
       sides[side] = sides[side].filter(x => x !== id);
       renderTrade();
+      tcCollapse($("roster-" + side), gone);
       if (at < 0 || !p) return;
       const after = JSON.stringify([sides.A, sides.B, sides.C]), shape = tcShape();
       toastAct(`Removed ${p.name}`, "Undo", () => {
@@ -9248,6 +9349,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   setupPicker("A");
   setupPicker("B");
   setupPicker("C");
+  ["A", "B", "C"].forEach(s => tcSwipeSetup($("roster-" + s)));
 
   // Asset value of a trade: league-adjusted values (or val) with the package adjustment. Nothing about either roster.
   // like = the AM value function whose league depth to use: a market read (FantasyCalc / Flock on AM's scale in the
@@ -9340,7 +9442,11 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
      redraw that replaces the element or changes its text. */
   const NUM_RE = /^(.*?)(\d[\d,]*(?:\.\d+)?)(\D*)$/;
   function numParse(t) { const m = NUM_RE.exec(t || ""); if (!m) return null; return { pre: m[1], v: parseFloat(m[2].replace(/,/g, "")), dec: (m[2].split(".")[1] || "").length, sep: m[2].includes(","), post: m[3] }; }
-  function numShown(host, key, text) { const r = host && host._numRoll && host._numRoll[key]; return r && r.live ? r.ov.textContent : text; }
+  function numShown(host, key, text) { const r = host && host._numRoll && host._numRoll[key]; return r && r.live ? r.shown() : text; }
+  /* Odometer (Alan, Dec 18, motion pattern 2): the copy rolls each changed digit vertically, up when the number grows and
+     down when it shrinks, every column together over --dur-count; unchanged digits and the separators stand still in
+     their places (tabular figures, right-aligned), so the figure's width never moves. A new change mid-roll starts from
+     the digits on screen (shown()). */
   function numRoll(el, fromText, host, key) {
     if (!el || !host || matchMedia("(prefers-reduced-motion: reduce)").matches || document.hidden) return;
     const rolls = host._numRoll = host._numRoll || {};
@@ -9348,31 +9454,59 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     const a = numParse(fromText), b = numParse(el.textContent);
     if (!a || !b || a.pre !== b.pre || a.post !== b.post || a.dec !== b.dec || a.v === b.v) return;
     const fmtN = v => b.pre + v.toLocaleString("en-US", { minimumFractionDigits: b.dec, maximumFractionDigits: b.dec, useGrouping: b.sep || a.sep }) + b.post;
-    const target = el.textContent, ms = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--dur-count")) || 260;
+    const target = el.textContent, from = fmtN(a.v), up = b.v > a.v, ms = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--dur-count")) || 260;
     const ov = document.createElement("span");
     ov.className = "num-roll"; ov.setAttribute("aria-hidden", "true");
     if (getComputedStyle(host).position === "static") host.style.position = "relative";
-    host.appendChild(ov);
-    el.classList.add("num-rolling");
-    const r = { ov, live: true };
     const place = () => {
       const cs = getComputedStyle(el), hr = host.getBoundingClientRect(), er = el.getBoundingClientRect();
       Object.assign(ov.style, { fontFamily: cs.fontFamily, fontSize: cs.fontSize, fontWeight: cs.fontWeight, fontStretch: cs.fontStretch, fontStyle: cs.fontStyle, letterSpacing: cs.letterSpacing, color: cs.color, textAlign: /right|end/.test(cs.textAlign) ? "right" : "left",
         left: er.left - hr.left - host.clientLeft + "px", top: er.top - hr.top - host.clientTop + "px", width: er.width + "px", height: er.height + "px", lineHeight: er.height + "px" });
+      return er.height;
     };
-    r.end = () => { if (!r.live) return; r.live = false; cancelAnimationFrame(r.raf); ov.remove(); el.classList.remove("num-rolling"); if (rolls[key] === r) delete rolls[key]; };
+    const n = Math.max(from.length, target.length), F = from.padStart(n, " "), T = target.padStart(n, " "), isD = c => c >= "0" && c <= "9";
+    const cols = [];   // { seq (top to bottom), strip, a0, a1 (translate in rows) }
+    for (let i = 0; i < n; i++) {
+      const f = F[i], t = T[i];
+      if (f === t) { if (t !== " ") ov.append(t); continue; }
+      if (!(isD(f) || f === " ") || !(isD(t) || t === " ")) { ov.append(t === " " ? "" : t); continue; }   // a separator appearing: at once
+      let seq;
+      if (f === " " || t === " ") seq = [f, t];
+      else { seq = [f]; let d = +f; while (String(d) !== t) { d = (d + (up ? 1 : 9)) % 10; seq.push(String(d)); } }
+      if (!up) seq.reverse();   // shrinking: the strip runs the other way and slides down
+      const c = document.createElement("span"), strip = document.createElement("span");
+      c.className = "nr-c"; strip.className = "nr-s";
+      strip.innerHTML = seq.map(x => `<span>${x === " " ? "&nbsp;" : x}</span>`).join("");
+      c.append(strip); ov.append(c);
+      cols.push({ seq, strip, a0: up ? 0 : seq.length - 1, a1: up ? seq.length - 1 : 0 });
+    }
+    host.appendChild(ov);
+    el.classList.add("num-rolling");
+    const h = place();
+    for (const c of cols) { c.strip.parentElement.style.height = h + "px"; for (const x of c.strip.children) x.style.height = h + "px"; }   // 1lh where it isn't supported
+    const r = { ov, live: true, target };
+    const ease = "cubic-bezier(.16, 1, .3, 1)";
+    for (const c of cols) c.anim = c.strip.animate([{ transform: `translateY(${-c.a0 * h}px)` }, { transform: `translateY(${-c.a1 * h}px)` }], { duration: ms, easing: ease, fill: "both" });
+    r.shown = () => {   // the number the columns show right now (nearest digit in each)
+      let k = 0, out = "";
+      for (const ch of ov.childNodes) {
+        if (ch.nodeType === 3) { out += ch.nodeValue; continue; }
+        const c = cols[k++], p = c.anim && c.anim.effect ? c.anim.effect.getComputedTiming().progress : 1;
+        const x = c.seq[Math.round(c.a0 + (c.a1 - c.a0) * (p == null ? 1 : p))];
+        out += x === " " ? "" : x;
+      }
+      return out.trim();
+    };
+    r.end = () => { if (!r.live) return; r.live = false; cancelAnimationFrame(r.raf); for (const c of cols) c.anim && c.anim.cancel(); ov.remove(); el.classList.remove("num-rolling"); if (rolls[key] === r) delete rolls[key]; };
     rolls[key] = r;
     const t0 = performance.now();
     const step = now => {
       if (!r.live) return;
-      if (!el.isConnected || el.textContent !== target || matchMedia("(prefers-reduced-motion: reduce)").matches) return r.end();
-      const k = Math.min(1, (now - t0) / ms), e = 1 - Math.pow(1 - k, 3);
-      if (k >= 1) return r.end();
-      place();
-      ov.textContent = fmtN(a.v + (b.v - a.v) * e);
+      if (!el.isConnected || el.textContent !== target || matchMedia("(prefers-reduced-motion: reduce)").matches || now - t0 >= ms) return r.end();
+      place(); ov.dataset.shown = r.shown();
       r.raf = requestAnimationFrame(step);
     };
-    place(); ov.textContent = fmtN(a.v);
+    ov.dataset.shown = from;
     r.raf = requestAnimationFrame(step);
   }
   function renderRoster(side) {
@@ -9391,9 +9525,95 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
         <span class="pl-head">${nameLink(p.sleeperId, p.name, "tc-pl-name")}${LG.fmtOn && provisionalOn(p, LG.board) ? provTag() : ""}</span>
         <span class="tc-pl-meta"><span class="pos ${esc(p.pos)}">${esc(tcAdjusted() ? posLabel(p) : p.posRank)}</span>${meta}</span>
         <span class="tc-pl-v${cls}" data-hc="tv:${id}:${side}" data-hc-side="left">${fmt(value)}</span>
-        <button class="remove" type="button" data-id="${id}" aria-label="Remove ${esc(p.name)}">×</button></li>`;
+        <button class="remove" type="button" data-id="${id}" aria-label="Remove ${esc(p.name)}">×</button><span class="tc-sw-act" aria-hidden="true">Remove</span></li>`;
     }).join("") : `<li class="roster-empty" style="background:none">No players added yet.</li>`;
   }
+
+  /* Remove collapse (Alan, Dec 18, motion pattern 10). × (or the swiped-open Remove) takes him out of the trade at once:
+     sides, totals, verdict and the Undo toast are final before anything moves. Then, on top of the redrawn list, an
+     inert copy of his row fades out where it was while the rows that were below it slide up into place and the list's
+     old height closes over --dur-panel, so the gap closes instead of jumping. Undo redraws the list (ending any collapse
+     at once) and he settles back in with tc-new. Reduced motion, a hidden tab or a list not on screen: none of it. */
+  function tcGoneFrom(li) {
+    if (!li || !li.isConnected) return null;
+    const ul = li.parentElement, r = li.getBoundingClientRect();
+    return { html: li.outerHTML, top: li.offsetTop, h: r.height, w: r.width, below: [...ul.children].filter(x => x.offsetTop > li.offsetTop && x.matches("li.tc-pl")).map(x => ({ id: (x.querySelector("button.remove") || {}).dataset?.id, y: x.getBoundingClientRect().top })) };
+  }
+  function tcCollapse(ul, gone) {
+    if (!ul || !gone || matchMedia("(prefers-reduced-motion: reduce)").matches || document.hidden || typeof ul.animate !== "function" || !ul.offsetParent) return;
+    const ms = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--dur-panel")) || 180, ease = "cubic-bezier(.4, 0, .2, 1)";
+    const host = ul.parentElement; if (getComputedStyle(host).position === "static") host.style.position = "relative";
+    const g = document.createElement("ul");
+    g.className = "roster tc-ghost"; g.setAttribute("aria-hidden", "true"); g.inert = true; g.innerHTML = gone.html;
+    g.querySelectorAll("[id], [data-id], [data-hc], [data-player]").forEach(n => { n.removeAttribute("id"); n.removeAttribute("data-id"); n.removeAttribute("data-hc"); n.removeAttribute("data-player"); });
+    Object.assign(g.style, { top: ul.offsetTop + gone.top + "px", left: ul.offsetLeft + "px", width: gone.w + "px" });
+    host.appendChild(g);
+    const anims = [g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: ms * .7, easing: "cubic-bezier(.4, 0, 1, 1)", fill: "forwards" })];
+    anims.push(ul.animate([{ paddingBottom: gone.h + "px" }, { paddingBottom: "0px" }], { duration: ms, easing: ease }));   // the old height closes (layout, one element, removal only)
+    for (const b of gone.below) {
+      const row = b.id && ul.querySelector(`button.remove[data-id="${b.id}"]`), li = row && row.closest("li");
+      if (!li) continue;
+      const dy = b.y - li.getBoundingClientRect().top;
+      if (Math.abs(dy) > .5) anims.push(li.animate([{ transform: `translateY(${dy}px)` }, { transform: "none" }], { duration: ms, easing: ease }));
+    }
+    let done = false; const end = () => { if (done) return; done = true; g.remove(); for (const a of anims) a.cancel(); };
+    anims[1].finished.then(end, end);
+    new MutationObserver((_, mo) => { mo.disconnect(); end(); }).observe(ul, { childList: true });   // a redraw (Undo, another change) ends it at once
+  }
+  /* Swipe to reveal Remove (Alan, Dec 18, motion pattern 7), on touch only. Dragging a trade row left follows the finger
+     and uncovers a Remove action; let go past half of it and it snaps open, otherwise closed. Removing still takes a tap
+     on Remove (the collapse and Undo follow, as for ×). A swipe that starts mostly vertical is the page's scroll, a swipe
+     right or from the screen's left edge (the back gesture) is ignored, and one open row closes when another is touched,
+     the page scrolls or anything else is tapped. The × button stays on every row for mouse and keyboard; the revealed
+     action is a touch shortcut, hidden from assistive tech. Reduced motion: it snaps without easing. */
+  const TCSW = { li: null, x0: 0, y0: 0, dx: 0, base: 0, mode: "", id: null, open: null };
+  const TCSW_W = 84;
+  function tcSwipeSet(li, x, ease) {
+    li.classList.toggle("tc-sw-on", x < 0);
+    li.classList.toggle("tc-sw-ease", !!ease);
+    li.style.setProperty("--sw", x + "px");
+    if (x === 0 && ease) setTimeout(() => { if (li.style.getPropertyValue("--sw") === "0px") li.classList.remove("tc-sw-on", "tc-sw-ease"); }, 220);
+  }
+  function tcSwipeClose(ease = true) { const li = TCSW.open; TCSW.open = null; if (li && li.isConnected) tcSwipeSet(li, 0, ease); }
+  function tcSwipeSetup(ul) {
+    ul.addEventListener("pointerdown", e => {
+      if (e.pointerType !== "touch") return;
+      const li = e.target.closest("li.tc-pl");
+      if (TCSW.open && TCSW.open !== li) tcSwipeClose();
+      if (!li || e.target.closest(".tc-sw-act, .remove, select, .dd-btn, a") || e.clientX < 24) { TCSW.li = null; return; }
+      TCSW.li = li; TCSW.x0 = e.clientX; TCSW.y0 = e.clientY; TCSW.dx = 0; TCSW.mode = ""; TCSW.pid = e.pointerId;
+      TCSW.base = TCSW.open === li ? -TCSW_W : 0;
+    });
+    ul.addEventListener("pointermove", e => {
+      const li = TCSW.li; if (!li || e.pointerId !== TCSW.pid) return;
+      const dx = e.clientX - TCSW.x0, dy = e.clientY - TCSW.y0;
+      if (!TCSW.mode) {
+        if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+        TCSW.mode = Math.abs(dx) > Math.abs(dy) * 1.4 && (dx < 0 || TCSW.base < 0) ? "x" : "y";
+        if (TCSW.mode === "y") { TCSW.li = null; return; }
+        try { li.setPointerCapture(e.pointerId); } catch (err) {}
+      }
+      TCSW.dx = dx;
+      tcSwipeSet(li, Math.max(-TCSW_W - 16, Math.min(0, TCSW.base + dx)), false);
+    });
+    const up = e => {
+      const li = TCSW.li; if (!li || e.pointerId !== TCSW.pid) return;
+      TCSW.li = null;
+      if (TCSW.mode !== "x") return;
+      const x = TCSW.base + TCSW.dx, open = e.type === "pointerup" && x < -TCSW_W / 2;
+      TCSW.open = open ? li : null;
+      tcSwipeSet(li, open ? -TCSW_W : 0, true);
+      if (open) TCSW.suppress = Date.now();
+    };
+    ul.addEventListener("pointerup", up); ul.addEventListener("pointercancel", up);
+    ul.addEventListener("click", e => {   // the swipe's own release is not a tap on the row; Remove forwards to ×
+      const a = e.target.closest(".tc-sw-act");
+      if (a) { e.stopPropagation(); const x = a.closest("li").querySelector("button.remove"); TCSW.open = null; TCSW.suppress = 0; if (x) x.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 })); return; }
+      if (TCSW.suppress && Date.now() - TCSW.suppress < 350) { e.preventDefault(); e.stopPropagation(); }
+    }, true);
+  }
+  window.addEventListener("scroll", () => { if (TCSW.open) tcSwipeClose(); }, { passive: true });
+  document.addEventListener("pointerdown", e => { if (TCSW.open && !TCSW.open.contains(e.target)) tcSwipeClose(); }, true);
 
   // Who owns a player in a league trade: just the partner's team name when he comes from the trade partner,
   // else "Owned by X" / "My team" / "Free agent"
@@ -9467,6 +9687,58 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       : youMode() ? youVerdictText(tierIdx, side, pct).title : tier.title(names[side], names[other]);
     const even = !split && !sens && tier.upTo <= 3;
     return { vr, title, tier, tierIdx, side, pct, even, fair: split || even, dist: split || sens ? Math.max(Math.abs(vr.raw), Math.abs(vr.adj)) : vr.gap };
+  }
+
+  /* Verdict decode (Alan, Dec 18, motion pattern 3). The moment a trade first gets a verdict (the heading goes from
+     "Build a trade" or "One-sided so far" to a verdict, after something the user did), the heading's words resolve from
+     scrambled characters into the real ones, left to right, in about 400ms. The heading's own text is the real verdict
+     at once (screen readers, the live region, copy and tests read only that); an aria-hidden copy laid letter by letter
+     over it does the scramble. Team names, digits and signs are never scrambled. It doesn't run on load or a restored
+     trade, on a redraw with the same heading, on a verdict that changes while you keep editing (the counting gap shows
+     that), or for Roster impact. Anything that changes the heading ends it at once. Reduced motion: never. */
+  const VD = { was: undefined, r: null };
+  const VD_NOT = new Set(["Build a trade", "One-sided so far"]);
+  function verdictDecode(title, names) {
+    const was = VD.was, now = title.textContent;
+    VD.was = VD_NOT.has(now) ? "" : now;   // null names: no decode (an empty heading, One-sided or Roster impact)
+    if (VD.r) { if (VD.r.text === now && title.contains(VD.r.node)) return; VD.r.end(); }
+    if (!names || was === undefined || !(was === "" || VD_NOT.has(was)) || was === now || VD_NOT.has(now)) return;
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches || document.hidden || !title.offsetParent) return;
+    const node = title.firstChild; if (!node || node.nodeType !== 3) return;
+    const keep = new Array(now.length).fill(false);
+    for (const nm of [names.A, names.B]) { if (!nm) continue; let i = now.indexOf(nm); while (i >= 0) { for (let k = i; k < i + nm.length; k++) keep[k] = true; i = now.indexOf(nm, i + nm.length); } }
+    const host = title.parentElement; if (getComputedStyle(host).position === "static") host.style.position = "relative";
+    const hr = host.getBoundingClientRect(), rg = document.createRange(), cs = getComputedStyle(title);
+    const ov = document.createElement("span"); ov.className = "vd-dec"; ov.setAttribute("aria-hidden", "true");
+    Object.assign(ov.style, { fontFamily: cs.fontFamily, fontSize: cs.fontSize, fontWeight: cs.fontWeight, fontStretch: cs.fontStretch, fontStyle: cs.fontStyle, letterSpacing: cs.letterSpacing, color: cs.color });
+    const cells = [];
+    for (let i = 0; i < now.length; i++) {
+      const ch = now[i]; if (ch === " ") continue;
+      rg.setStart(node, i); rg.setEnd(node, i + 1);
+      const b = rg.getClientRects()[0]; if (!b) continue;
+      const c = document.createElement("span"); c.textContent = ch;
+      Object.assign(c.style, { left: b.left - hr.left + "px", top: b.top - hr.top + "px", width: b.width + "px", height: b.height + "px", lineHeight: b.height + "px" });
+      ov.append(c);
+      if (!keep[i] && /\p{L}/u.test(ch)) cells.push({ c, ch });
+    }
+    if (!cells.length) return;
+    host.appendChild(ov); title.classList.add("vd-decoding");
+    const GL = "ABCDEFGHJKLMNPQRSTUVWXYZ#%&*+=<>/?", t0 = performance.now(), total = 420;
+    cells.forEach((x, j) => { x.at = 80 + j / cells.length * (total - 120); x.c.classList.add("vd-x"); });
+    const r = { text: now, node, live: true };
+    r.end = () => { if (!r.live) return; r.live = false; cancelAnimationFrame(r.raf); ov.remove(); title.classList.remove("vd-decoding"); if (VD.r === r) VD.r = null; };
+    VD.r = r;
+    let tick = -1;
+    const step = t => {
+      if (!r.live) return;
+      if (!node.isConnected || title.textContent !== now || matchMedia("(prefers-reduced-motion: reduce)").matches) return r.end();
+      const el = t - t0, k = Math.floor(el / 45);
+      if (el >= total) return r.end();
+      if (k !== tick) { tick = k; for (const x of cells) { if (el >= x.at) { if (x.c.classList.contains("vd-x")) { x.c.textContent = x.ch; x.c.classList.remove("vd-x"); } } else { const g = GL[(Math.random() * GL.length) | 0]; x.c.textContent = x.ch === x.ch.toLowerCase() ? g.toLowerCase() : g; } } }
+      r.raf = requestAnimationFrame(step);
+    };
+    for (const x of cells) x.c.textContent = GL[(Math.random() * GL.length) | 0];
+    r.raf = requestAnimationFrame(step);
   }
 
   /* League context bar: universal mode (any players, base AM values) or league mode
@@ -10241,7 +10513,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     };
     if (!sides.A.length && !sides.B.length) {
       hide();
-      title.className = ""; title.textContent = "Build a trade";
+      title.className = ""; title.textContent = "Build a trade"; verdictDecode(title, null);
       sub.textContent = tcLeague() ? "Pick the teams above, then add players from their rosters or search anyone." : "Add what each side gets.";
       meterTo(null);
       return;
@@ -10256,7 +10528,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     const l = names[loser];
     if (lo <= 0) {
       hide();
-      title.className = "win-" + ahead; title.textContent = "One-sided so far";
+      title.className = "win-" + ahead; title.textContent = "One-sided so far"; verdictDecode(title, null);
       sub.textContent = isYouThey(l) ? `${l} aren't getting anything back yet.` : `${l} isn't getting anything back yet.`;
       return;
     }
@@ -10303,6 +10575,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       $("meter-wrap").hidden = true;
       $("tc-impact").open = true;
     }
+    verdictDecode(title, ctx && TC_UI.lens === "fit" ? null : names);
     $("tc-why-sum").textContent = ctx ? "Trade rationale" : "Why?";
     $("tc-why-body").innerHTML = ctx ? rationaleHtml(ctx, res, names) : `<p class="ri-story">${esc(tradeWhyText(res, names, ahead, pct, fair))}</p>`;
     renderBreakdown(res, names, pct, tier);
@@ -11693,27 +11966,80 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     setTimeout(() => { if (TIER_REN && String(TIER_REN.tier) === tier) tierAction("rename", tierKeyView(), tier, v); }, 0);
   });
 
-  function toast(msg, ms = 4000) {   // errors pass a longer time, so a failure message can be read in full
-    if (MIRRORING) return;
+  /* Toast stack (Alan, Dec 18, motion pattern 6). A new message rises in at the front as before (#toast, the live
+     region); the one it replaces, if it still has time left, steps back into a compact stack behind it (at most two
+     behind), peeking over its top edge, instead of vanishing. Hovering, focusing or tapping the stack fans the messages
+     out above the front one so each can be read, and any action in them (Undo) still works; no message leaves while the
+     stack is pointed at, tapped open or holds focus. Each message keeps its own time (errors pass a longer one). Using an
+     action ends that message at once. Only transform and opacity move (--dur-panel); reduced motion: no movement. */
+  const TST = { front: null, olds: [], open: false, hover: false, tap: false };
+  function toastHeld() { return TST.hover || TST.tap || !!(document.activeElement && document.activeElement.closest && document.activeElement.closest(".toast:not(.toast-ghost)")); }
+  function toastArm(m, ms) { clearTimeout(m.timer); m.end = Date.now() + ms; m.timer = setTimeout(() => toastExpire(m), ms); }
+  function toastExpire(m) { if (m.gone) return; if (toastHeld()) return toastArm(m, 600); toastDrop(m); }
+  function toastDrop(m) {
+    if (m.gone) return;
+    m.gone = true; clearTimeout(m.timer);
+    if (m === TST.front) { TST.front = null; const t = $("toast"); toastFade(t); t.hidden = true; }
+    else { const i = TST.olds.indexOf(m); if (i >= 0) TST.olds.splice(i, 1); if (m.el && m.el.id !== "toast") { toastFade(m.el); m.el.remove(); } }   // never the live region itself
+    if (!TST.front && !TST.olds.length) { TST.open = TST.tap = TST.hover = false; }
+    toastLayout();
+  }
+  function toastPark() {   // the message on #toast steps back into the stack (its content and listeners move with it)
+    const t = $("toast"), m = TST.front;
+    TST.front = null;
+    if (!m || m.gone) { t.hidden = true; return; }
+    if (t.hidden || !t.firstChild) { m.gone = true; clearTimeout(m.timer); t.hidden = true; return; }   // already hidden or emptied elsewhere: nothing to park
+    if (m.end - Date.now() < 400) { m.gone = true; clearTimeout(m.timer); return; }   // nearly gone anyway: just replaced
+    const o = document.createElement("div");
+    o.className = "toast toast-old"; o.setAttribute("role", "group"); o.setAttribute("aria-label", "Earlier message");
+    while (t.firstChild) o.append(t.firstChild);
+    t.before(o); m.el = o; TST.olds.unshift(m);
+    while (TST.olds.length > 2) { const x = TST.olds.findLast(q => !q.el.querySelector(".toast-act")) || TST.olds[TST.olds.length - 1]; toastDrop(x); }
+  }
+  function toastLayout() {
+    const t = $("toast"), items = [...(TST.front ? [t] : []), ...TST.olds.map(m => m.el)];
+    const open = TST.open && items.length > 1, gap = 8;
+    let y = 0;
+    items.forEach((el, k) => {
+      el.classList.toggle("toast-stacked", k > 0);
+      el.style.zIndex = String(30 - k);
+      if (k === 0) { el.style.removeProperty("--ty"); el.style.removeProperty("--ts"); el.classList.remove("toast-peek"); y = el.offsetHeight + gap; return; }
+      if (open) { el.style.setProperty("--ty", -y + "px"); el.style.setProperty("--ts", "1"); el.classList.remove("toast-peek"); y += el.offsetHeight + gap; }
+      else { el.style.setProperty("--ty", -(k * 7) + "px"); el.style.setProperty("--ts", String(1 - k * .05)); el.classList.add("toast-peek"); }
+    });
+    document.documentElement.classList.toggle("toast-open", open);
+  }
+  function toastStackOpen(on) { if (TST.open === on) return; TST.open = on; toastLayout(); }
+  function toastSync() { toastStackOpen(TST.hover || TST.tap || toastHeld()); }
+  document.addEventListener("pointerover", e => { const on = !!(e.target.closest && e.target.closest(".toast:not(.toast-ghost)")); if (e.pointerType !== "touch" && on !== TST.hover) { TST.hover = on; toastSync(); } });
+  document.addEventListener("pointerdown", e => {
+    const on = e.target.closest && e.target.closest(".toast:not(.toast-ghost)");
+    if (on && e.pointerType === "touch" && !e.target.closest(".toast-act") && TST.olds.length) { TST.tap = !TST.tap; toastSync(); return; }
+    if (!on && TST.tap) { TST.tap = false; toastSync(); }
+  }, true);
+  document.addEventListener("focusin", toastSync); document.addEventListener("focusout", () => setTimeout(toastSync, 0));
+  function toastShow(fill, ms) {
+    if (MIRRORING) return null;
     const t = $("toast");
-    t.textContent = msg; t.hidden = false;
-    clearTimeout(toast.timer);
-    toast.timer = setTimeout(() => { toastFade(t); t.hidden = true; }, ms);
+    toastPark();
+    t.replaceChildren(); fill(t); t.hidden = false;
+    t.style.animation = "none"; void t.offsetWidth; t.style.animation = "";   // the newest one always rises in
+    const m = { el: t, timer: 0, end: 0, gone: false };
+    TST.front = m; toastArm(m, ms); toastLayout();
+    return m;
+  }
+  function toast(msg, ms = 4000) {   // errors pass a longer time, so a failure message can be read in full
+    toastShow(t => { t.textContent = msg; }, ms);
   }
   /* A toast with one action (Alan, Dec 8, audit A6: Undo beats a confirmation). It stays `ms`, and for as long as
-     the pointer is on it or the action has focus, so it never leaves while someone is reaching for it. Any later
-     toast() replaces it, which ends the offer. `focus` moves focus to the action (keyboard use only). */
+     the pointer is on it or the action has focus, so it never leaves while someone is reaching for it. A later toast
+     moves it back into the stack, where its action still works (Dec 18). `focus` moves focus to the action (keyboard use only). */
   function toastAct(msg, label, fn, ms = 8000, focus = false) {
-    if (MIRRORING) return;
-    const t = $("toast"), b = document.createElement("button");
+    const b = document.createElement("button");
     b.type = "button"; b.className = "toast-act"; b.textContent = label;
-    t.textContent = msg; t.append(b); t.hidden = false;
-    const arm = () => { clearTimeout(toast.timer); toast.timer = setTimeout(() => {
-      if (!b.isConnected) return;
-      if (t.matches(":hover") || document.activeElement === b) return arm();
-      toastFade(t); t.hidden = true; }, ms); };
-    b.addEventListener("click", () => { clearTimeout(toast.timer); t.hidden = true; fn(); });
-    arm();
+    const m = toastShow(t => { t.textContent = msg; t.append(b); }, ms);
+    if (!m) return;
+    b.addEventListener("click", () => { toastDrop(m); fn(); });
     if (focus) b.focus({ preventScroll: true });
   }
   // the hidden toast leaves an inert copy that fades out over --dur-pop-out (none with reduced motion)
@@ -11738,7 +12064,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   let fbSeq = 0;
   const FB_ICON = {
     busy: `<svg class="fb-ic fb-spin" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 8A5.5 5.5 0 1 1 8 2.5"/></svg>`,
-    done: `<svg class="fb-ic fb-ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg>`,
+    done: `<svg class="fb-ic fb-ok" viewBox="0 0 16 16" aria-hidden="true"><circle class="fb-ring" cx="8" cy="8" r="6.6" pathLength="1"/><path class="fb-tick" d="M5.1 8.4l2 2 3.9-4.3" pathLength="1"/></svg>`,
     same: `<svg class="fb-ic fb-same" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg>`,
     fail: `<svg class="fb-ic fb-bad" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg>` };
   function fbState(key) {
@@ -12063,6 +12389,9 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     document.addEventListener("keydown", dragKey);
     window.addEventListener("scroll", dragScroll, { passive: true });
     DRAG_STATE.on = true; drag.t = 0; drag.carry = 0;
+    // Drag lift (Alan, Dec 18, motion pattern 4) is the existing behaviour: the copy is already lifted (overlay shadow), the
+    // faded row is the placeholder, the red line the slot, and the drop settles through sortMotion. A scale-up was tried
+    // and dropped: it moved the grab point off the pointer (tests/drag_check.py, 0 → 2.7px drift), which Oct 10 ruled out.
     applySlot();
     dragMove();
     drag.raf = requestAnimationFrame(dragLoop);
@@ -23833,9 +24162,29 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     while (TF_CACHE.map.size > TF_CACHE.max) TF_CACHE.map.delete(TF_CACHE.map.keys().next().value);
     return out;
   }
+  /* Offer depth (Alan, Dec 18, motion pattern 9, "carousel depth" adapted to a list). The idea whose Details you opened
+     last comes forward (a small lift and shadow) and the other ideas recede a touch (scale .985, no dimming, so every
+     figure keeps its contrast); hiding its Details, or any new search, brings the list back level. Every idea stays in
+     the list in its place: no carousel, no autoplay, nothing moves by itself. Only the cards whose depth changed ease,
+     over --dur-panel, transform only; reduced motion: the classes apply without easing. */
+  const TF_DEPTH = { "": "none", front: "translateY(-2px)", back: "scale(.985)" };
+  function tfDepthPaint() {
+    const body = $("tf-body"); if (!body) return;
+    if (TF.front && !(TF.openFull && TF.openFull.has(TF.front))) TF.front = null;
+    const was = TF.depthWas === undefined ? TF.front || null : TF.depthWas; TF.depthWas = undefined;
+    const st = (k, f) => !f ? "" : k === f ? "front" : "back";
+    const ease = was !== (TF.front || null) && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const ms = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--dur-panel")) || 180;
+    body.querySelectorAll(".tf-list > .tf-card").forEach(c => {
+      const b = c.querySelector(".tf-foot [data-tf-key]"), k = b ? b.dataset.tfKey : null, now = st(k, TF.front), before = st(k, was);
+      c.classList.toggle("tf-front", now === "front"); c.classList.toggle("tf-back", now === "back");
+      if (ease && now !== before && c.animate) c.animate([{ transform: TF_DEPTH[before] }, { transform: TF_DEPTH[now] }], { duration: ms, easing: "cubic-bezier(.16, 1, .3, 1)" });
+    });
+  }
   function renderFinder() {
     const d = activeData(), body = $("tf-body");
     queueMicrotask(tfFoldSync);   // after whichever path this render takes
+    queueMicrotask(tfDepthPaint);
     if (!d) { body.innerHTML = ""; return; }
     if ($("panel-finder").hidden) { TF.dirty = true; return; }
     TF.dirty = false;
@@ -24050,7 +24399,9 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     const tg = e.target.closest("[data-tf-target]");
     if (tg) { TF.src = "target"; TF.sid = tg.dataset.tfTarget; TF.sid2 = ""; TF.from = "auto"; TF.openFull = new Set(); renderFinder(); window.scrollTo({ top: 0, behavior: "smooth" }); return; }
     const fb = e.target.closest("[data-tf-full]");
-    if (fb) { const k = fb.dataset.tfKey, y = fb.getBoundingClientRect().top; TF.openFull.has(k) ? TF.openFull.delete(k) : TF.openFull.add(k); renderFinder();
+    if (fb) { const k = fb.dataset.tfKey, y = fb.getBoundingClientRect().top; TF.depthWas = TF.front || null;
+      if (TF.openFull.has(k)) { TF.openFull.delete(k); if (TF.front === k) TF.front = null; } else { TF.openFull.add(k); TF.front = k; }
+      renderFinder();
       // the card that was tapped stays where it was on screen, and focus stays on its button
       const nb = [...document.querySelectorAll("#tf-body [data-tf-key]")].find(b => b.dataset.tfKey === k);
       if (nb) { nb.focus({ preventScroll: true }); if (!TF.openFull.has(k)) window.scrollBy(0, nb.getBoundingClientRect().top - y); }

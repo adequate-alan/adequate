@@ -202,12 +202,15 @@ with sync_playwright() as p:
         st["pts"] = 77.25
         pg.click(MB); pg.wait_for_function(f"document.querySelector('{MB}').dataset.fb === 'done'", timeout=5000); pg.wait_for_timeout(200)
         ok(mlabel() == "Scores updated", f"{tag}: changed scores read Scores updated ({mlabel()!r})")
+        draw = pg.evaluate("s => { const b = document.querySelector(s); const r = b.querySelector('.fb-st[data-s=\"done\"] .fb-ring'), t = b.querySelector('.fb-st[data-s=\"done\"] .fb-tick'); return { ring: !!r, tick: !!t, names: [...b.querySelectorAll('.fb-st[data-s=\"done\"] *')].flatMap(e => e.getAnimations().map(a => a.animationName)), rm: matchMedia('(prefers-reduced-motion: reduce)').matches, off: r ? getComputedStyle(r).strokeDashoffset : null }; }", MB)
+        ok(draw["ring"] and draw["tick"] and "fb-draw" in draw["names"] and float(str(draw["off"]).replace("px", "") or 1) < .02, f"{tag}: success draws the ring and the tick ({draw})")   # motion pattern 8 (Dec 18): the ring, then the tick
         ok("77.2" in pg.inner_text(".mx-wrap") or "77.3" in pg.inner_text(".mx-wrap"), f"{tag}: the new scores are on screen")
         g3 = mgeom(); body1 = pg.inner_text(".mx-wrap")
         pg.wait_for_function(f"document.querySelector('{MB}').dataset.fb === 'idle'", timeout=4000)
         st["fail"] = True
         pg.click(MB); pg.wait_for_function(f"document.querySelector('{MB}').dataset.fb === 'fail'", timeout=5000); pg.wait_for_timeout(200)
         ok(mlabel() == "Refresh failed" and "500" in live(pg), f"{tag}: failure reads Refresh failed ({live(pg)!r})")
+        ok(not pg.evaluate("s => [...document.querySelector(s).querySelectorAll('*')].some(e => e.getAnimations().some(a => a.animationName === 'fb-draw'))", MB), f"{tag}: a failure never draws a check")
         ok(pg.locator(".mx-wrap .lg-error").count() == 0 and "77.2" in pg.inner_text(".mx-wrap") or "77.3" in pg.inner_text(".mx-wrap"), f"{tag}: a failed refresh keeps the matchups on screen")
         g4 = mgeom(); st["fail"] = False
         ok(g0 == g1 == g2 == g3 == g4, f"{tag}: no width change or shift ({g0} {g1} {g2} {g3} {g4})")

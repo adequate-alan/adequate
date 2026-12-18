@@ -114,9 +114,13 @@ with sync_playwright() as p:
             ok("theme-switching" in rec.get("cls", "") and "theme-vt" in rec.get("cls", ""), f"{frm} -> {to}: element transitions are off during the swap")
             fades = rec.get("fades") or []
             olds = [f for f in fades if "old(root)" in f[0]]; news = [f for f in fades if "new(root)" in f[0]]
-            ok(olds and news and all(f[1] == 200 for f in olds + news), f"{frm} -> {to}: the whole page crossfades in 200ms ({fades})")
-            ok(len({f[2] for f in olds + news}) == 1 and "cubic-bezier(0.4, 0, 0.2, 1)" in {f[2] for f in olds} and not [f for f in fades if "root" not in f[0]],
-               f"{frm} -> {to}: old and new pictures share one easing, nothing else animates on its own")
+            if "theme-wipe" in rec.get("cls", ""):   # the header toggle (Dec 18, motion pattern 1): the new picture is uncovered from the toggle
+                ok(not olds and len(news) == 1 and news[0][1] == 480 and news[0][2] == "cubic-bezier(0.4, 0, 0.2, 1)", f"{frm} -> {to}: the new theme wipes in from the toggle over 480ms, the old picture holds still ({fades})")
+                ok(not [f for f in fades if "root" not in f[0]], f"{frm} -> {to}: nothing else animates on its own")
+            else:
+                ok(olds and news and all(f[1] == 200 for f in olds + news), f"{frm} -> {to}: the whole page crossfades in 200ms ({fades})")
+                ok(len({f[2] for f in olds + news}) == 1 and "cubic-bezier(0.4, 0, 0.2, 1)" in {f[2] for f in olds} and not [f for f in fades if "root" not in f[0]],
+                   f"{frm} -> {to}: old and new pictures share one easing, nothing else animates on its own")
             ok(rec.get("after") == "" or "theme-" not in (rec.get("after") or ""), f"{frm} -> {to}: classes cleared when done ({rec.get('after')!r})")
             print(f"     swap style pass {rec.get('style', 0):.0f}ms (plain token swap {raw_ms:.0f}ms), finished {rec.get('done', 0):.0f}ms after the click")
             ok(rec.get("style", 1e9) < 3 * raw_ms + 150, f"{frm} -> {to}: the swap costs about a plain token swap ({rec.get('style', 0):.0f}ms vs {raw_ms:.0f}ms)")

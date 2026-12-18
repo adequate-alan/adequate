@@ -30,7 +30,7 @@ def ok(cond, msg):
 
 INIT = "window.__SPM_TEST_HOOKS = true; window.__SPM_TF_VERIFY = true; window.__SPM_TF_OPEN = true;"   # TF_OPEN: filters unfolded (H9), the suite drives the controls directly
 # player photos are left out: an <img> removes itself when the photo host is blocked, as it is here
-HTML = "(document.getElementById('tf-lead').innerHTML + '\\n' + document.getElementById('tf-body').innerHTML).replace(/<img[^>]*>/g, '')"
+HTML = "(document.getElementById('tf-lead').innerHTML + '\\n' + document.getElementById('tf-body').innerHTML).replace(/<img[^>]*>/g, '').replace(/ tf-(front|back)/g, '')"   # offer depth (tfDepthPaint) is presentation, painted after the draw
 DRAWN = "() => " + HTML
 STAT = "() => SPM.finderCache()"
 # draw again with nothing else changed (the sort handler with the same value)
