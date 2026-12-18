@@ -26,11 +26,15 @@ EDGES = """() => { const hub = document.querySelector('.lg-subtabs').getBounding
   const t = document.querySelector('#fa-wrap:not([hidden]) table'), w = t && t.closest('.table-scroll, .table-wrap, #fa-wrap');
   return { hub: [Math.round(hub.left), Math.round(hub.right)], c: [Math.round(L), Math.round(R)], fa: t ? [w.scrollWidth, w.clientWidth] : null, page: document.documentElement.scrollWidth - innerWidth }; }"""
 
+CLOCK = "2026-12-16T17:00:00Z"   # see the note where it is set
 PORT = serve()
 with sync_playwright() as pw:
     br = pw.chromium.launch(**({"executable_path": os.environ["CHROMIUM"]} if os.environ.get("CHROMIUM") else {}))
     for W in (1440, 1920, 1280):
         pg = br.new_page(viewport={"width": W, "height": 900}); errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
+        # A frozen clock (Wed, Week 15, before any kickoff): the Waiver table shows game state ("Live", "Final · pts
+        # pending"), so on the real clock its width changed with the NFL schedule (Dec 18: red from Thursday night's final).
+        pg.clock.set_system_time(CLOCK)
         pg.route("https://api.sleeper.app/**", sleeper)
         pg.route(re.compile(r"https://(sleepercdn\.com|a\.espncdn\.com|fonts\.(googleapis|gstatic)\.com)/.*"), lambda r: r.abort())
         pg.add_init_script("if (!sessionStorage.getItem('t')) { sessionStorage.setItem('t', '1'); localStorage.clear(); }")
