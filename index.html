@@ -19703,7 +19703,8 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     } catch (e) {}
   }
   setInterval(checkStatsFresh, 15 * 60e3);
-  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") checkStatsFresh(); });
+  /* window.__spmStatsCheck: the latest check's promise, so a browser test can wait for it instead of a fixed pause. */
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") window.__spmStatsCheck = checkStatsFresh(); });
   const sumV = list => list.reduce((a, p) => a + dv(p), 0);
   /* Ranking history per board (Oct 14): each board has its own history file and snapshot folder (BOARDS: history,
      snaps). rankHistory is the edited board's (ACTIVE_BOARD: what Save queues against and Publish commits to); another

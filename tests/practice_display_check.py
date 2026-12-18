@@ -198,7 +198,9 @@ with sync_playwright() as p:
 
     def visible_again(pg):
         pg.clock.fast_forward("06:00"); pg.wait_for_timeout(200)
-        pg.evaluate("() => document.dispatchEvent(new Event('visibilitychange'))"); pg.wait_for_timeout(700)
+        # wait for the check itself (HEAD, maybe a GET and the content hash), not a fixed pause: on a busy CI runner
+        # 700 ms wasn't always enough and a late check leaked into the next look
+        pg.evaluate("async () => { document.dispatchEvent(new Event('visibilitychange')); await window.__spmStatsCheck; }"); pg.wait_for_timeout(100)
         return pg.query_selector("#update-bar")
 
     for label, clock, sid, team, row, before_txt, after_txt in (
@@ -235,7 +237,10 @@ with sync_playwright() as p:
             ok(visible_again(pg) is None and visible_again(pg) is None, f"D. {label}: a later run with new timestamps but the same stats and report offers nothing")
             serve.update(key="thu3", etag='"thu3"')
             ok(visible_again(pg) is not None, f"D. {label}: a later run that changed the stats offers again")
-        pg.click("#update-bar [data-ub-refresh]"); pg.wait_for_load_state(); pg.wait_for_selector("#rank-body tr.player"); pg.wait_for_timeout(3000)
+        pg.click("#update-bar [data-ub-refresh]"); pg.wait_for_load_state(); pg.wait_for_selector("#rank-body tr.player")
+        try: pg.wait_for_function("() => document.getElementById('player-modal').open && !!document.querySelector('#player-body [data-pp-tab=practice][aria-selected=true], #player-body .pp-sheet [data-pp-tab=practice][aria-current=true]')", timeout=15000)
+        except Exception: pass   # the checks below report what's missing
+        pg.wait_for_timeout(3000)
         st1 = pg.evaluate(STATE)
         ok(st1["hash"] == st0["hash"] and st1["league"] == LID, f"D. {label}: after Refresh the same tab and league ({st1['hash']}, {st1['league']})")
         ok(st1["open"] and st1["tab"] == "practice" and st1["name"] == st0["name"], f"D. {label}: the drawer reopens on the same player's Practice Report ({st1['open']}, {st1['tab']}, {st1['name']!r})")
