@@ -18,7 +18,9 @@ Checks, on the desktop rail (1440, both themes) and the header line at phone wid
   6. With a Sleeper league connected (synthetic Superflex league) the header line is hidden, so at 390 and 320 the phone
      summary line under the controls carries the date: the league's board in the League-adjusted view, and in the AM Board
      view "Updated Dec 15" / "Updated Dec 9" for the board picked, both ways, with no
-     sideways scroll and the header line still hidden.
+     sideways scroll and the header line still hidden. At 561, 768, 1024 and 1279 (no rail, no summary line) the
+     header's Updated line stays on with a league, follows the board both ways and adds no header height; from 1280
+     the rail carries it and the header line is hidden as before.
   7. Rankings untouched: the first rows' values on each board equal the published blocks; no sideways scroll; no
      page errors.
 """
@@ -182,6 +184,34 @@ with sync_playwright() as p:
                 if SHOTS and theme == "dark" and step < 2: pg.screenshot(path=os.path.join(SHOTS, f"league{w}_{bid}.png"))
             ok(not errs, f"{w} {theme} league: no page errors ({errs[:2]})")
             ctx.close()
+    # 6b. a connected league at the in-between widths: the header line carries the date; from 1280 the rail does
+    HEAD_H = """() => { const st = document.createElement('style'); st.textContent = 'body.has-league #meta { display: none !important; }'; document.head.append(st);
+      const h = document.querySelector('.masthead').getBoundingClientRect().height; st.remove(); return [h, document.querySelector('.masthead').getBoundingClientRect().height]; }"""
+    for w in (561, 768, 1024, 1279, 1280):
+        for theme in ("dark", "light"):
+            ctx, pg, errs = page(w, theme, height=900, league=True)
+            pg.wait_for_timeout(1500)
+            st = pg.evaluate(RAIL); tag = f"{w} {theme} league, League-adjusted view"
+            if w < 1280: ok(st["meta"] == "Updated Dec 15" and st["metaShown"], f"{tag}: the header line shows the league board's date ({st['meta']!r}, shown {st['metaShown']})")
+            pg.click(".vt-btn[data-view=base]"); pg.wait_for_timeout(900)
+            for step, (bid, label, date) in enumerate((("sf-tep", "AM SF PPR TE+", "Dec 15"), ("ppr", "AM PPR", "Dec 9"), ("sf-tep", "AM SF PPR TE+", "Dec 15"))):
+                if step: pick(pg, bid)
+                st = pg.evaluate(RAIL); tag = f"{w} {theme} league, {'start' if not step else 'to'} {label}"
+                ok(st["sel"] == bid, f"{tag}: board picker on {bid} ({st['sel']})")
+                if w < 1280:
+                    expect(tag, st, label, date, rail=False)
+                    ok(not st["vis"], f"{tag}: no rail at this width")
+                    ok(st["sum"] is None or not st["sum"]["shown"], f"{tag}: the phone summary line doesn't repeat it ({st['sum']})")
+                    hh = pg.evaluate(HEAD_H)
+                    ok(abs(hh[0] - hh[1]) < 0.5, f"{tag}: the date adds no header height ({hh[0]} without, {hh[1]} with)")
+                else:
+                    ok(st["pub"] and st["pub"]["dd"] == date and st["vis"], f"{tag}: the rail's Last updated reads {date} ({st['pub']})")
+                    ok(not st["metaShown"], f"{tag}: the header line stays hidden with a league (unchanged)")
+                    ok(not st["sideways"], f"{tag}: no sideways page scroll")
+                if SHOTS and theme == "dark" and step == 1: pg.screenshot(path=os.path.join(SHOTS, f"league{w}_ppr.png"))
+            ok(not errs, f"{w} {theme} league: no page errors ({errs[:2]})")
+            ctx.close()
+
     # without a league the summary line doesn't repeat the header's date
     ctx, pg, errs = page(390, height=844)
     st = pg.evaluate(RAIL); ok(st["sum"] is None and st["metaShown"], f"390 no league: the date stays in the header only ({st['sum']}, {st['meta']!r})")

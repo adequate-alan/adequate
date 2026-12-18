@@ -5106,6 +5106,10 @@ td.rk, .valbar .num, .num-btn, .num-2, .rail-v, .mx-score { font-weight: 700; fo
 .masthead .tab::after { left: 12px; right: 12px; bottom: -1px; height: 2px; border-radius: 2px 2px 0 0; box-shadow: none; }
 .mast-right { flex: none; display: flex; align-items: center; gap: 8px; }
 .mast-right .meta { font-size: 0.62rem; margin-right: 6px; }
+/* the board's Updated date with a league connected (Alan, Dec 17): phones read it in the summary line under the controls
+   (#rk-sum .rk-sum-pub) and desktops in the rail, so the header line stays hidden there; 561-1279px keep it here */
+body.has-league #meta { display: none; }
+@media (min-width: 561px) and (max-width: 1279px) { body.has-league #meta { display: block; } }
 .theme-toggle { width: 34px; height: 34px; border: 0; border-radius: var(--r-md); background: none; display: inline-flex; align-items: center; justify-content: center; transition: background .16s var(--ease), color .16s var(--ease); }
 .theme-toggle:hover { background: var(--fill-1); }
 .fmt-chip, .league-chip { height: 36px; border: 0; border-radius: var(--r-md); background: var(--fill-1); box-shadow: none; transition: background .16s var(--ease); }
@@ -8162,7 +8166,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     /* the board's last publish (Alan, Dec 17): with a league connected the header's "Updated" line is hidden and the rail
        never shows on phones, so this line carries it, quiet and never counted as a changed setting */
     let pubH = "";
-    if ($("meta").hidden) { const b = rankBoard(), u = lastPublished(b); pubH = `<span class="rk-sum-pub" title="${esc(lastPubTitle(b, u))}">Updated ${esc(u.state === "ok" ? u.short : u.state === "loading" ? "…" : "date unavailable")}</span>`; }
+    if (activeData()) { const b = rankBoard(), u = lastPublished(b); pubH = `<span class="rk-sum-pub" title="${esc(lastPubTitle(b, u))}">Updated ${esc(u.state === "ok" ? u.short : u.state === "loading" ? "…" : "date unavailable")}</span>`; }
     btn.hidden = !parts.length; sum.hidden = !parts.length && !pubH;
     let offer = false; try { offer = edOffer(); } catch (e) {}   // H1: a visitor's Edit rankings, in this line on phones
     document.body.classList.toggle("ed-in-sum", offer && parts.length > 0);
@@ -14707,7 +14711,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     const d = activeData();
     $("sl-connect").hidden = !!d;
     $("league-pick").hidden = !d;
-    $("meta").hidden = !!d;
+    $("meta").hidden = false;   // with a league the CSS hides it on phones and desktops only (body.has-league): 561-1279px has no rail and no phone summary line, so the header keeps the board's date there (Alan, Dec 17)
     $("fmt-chip").hidden = !!d;
     setMeta();
     $("fc-format").textContent = formatParts(FMT ? fmtLeague(FMT) : boardLeague()).join(" · ");
