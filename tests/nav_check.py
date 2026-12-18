@@ -132,7 +132,7 @@ with sync_playwright() as p:
     chip = pg.evaluate("() => { const c = document.getElementById('fmt-chip'); return [c.getAttribute('aria-label'), c.title, document.getElementById('fc-short').textContent, getComputedStyle(document.getElementById('fc-short')).display, document.getElementById('meta').title]; }")
     ok(chip[2] == "12T · SF · PPR · TE+" and chip[3] != "none", f"short format shown at 1440 ({chip[2]!r})")
     ok("12-Team · Superflex · Full PPR · TE Premium +" in (chip[0] or "") and chip[0].startswith("Format 12T") and "12-Team" in chip[1], f"full format in the chip's accessible name (which starts with its visible text) and tooltip ({chip[0]!r})")
-    ok(chip[4].startswith("Rankings last updated ") and re.search(r"\d{4}$", chip[4]), f"Updated's tooltip has the full date ({chip[4]!r})")
+    ok(re.match(r"AM SF PPR TE\+ rankings last published [A-Z][a-z]{2} \d{1,2}, \d{4}, \d{1,2}:\d{2} [AP]M$", chip[4]), f"Updated's tooltip names the board and has the full publish date ({chip[4]!r})")
     cb = pg.evaluate("() => { const b = document.getElementById('sl-connect'), s = getComputedStyle(b); return [b.textContent, s.textTransform, b.classList.contains('primary')]; }")
     ok(cb == ["Connect league", "none", True], f"Connect league is a sentence-case primary button ({cb})")
     pg.context.close()

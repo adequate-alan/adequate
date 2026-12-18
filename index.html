@@ -5634,7 +5634,7 @@ td.rk-ros.if b { color: var(--muted); }
 .rk-rail { background: none !important; border: 0 !important; padding: 0 !important; gap: 10px !important; }
 .rr-sec { background: var(--surface); border: 1px solid var(--line-soft); border-radius: var(--r-lg); padding: 12px 14px; box-shadow: none; }
 .rr-ctx dl { margin: 0; display: grid; gap: 7px; }
-.rr-row { display: grid; grid-template-columns: 62px minmax(0, 1fr); align-items: baseline; gap: 10px; }
+.rr-row { display: grid; grid-template-columns: 84px minmax(0, 1fr); align-items: baseline; gap: 10px; }
 .rr-row dt { font: 600 0.58rem/1.5 var(--font-body); letter-spacing: .09em; text-transform: uppercase; color: var(--muted); }
 .rr-edit { margin: 10px 0 0; padding-top: 9px; border-top: 1px solid var(--line-soft); font-size: 0.72rem; line-height: 1.4; color: var(--muted); }
 .rr-edit .btn.link.inline { display: block; font-size: 0.78rem; color: var(--ink-2); }
@@ -6000,8 +6000,8 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
               document.getElementById("brand-name").textContent = SITE.name;
               document.getElementById("brand-tag").textContent = SITE.tagline;
               var sl = null; try { sl = JSON.parse(localStorage.getItem("spm_sleeper") || "null"); } catch (e) {}
-              var t = Date.parse(SITE.updated);
-              if (!(sl && sl.activeId) && t) { const m = document.getElementById("meta"), d = new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }); m.textContent = "Updated " + d.replace(/, \d{4}$/, ""); m.title = "Rankings last updated " + d; }
+              /* the date itself comes from the board's Ranking History once it loads (lastPublished), never SITE.updated */
+              if (!(sl && sl.activeId)) document.getElementById("meta").textContent = "Updated …";
             } catch (e) {}
           })();
         </script>
@@ -7416,20 +7416,34 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   const nm = esc(SITE.name);
   $("brand-name").innerHTML = nm;   // one strong word; the small accent mark comes from CSS
   $("brand-tag").textContent = SITE.tagline;
-  // "Updated" = the newer of the weekly job's stamp (SITE.updated) and the latest published ranking change
-  // (Ranking History), so a publish shows today's date everywhere without waiting for Tuesday
-  function lastUpdated() {
-    const stamp = Date.parse(SITE.updated) || 0;
+  /* "Last updated" (Alan, Dec 17): the last PUBLICATION of the board on screen, read from that board's own Ranking
+     History: the newest event that isn't a scheduled run (M = a publish, O = an order sync, B = the board's baseline
+     publish; S = the weekly projections job, not a publication). Never the deploy time, the stats / NFL data refresh,
+     SITE.updated (the weekly job's stamp), another board's date or a league sync. Until the history file has loaded it
+     says so; when it can't be read or has no publication, "Date unavailable", never a guess.
+     Returns { state: "ok" | "loading" | "none", ts, short: "Dec 15", long: "Dec 15, 2026, 11:33 PM" }. */
+  function lastPublished(b = rankBoard()) {
+    let h; try { h = histFor(b); } catch (e) { h = undefined; }   // history loads later in the script
+    if (h === undefined) return { state: "loading" };
     let ts = 0;
-    try { const h = histFor(rankBoard()); ts = h && h.players ? Math.max(0, ...Object.values(h.players).flatMap(l => l.map(e => Date.parse(e[0]) || 0))) : 0; } catch (e) {}   // history loads later in the script; the Rankings tab's board
-    const t = Math.max(stamp, ts);
-    return t ? new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : SITE.updated;
+    for (const e of (h && Array.isArray(h.events) ? h.events : [])) if (e && e.src !== "S") ts = Math.max(ts, Date.parse(e.ts) || 0);
+    if (!ts) return { state: "none" };
+    const d = new Date(ts);
+    return { state: "ok", ts, short: d.toLocaleDateString("en-US", { month: "short", day: "numeric" }),
+      long: d.toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }) };
   }
-  // "Updated Dec 7" (C1, UI/UX audit Dec 8: the short form keeps it in the header at every width; the year is in its
-  // tooltip, the same wording as the board's rail)
-  const setMeta = () => { const u = lastUpdated(); $("meta").textContent = u ? "Updated " + String(u).replace(/, \d{4}$/, "") : ""; $("meta").title = u ? "Rankings last updated " + u : ""; };
-  setMeta();
-  setTimeout(() => loadHistory(rankBoard()).then(setMeta), 0);   // after the whole script has run
+  const lastPubText = u => u.state === "ok" ? u.short : u.state === "loading" ? "Loading…" : "Date unavailable";
+  const lastPubTitle = (b, u) => u.state === "ok" ? `${b.label} rankings last published ${u.long}`
+    : u.state === "loading" ? `Loading when ${b.label} was last published` : `${b.label}: no publication date in its Ranking History`;
+  // "Updated Dec 7" in the header (C1, UI/UX audit Dec 8: the short form keeps it in the header at every width; the
+  // year and time are in its tooltip), the same date as the rail's Last updated row, for the Rankings tab's board
+  const setMeta = () => {
+    const b = rankBoard(), u = lastPublished(b);
+    $("meta").textContent = "Updated " + (u.state === "ok" ? u.short : u.state === "loading" ? "…" : "date unavailable");
+    $("meta").title = lastPubTitle(b, u);
+    if (u.state === "loading") try { loadHistory(b).then(() => { if (rankBoard() === b) setMeta(); }); } catch (e) {}   // before the history code has run: the setTimeout below asks again
+  };
+  setTimeout(setMeta, 0);   // after the whole script has run (histFor and rankBoard are defined further down)
   $("footer-text").textContent = SITE.name + " rankings and trade model · Base format: " + formatLabel();
   $("sample-notice").hidden = !SITE.sampleData;
   if (SITE.sampleNote) $("sample-note").textContent = SITE.sampleNote;
@@ -9090,14 +9104,16 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   // last update, active format, your power rank (league only), biggest risers and fallers since the last snapshot day
   let railTimer = 0;
   function queueRail() { clearTimeout(railTimer); railTimer = setTimeout(renderRail, 0); }
-  function renderRail() { const rb = rankBoard(); return rb === ACTIVE_BOARD ? renderRailIn() : withBoard(rb, renderRailIn); }
+  function renderRail() { setMeta(); const rb = rankBoard(); return rb === ACTIVE_BOARD ? renderRailIn() : withBoard(rb, renderRailIn); }
   function renderRailIn() {
     const el = $("rk-rail"); if (!el) return;
     if (histFor() === undefined) { const b = histBoard(); loadHistory(b).then(() => { if (histFor(b) !== undefined) renderRankings(); }); }
     const parts = [], vl = valueLeague();
     // board context: last update, the format the values follow, your power rank
-    const ctx = [CALC_BOARD !== ACTIVE_BOARD ? `<div class="rr-row"><dt>Board</dt><dd>${esc(CALC_BOARD.label)}${CALC_BOARD.readOnly ? " · view only" : ""}</dd></div>`
-      : `<div class="rr-row"><dt>Updated</dt><dd>${esc(lastUpdated().replace(/, \d{4}$/, ""))}</dd></div>`,
+    // the board's identity and its own last publication, the same two rows on every board (Alan, Dec 17)
+    const pub = lastPublished(CALC_BOARD);
+    const ctx = [`<div class="rr-row rr-board"><dt>Board</dt><dd>${esc(CALC_BOARD.label)}${CALC_BOARD.readOnly ? " · view only" : ""}</dd></div>`,
+      `<div class="rr-row rr-pub"><dt>Last updated</dt><dd title="${esc(lastPubTitle(CALC_BOARD, pub))}"${pub.state === "ok" ? "" : ` class="muted"`}>${esc(lastPubText(pub))}</dd></div>`,
       `<div class="rr-row"><dt>${leagueView() && vl ? "Values" : "Format"}</dt><dd>${esc(leagueView() && vl ? formatLabel(vl) : formatLabel()).replace(/ \+/g, " +")}${vl || LG.active ? ` <button class="btn link inline rr-fmt" type="button" data-open-fmt>${LG.active ? "Customize" : "Change"}</button>` : ""}</dd></div>`];
     if (LG.active && LG.myRosterId != null) {
       const ev = evaluateTeams(), me = ev.list.find(x => x.team.mine);
