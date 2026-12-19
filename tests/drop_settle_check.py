@@ -5,7 +5,8 @@ instead of snapping. Real mouse drags on the Rankings board, editor open.
 
   - right after the release the dropped row is drawn near where it was let go, not already in its slot, and it is
     already the right row in the right DOM place with its new number (order and numbers are final at once);
-  - the passed rows glide too; the commit's redraw continues the glides (no jump back to the slot mid-settle);
+  - the rows he passed have already stepped aside while dragging (live reordering, Dec 19), his slot open where he
+    lands; the commit's redraw continues the glide (no jump back to the slot mid-settle);
   - afterwards no transform or animation is left, ranks run 1..N and he is where the chip said;
   - Escape still cancels with nothing moving; reduced motion: lands in place, no animation.
 
@@ -61,6 +62,10 @@ with sync_playwright() as p:
             c = chip(); target = int(c.split("#")[-1]); did = pg.evaluate("document.querySelector('.drag-float tr.player').dataset.id")
             ftop = pg.evaluate("() => Math.round(document.querySelector('.drag-float').getBoundingClientRect().top)")
             pg.evaluate(PROBE, did)
+            # live reordering (Dec 19): before the release the rows he passed have already stepped aside, and his slot is open there
+            live = pg.evaluate("""(did) => { const rs = [...document.querySelectorAll('#rank-body tr.player')];
+              const o = rs.find(x => x.dataset.id === did), m = t => new DOMMatrixReadOnly(getComputedStyle(t).transform === 'none' ? undefined : getComputedStyle(t).transform).m42;
+              return { moved: rs.filter(x => x !== o && Math.abs(m(x)) >= 1).length, slot: Math.round(m(o)) }; }""", did)
             pg.mouse.up(); pg.wait_for_timeout(900)
             tr = pg.evaluate("window.__tr"); rows = pg.evaluate(ROWS)
             i = next(k for k, r in enumerate(rows) if r["id"] == did)
@@ -71,7 +76,7 @@ with sync_playwright() as p:
                 ok(tr and abs(tr[0]["top"] - slot) <= 1, f"[{tag}] {label}: reduced motion: first frame in the slot", str((tr[:2], slot)))
             else:
                 ok(tr and abs(tr[0]["top"] - ftop) < abs(slot - ftop) and abs(tr[0]["top"] - ftop) <= 12, f"[{tag}] {label}: the first frame draws him where he was let go, not in the slot", str((ftop, slot, tr[:3])))
-                ok(any(f["others"] for f in tr[:6]), f"[{tag}] {label}: the rows he passed glide too", str(tr[:3]))
+                ok(live["moved"] >= 3 and abs(live["slot"]) >= 59 * 3 - 2, f"[{tag}] {label}: before the release the rows he passed have stepped aside and his slot is open where he lands", str(live))
                 d = [abs(f["top"] - slot) for f in tr]
                 ok(all(d[k + 1] <= d[k] + 2 for k in range(len(d) - 1)), f"[{tag}] {label}: he approaches the slot every frame, no jump back through the commit", str([(f['t'], f['top']) for f in tr[:16]]))
                 settle = next((f["t"] for f in tr if not f["anims"] and abs(f["top"] - slot) <= 1), None)

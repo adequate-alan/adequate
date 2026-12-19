@@ -50,6 +50,7 @@
       "editor_check",
       "drag_check",
       "drop_settle_check",
+      "drag_live_check",
       "drag_repeat_check",
       "drag_scroll_check",
       "drawer_check",
@@ -249,6 +250,7 @@
       "board_pipeline_check": 21,
       "drag_check": 18,
       "drop_settle_check": 60,
+      "drag_live_check": 70,
       "value_state_check": 16,
       "flock_lists_check": 8,
       "qb_role_check": 8,
@@ -285,7 +287,8 @@
       "drag_check",
       "drag_repeat_check",
       "drag_scroll_check",
-      "drop_settle_check"
+      "drop_settle_check",
+      "drag_live_check"
     ],
     "parts": {
       "inflight_check": 2
