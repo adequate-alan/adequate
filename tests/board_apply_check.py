@@ -16,14 +16,17 @@ A. AM PPR → AM SF PPR TE+, one move (WR12 → WR8): no prompt while editing; t
 B. AM SF PPR TE+ → AM PPR, several moves at two positions in one publish: one prompt, the planned AM PPR board equals
    the same moves made by hand there, one commit, players who weren't moved keep AM PPR's own order.
 C. This board only: the plain publish; the other board's block, history and snapshots are byte-identical.
-D. No prompt without a positional change: a value edit, an overall move between players of other positions, Out for
-   season. The test switch (window.__SPM_APPLY_OFF) never asks.
+D. No prompt without a positional change: a value edit, an overall move between players of other positions. Out for
+   season asks (Dec 19; AM SF PPR TE+ only keeps AM PPR untouched). The test switch (window.__SPM_APPLY_OFF) never asks.
 E. Conflicts: a mover who is Out for season on the other board is never moved and is named with the reason (alone: Both
    formats is off; with another mover: the other still applies); unpublished edits of the other board in this browser
    switch Both formats off; a preview that no longer matches what is live (the other board changed on GitHub) writes
    nothing on either board and the next prompt shows the fresh preview; a refused commit changes no file; a lost answer
    is settled for both boards with no second commit.
 F. The optional full position order sync is still offered on SF, separately.
+H. Out for season (Alan, Dec 19): marking a player out on SF asks at publish; Both formats marks him out on AM PPR with
+   its own editor (value 0, nobody else's value or tier changes), one commit; already out there: no prompt; brought back
+   on AM PPR he comes back on SF behind the same player, valued on SF's own curve.
 G. Phone and dark theme: the prompt fits the screen. No page errors.
 """
 import csv, functools, http.server, io, json, os, re, socketserver, sys, threading
@@ -242,9 +245,11 @@ with sync_playwright() as p:
     pg = page("sf-tep"); wr = POS(pg, "WR"); out = wr[30]; out_sid = out[1]
     pg.evaluate("id => SPM.edit.sendOut(id)", out[0]); pg.wait_for_timeout(500)
     keep = {f: repo.read(f) for f in PPR_FILES}; before = repo.read("index.html")
-    r = press(pg)
-    ok(r != "prompt" and "Published and confirmed" in r and block(repo.read("index.html"), "ppr") == block(before, "ppr") and all(repo.read(f) == keep[f] for f in PPR_FILES),
-       f"D: Out for season ({out[2]} on SF) is a status, not an order change: no prompt, AM PPR untouched")
+    r = press(pg)   # since Dec 19 marking Out asks too (H); AM SF PPR TE+ only keeps AM PPR untouched
+    ok(r == "prompt" and pg.inner_text("#apply-title") == "Apply Out for season changes to both formats?", "D: Out for season asks at publish (Dec 19)")
+    msg = answer(pg, "only")
+    ok("Published and confirmed" in msg and block(repo.read("index.html"), "ppr") == block(before, "ppr") and all(repo.read(f) == keep[f] for f in PPR_FILES),
+       f"D: …AM SF PPR TE+ only: {out[2]} is out on SF alone, AM PPR untouched")
     pg.context.close()
     pg = page("ppr", off=True); wr = POS(pg, "WR"); n0 = len(repo.log()); before = repo.read("index.html")
     k = next(i for i, x in enumerate(wr) if x[1] != out_sid and i > 40)
@@ -317,6 +322,46 @@ with sync_playwright() as p:
     ok(core(pg.evaluate("() => SPM.edit.draft()")) == core(block(live, "ppr")) and pg.evaluate("() => SPM.edit.unsaved()") == 0, "E: …this board shows what landed")
     ok(core(pg.evaluate("() => SPM.boardBlock('sf-tep')")) == core(block(live, "sf-tep")), "E: …and so does the page's copy of the SF board")
     ok(order(block(live, "sf-tep"), "WR").index(msid) == pl2["applied"][0]["to"]["pos_rank"] - 1 and snap_ok("sf-tep") and snap_ok("ppr"), "E: both boards landed together, with their snapshots")
+    pg.context.close()
+
+    # ---------- H. Out for season on both formats (Alan, Dec 19: "I didn't get a popup to mirror it on AM PPR")
+    pg = page("sf-tep"); wr = POS(pg, "WR")
+    pp0 = table(block(repo.read("index.html"), "ppr"))
+    h_ = next(x for x in wr[20:] if x[1] != out_sid and x[1] in pp0 and int(pp0[x[1]]["tier"]) < 90 and int(pp0[x[1]]["value"]) > 0 and pp0[x[1]]["pos"] == "WR")
+    pg.evaluate("id => SPM.edit.sendOut(id)", h_[0]); pg.wait_for_timeout(500)
+    ok(not dlg(pg), "H: marking out never asks while editing")
+    n0 = len(repo.log()); r = press(pg); pl = plan(pg); txt = pg.inner_text("#apply-dialog")
+    ok(r == "prompt" and len(repo.log()) == n0 and pg.inner_text("#apply-title") == "Apply Out for season changes to both formats?" and pg.is_checked("#apply-both"),
+       "H: marking a player out on SF asks at publish, Both formats suggested, nothing committed yet")
+    ok([m["sid"] for m in pl["applied"]] == [h_[1]] and pl["applied"][0]["to"]["tier"] == "99" and pl["applied"][0]["to"]["value"] == 0 and not pl["values"] and not pl["blocked"],
+       f"H: the preview marks him out on AM PPR (Out for season, value 0) and no other AM PPR value changes ({pl['applied'][:1]})")
+    ok(h_[2] in txt and "Out for season" in txt, "H: the preview names him and the status"); shot(pg, "out-prompt-desktop-light")
+    before = repo.read("index.html"); msg = answer(pg); after = repo.read("index.html"); new = repo.log()[n0:]
+    ok("Published and confirmed" in msg and len(new) == 1 and "Out for season changes on AM PPR (1 player)" in new[0].splitlines()[0], f"H: ONE commit for both boards ({new[0].splitlines()[0] if new else ''!r})")
+    pa, pb = table(block(after, "ppr")), table(block(before, "ppr"))
+    ok(pa[h_[1]]["tier"] == "99" and pa[h_[1]]["value"] == "0" and table(block(after, "sf-tep"))[h_[1]]["tier"] == "99", "H: he is Out for season on both boards")
+    ok(all(pa[k]["value"] == pb[k]["value"] and pa[k]["tier"] == pb[k]["tier"] for k in pb if k != h_[1]), "H: every other AM PPR value and tier is unchanged")
+    ep = last_event("ppr"); ok(ep.get("from") == "sf-tep" and ep["src"] == "M" and snap_ok("ppr") and snap_ok("sf-tep"), "H: AM PPR's history event (src M, from sf-tep) and both snapshots are written")
+    pg.context.close()
+    # already out on the other board: nothing to mirror, so no prompt
+    pg = page("ppr"); n0 = len(repo.log())
+    oid = pg.evaluate("sid => SPM.edit.board().find(p => String(p.sid) === sid).id", out_sid)
+    pg.evaluate("id => SPM.edit.sendOut(id)", oid); pg.wait_for_timeout(500)
+    before = repo.read("index.html"); r = press(pg)
+    ok(r != "prompt" and "Published and confirmed" in r and block(repo.read("index.html"), "sf-tep") == block(before, "sf-tep"), "H: marking out a player who is already out on SF publishes without asking")
+    # back from Out on AM PPR → back on SF, behind the same player, valued on SF's own curve
+    wr = POS(pg, "WR"); hid = pg.evaluate("sid => SPM.edit.board().find(p => String(p.sid) === sid).id", h_[1])
+    move(pg, hid, 21); n0 = len(repo.log()); r = press(pg); pl = plan(pg)
+    ahead = wr[19][1]
+    ok(r == "prompt" and [m["sid"] for m in pl["applied"]] == [h_[1]] and pl["applied"][0]["to"]["tier"] != "99" and pl["applied"][0]["to"]["value"] > 0,
+       f"H: bringing him back on AM PPR offers to bring him back on SF ({pl['applied'][:1]})")
+    sfb = table(block(repo.read("index.html"), "sf-tep")); msg = answer(pg); sfa_t = block(repo.read("index.html"), "sf-tep"); sfa = table(sfa_t)
+    so = order(sfa_t, "WR")
+    ok("Published and confirmed" in msg and sfa[h_[1]]["tier"] != "99" and int(sfa[h_[1]]["value"]) > 0 and so.index(h_[1]) == so.index(ahead) + 1,
+       "H: published: he is back on SF right behind the player he follows on AM PPR")
+    stepped = {x["name"] for x in pl["values"]}
+    ok(all(sfa[k]["value"] == sfb[k]["value"] or sfa[k]["player"] in stepped for k in sfb if k != h_[1]), "H: no other SF value changes beyond the steps the preview listed")
+    ok(int(sfa[h_[1]]["value"]) != int(table(block(repo.read("index.html"), "ppr"))[h_[1]]["value"]), "H: his SF value is SF's own, not copied from AM PPR")
     pg.context.close()
 
     # ---------- G. phone and dark theme
