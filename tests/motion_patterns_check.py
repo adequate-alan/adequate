@@ -74,7 +74,13 @@ with sync_playwright() as pw:
         cls = pg.evaluate("document.documentElement.className")
         check(f"[{tag}] a toggle click wipes from the toggle", "theme-wipe" in cls and "theme-vt" in cls, cls)
         want = "light" if theme == "dark" else "dark"
-        check(f"[{tag}] the theme itself is switched at once", pg.evaluate("document.documentElement.getAttribute('data-theme')") == want)
+        # The View Transition applies the theme in its update callback, one frame after the old snapshot is taken;
+        # under CI load that frame can come later than the 60ms above. "At once" means the theme flips when the wipe
+        # starts, not when it ends: wait for the flip (bounded by the wipe's own 480ms) and require the wipe still on.
+        flip = pg.evaluate("""want => new Promise(res => { const t0 = performance.now(), r = document.documentElement;
+          (function f() { const ok = r.getAttribute('data-theme') === want;
+            if (ok || performance.now() - t0 > 480) res({ ok, wipe: r.classList.contains('theme-wipe') }); else requestAnimationFrame(f); })(); })""", want)
+        check(f"[{tag}] the theme itself is switched at once", flip["ok"] and flip["wipe"], flip)
         pg.wait_for_timeout(700)
         check(f"[{tag}] the wipe ends clean and the theme is saved", not re.search(r"theme-(wipe|vt|switching)", pg.evaluate("document.documentElement.className")) and pg.evaluate("localStorage.getItem('spm_theme')") == want)
         pg.evaluate("() => window.dispatchEvent(new StorageEvent('storage', { key: 'spm_theme', newValue: '%s' }))" % theme); pg.wait_for_timeout(40)
