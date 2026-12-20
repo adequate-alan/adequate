@@ -30,7 +30,7 @@ INSTR = r"""() => {
   document.addEventListener("pointermove", e => { W.lastY = e.clientY; }, true);
   const loop = () => {
     const f = document.querySelector(".drag-float");
-    if (W.on && f && W.lastY != null) { const top = og.call(f).top; if (W.grab == null) W.grab = W.lastY - top; W.anchor.push(Math.abs(W.lastY - top - W.grab)); }
+    if (W.on && f && W.lastY != null && document.querySelector(".drag-shield")) { /* while dragging: a cancelled drag copy then glides home (Dec 19) */ const top = og.call(f).top; if (W.grab == null) W.grab = W.lastY - top; W.anchor.push(Math.abs(W.lastY - top - W.grab)); }
     requestAnimationFrame(loop);
   };
   requestAnimationFrame(loop);

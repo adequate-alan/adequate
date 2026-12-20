@@ -212,6 +212,7 @@ with sync_playwright() as p:
     # 330ms (Oct 12): measured old vs new code on the same machine, 4 alternating runs each: 265–284ms vs 185–290ms,
     # automation overhead included; the old 250ms limit failed on unchanged code, so it measured the machine, not a regression
     ok(lifted and lat < 330, f"A further drag lifts the row right away ({lat}ms incl. automation)")
+    pg.wait_for_timeout(400)   # a cancelled drag glides home over --dur-sort (Dec 19) before its copy goes
     board_ok("Final board")
 
     # 6. rows reused between renders are never stale: after each kind of change, the board on screen must equal a

@@ -5449,8 +5449,10 @@ body.has-league #meta { display: none; }
 #rank-body img { -webkit-user-drag: none; user-drag: none; }
 #panel-rankings .handle { position: relative; }
 #panel-rankings .handle::after { content: ""; position: absolute; inset: -6px -4px; }   /* a larger hit target, same icon */
-#rank-body tr.drag-origin td { opacity: .28; background: none !important; box-shadow: none !important; }
-#rank-body tr.drag-origin .face, #rank-body tr.drag-origin .pos, #rank-body tr.drag-origin .valbar { filter: grayscale(.7); }
+/* his own row is the empty slot where he lands (Dec 19): it travels with the live order, contents hidden, a faint well */
+#rank-body tr.drag-origin td { background: color-mix(in srgb, var(--ink) 4%, transparent) !important; box-shadow: none !important; color: transparent !important; }
+#rank-body tr.drag-origin td:first-child { box-shadow: inset 2px 0 0 color-mix(in srgb, var(--accent-primary) 45%, transparent) !important; }
+#rank-body tr.drag-origin td > * { visibility: hidden; }
 .drag-float { position: fixed; z-index: 30; pointer-events: none; border-radius: var(--r-md); overflow: hidden; transition: none !important; will-change: transform;
   box-shadow: 0 0 0 1px var(--line), 0 16px 34px -14px rgba(0, 0, 0, .65), 0 4px 10px -6px rgba(0, 0, 0, .4); }
 :root[data-theme="light"] .drag-float { box-shadow: 0 0 0 1px var(--line), 0 16px 30px -16px rgba(16, 17, 20, .35), 0 4px 10px -6px rgba(16, 17, 20, .18); }
@@ -12316,8 +12318,59 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
      - the source row stays in place as a faded placeholder, a thin AM-red line marks the landing slot, the rows beside it
        ease apart; the "#3 → #5" chip and the line update only when the slot changes
      Where he lands is computed exactly as before (endDrag; the chip uses the same numbers). */
-  let drag = null, dragPending = null;
+  let drag = null, dragPending = null, dragBack = 0;
   const DRAG_START_PX = 4, DRAG_HYST = 6;
+  /* Live reordering (Alan, Dec 19: "like rearranging songs in a Spotify playlist; you should know exactly how the
+     rankings will look before you release"). While dragging, the rows between where he was and where he would land
+     step out of the way by his row's height (down: the rows he crosses move up one place; up: they move down one), his
+     own row becomes the empty slot where he lands, and the rank numbers they would have show at once. Only the floating
+     copy follows the pointer 1:1; the rows ease over --dur-sort (200ms, ease-out). Release settles him into the slot
+     (sortMotion, as before); Escape or a cancelled drag brings everyone, him included, back. Nothing is written until the
+     drop commits. Shifts are WAAPI transform animations on the rows (fill forwards), written only for rows whose offset
+     changes, so a slot change touches a row or two; the Oct 10 lag came from a CSS transition on every row. Reduced
+     motion: rows and slot jump to their places, nothing eases. */
+  const DRAG_EASE = "cubic-bezier(.2, .7, .2, 1)";
+  const dragMs = () => matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--dur-sort")) || 200;
+  function dragShift(el, g, dy, ms) {   // ease one row from where it is drawn now to dy
+    if (g.dy === dy) return;
+    const was = g.anim ? new DOMMatrixReadOnly(getComputedStyle(el).transform === "none" ? undefined : getComputedStyle(el).transform).m42 : 0;
+    if (g.anim) g.anim.cancel();
+    g.dy = dy;
+    g.anim = dy === 0 && was === 0 ? null : el.animate([{ transform: `translateY(${was}px)` }, { transform: `translateY(${dy}px)` }], { duration: ms, easing: DRAG_EASE, fill: "forwards" });
+  }
+  function dragShiftsClear(d) { for (const g of d.els) if (g.anim) { g.anim.cancel(); g.anim = null; g.dy = 0; } if (d.slotG.anim) { d.slotG.anim.cancel(); d.slotG.anim = null; d.slotG.dy = 0; } }
+  // the rank number a row shows (the text node, inside the Move-to-rank button while editing)
+  function rkSet(row, v) { const c = row.querySelector("td.rk"); let t = c && c.firstChild;
+    if (t && t.nodeType === 1 && t.classList.contains("rk-btn")) t = t.firstChild;
+    if (t && t.nodeType === 3 && /^\d+$/.test(t.nodeValue)) t.nodeValue = String(v); }
+  function dragNums(n) {   // the numbers the rows in between would have if he lands at n (null: their own)
+    const all = posFilter === "ALL", key = p => all ? p.rank : p.posNum, from = drag.from;
+    const lo = n == null ? 0 : Math.min(from, n), hi = n == null ? -1 : Math.max(from, n), sh = n != null && n > from ? -1 : 1;
+    for (const g of drag.rows) {
+      const p = byId.get(Number(g.tr.dataset.id)), k = p && key(p); if (k == null) continue;
+      const v = k >= lo && k <= hi ? k + sh : k, cur = g.num ?? k;
+      if (v !== cur) { rkSet(g.tr, v); g.num = v; }
+    }
+  }
+  // where the empty slot opens (document y of its top edge), or null when he would land where he started
+  function dragGapDoc() {
+    if (!drag.moved) return null;
+    if (drag.tierRow) {   // a tier header (or an empty tier): he lands first in that tier, under the header (and its empty-tier row)
+      const i = drag.els.indexOf(drag.tierRow), nx = drag.els[i + 1];
+      return nx && nx.tr.classList.contains("tier-drop") && drag.tierRow.tr.classList.contains("tier-edit") ? nx.bot : drag.tierRow.bot;
+    }
+    return drag.edgeDoc;
+  }
+  function dragLayout() {
+    const E = dragGapDoc(), O = drag.oTop, h = drag.oH, ms = dragMs();
+    for (const g of drag.els) {
+      let dy = 0;
+      if (E != null && E > O) { if (g.top >= O + h - 1 && g.bot <= E + 1) dy = -h; }
+      else if (E != null && g.top >= E - 1 && g.bot <= O + 1) dy = h;
+      dragShift(g.tr, g, dy, ms);
+    }
+    dragShift(drag.tr, drag.slotG, E == null ? 0 : E > O ? E - h - O : E - O, ms);
+  }
   const clearMarks = () => $("rank-body").querySelectorAll(".drop-before, .drop-after").forEach(r => r.classList.remove("drop-before", "drop-after"));
   function dragFloat(tr, r) {
     // a copy of the row in its own one-row table, inside the board so the board's row styles apply
@@ -12368,7 +12421,14 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     const me = byId.get(p.id), all = posFilter === "ALL";
     // the page's scroll position, cached: reading window.scrollY in every pointermove forced a style/layout flush right
     // after the transform write (one forced recalc per move); it changes only by our auto-scroll or a scroll event
-    drag = { id: p.id, tr, rows, tiers, line, lineY: null, scrolling: false, sy, downY: p.y, y: p.y, slot: -1, tierRow: null, target: null, after: false, edgeDoc: null,
+    const els = []; let gi = 0;   // every other row on the board, in order (players, tier headers, empty tiers, anything else), for the live shifts
+    for (const row of $("rank-body").children) {
+      if (row === tr) continue;
+      const g = row.classList.contains("player") ? rows[gi] && rows[gi].tr === row ? rows[gi++] : null : tiers.find(t => t.tr === row);
+      if (g) { g.dy = 0; g.anim = null; els.push(g); continue; }
+      const b = row.getBoundingClientRect(); els.push({ tr: row, top: b.top + sy, bot: b.bottom + sy, dy: 0, anim: null });
+    }
+    drag = { id: p.id, tr, rows, tiers, els, oTop: r.top + sy, oH: r.height, slotG: { dy: 0, anim: null }, moved: false, line, lineY: null, scrolling: false, sy, downY: p.y, y: p.y, slot: -1, tierRow: null, target: null, after: false, edgeDoc: null,
       float: dragFloat(tr, r), headBottom: head ? head.getBoundingClientRect().bottom : 0, raf: 0,
       from: me ? (all ? me.rank : me.posNum) : null, lab: v => all ? "#" + v : (me ? me.pos : "") + v };
     // the slot he starts in: right where he is, so nothing moves until the pointer does
@@ -12426,6 +12486,9 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     const tierMove = !!me && drag.tier != null && me.tier !== "" && String(drag.tier) !== String(me.tier);
     const moved = num || (n != null && tierMove);
     if (!moved) { clearMarks(); drag.edgeDoc = null; }   // dropping back where he was: no line
+    drag.moved = moved;
+    dragNums(moved && num ? n : null);
+    dragLayout();
     if (drag.from != null) drag.pill.textContent = !moved ? drag.lab(drag.from)
       : !num ? `${drag.lab(drag.from)} · ${tierWord(me.pos, me.tier)} → ${tierWord(me.pos, drag.tier)}`
       : `${drag.lab(drag.from)} → ${drag.lab(n)}${tierMove && drag.heads ? " · " + tierWord(me.pos, drag.tier) : ""}`;
@@ -12449,8 +12512,8 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       if (zone !== drag.zone) { drag.zone = zone; changed = true; }
     }
     if (changed) applySlot();
-    // the line: transform only, written only when its spot on screen changes; it appears in place, then glides
-    const ly = drag.edgeDoc != null ? Math.round(drag.edgeDoc - drag.sy - 1) : null;
+    // the line (Oct 10) is retired by the live slot (Dec 19): the rows themselves show where he lands
+    const ly = null;
     if (ly !== drag.lineY) {
       if (ly == null) drag.line.hidden = true;
       else {
@@ -12494,14 +12557,13 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   // tiers, history, a full re-render). Doing both in one task froze the floating row on screen for ~0.25s and then
   // jumped. No new drag starts until the commit has run.
   let dropCommit = 0;
-  function showDrop(tr, target, after, n, from) {
+  function showDrop(tr, target, after, n, from, d) {
+    if (d) { dragShiftsClear(d); d.rows.forEach(g => { g.num = undefined; }); }   // the live shifts end where the real order now is (sortMotion measured them first)
     if (target.classList.contains("player")) (after ? target.after(tr) : target.before(tr));
     else { let at = target; if (at.nextElementSibling && at.nextElementSibling.classList.contains("tier-drop")) at = at.nextElementSibling; at.after(tr); }
     const all = posFilter === "ALL", key = p => all ? p.rank : p.posNum;
     const lo = Math.min(from, n), hi = Math.max(from, n), shift = n > from ? -1 : 1;
-    const setNum = (row, v) => { const c = row.querySelector("td.rk"); let t = c && c.firstChild;   // the number's text node (inside the Move-to-rank button while editing)
-      if (t && t.nodeType === 1 && t.classList.contains("rk-btn")) t = t.firstChild;
-      if (t && t.nodeType === 3 && /^\d+$/.test(t.nodeValue)) t.nodeValue = String(v); };
+    const setNum = rkSet;
     $("rank-body").querySelectorAll("tr.player").forEach(row => {
       if (row === tr) return setNum(row, n);
       const p = byId.get(Number(row.dataset.id)), k = p && key(p);
@@ -12511,26 +12573,45 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   function endDrag(commit) {
     dragPending = null;
     if (!drag) return;
-    const { id, target, after, tr, from, tier } = drag, moved = drag.pill.classList.contains("moved");
+    const d = drag, { id, target, after, tr, from, tier } = drag, moved = drag.pill.classList.contains("moved");
     const n = commit && target && moved ? dropNum() : null;
     const pin = { id, top: drag.float.getBoundingClientRect().top };
     const t0 = performance.now(), sortMs = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--dur-sort")) || 200;   // the drop settles from where the copy was let go
-    cancelAnimationFrame(drag.raf); drag.float.remove(); drag.line.remove(); drag.shield.remove();
+    cancelAnimationFrame(drag.raf); drag.line.remove(); drag.shield.remove();
     drag = null; DRAG_STATE.on = false;
     document.removeEventListener("keydown", dragKey); window.removeEventListener("scroll", dragScroll);
-    clearMarks(); tr.classList.remove("dragging", "drag-origin");
-    if (!commit || !target || !moved) { if (DRAG_STATE.pending) renderRankings(); return; }
+    clearMarks();
+    if (!commit || !target || !moved || n == null || from == null) { dragReturn(d); return; }
+    d.float.remove(); tr.classList.remove("dragging", "drag-origin");
     // Drop settle (Alan, Dec 11, motion audit #11): the dropped row glides from where it was let go into its slot and
     // the rows it passed close up, over --dur-sort, through sortMotion (transform only, rows matched by data-id); the
     // commit's redraw continues each glide from where it is drawn, so nothing jumps. Ranks, values and tiers are final at
     // once; a refused move glides back. Reduced motion: lands in place.
-    if (n != null && from != null) sortMotion(() => showDrop(tr, target, after, n, from), pin);
+    sortMotion(() => showDrop(tr, target, after, n, from, d), pin);
     const ticket = ++dropCommit;
     requestAnimationFrame(() => setTimeout(() => {
       if (ticket !== dropCommit) return;
       dropCommit = 0; sortMotion(() => commitDrop(id, target, after, tier), null, Math.max(80, sortMs - (performance.now() - t0)));   // the glide ends when it would have
       if (DRAG_STATE.pending) renderRankings();   // a redraw that waited for the drag (commitDrop usually ran one already)
     }, 0));
+  }
+  // a cancelled drag (Escape, a lost pointer, dropping where he started): the rows, the slot and the floating copy glide
+  // back to where they were, the numbers are their own again, then the copy goes; no new drag starts until it has
+  function dragReturn(d) {
+    const ms = dragMs(), tok = ++dragBack;
+    for (const g of d.rows) if (g.num !== undefined) { const p = byId.get(Number(g.tr.dataset.id)), k = p && (posFilter === "ALL" ? p.rank : p.posNum); if (k != null) rkSet(g.tr, k); g.num = undefined; }
+    for (const g of d.els) dragShift(g.tr, g, 0, ms);
+    dragShift(d.tr, d.slotG, 0, ms);
+    const home = d.tr.getBoundingClientRect().top - (d.slotG.anim ? new DOMMatrixReadOnly(getComputedStyle(d.tr).transform === "none" ? undefined : getComputedStyle(d.tr).transform).m42 : 0);
+    const dy = home - parseFloat(d.float.style.top);
+    const done = () => {
+      if (tok !== dragBack) return;
+      dragBack = 0; d.float.remove(); dragShiftsClear(d); d.tr.classList.remove("dragging", "drag-origin");
+      if (DRAG_STATE.pending) renderRankings();
+    };
+    if (!ms || !d.float.animate) return done();
+    const a = d.float.animate([{ transform: d.float.style.transform || "none" }, { transform: `translate3d(0, ${dy}px, 0)` }], { duration: ms, easing: DRAG_EASE, fill: "forwards" });
+    a.onfinish = done; setTimeout(done, ms + 120);
   }
   function commitDrop(id, target, after, tier) {
     const me = byId.get(id);
@@ -12556,7 +12637,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   }
   $("rank-body").addEventListener("pointerdown", e => {
     const h = e.target.closest(".handle");
-    if (!h || h.disabled || !editor.on || drag || dropCommit) return;
+    if (!h || h.disabled || !editor.on || drag || dropCommit || dragBack) return;
     e.preventDefault();
     h.setPointerCapture(e.pointerId);
     const tr = h.closest("tr.player");
