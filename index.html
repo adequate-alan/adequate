@@ -13742,10 +13742,14 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     };
     const A = read(oldCsv), B = read(newCsv), was = new Map(A.map(x => [x.sid, x])), live = x => !isTagTier(x.tier) && x.value > 0;
     const spot = x => ({ rank: x.rank, pos_rank: x.pos_rank, tier: x.tier, value: x.value });
-    const out = { positions: [], order: {}, movers: [], status: [] };
+    const out = { positions: [], order: {}, movers: [], status: [], live: {} };
     for (const pos of EDIT_POS) {
       const here = B.filter(x => x.pos === pos && was.has(x.sid) && was.get(x.sid).pos === pos);
-      here.forEach(x => { if (live(x) !== live(was.get(x.sid))) out.status.push({ sid: x.sid, name: x.name, pos, out: !live(x) }); });
+      /* status changes (Alan, Dec 19): marked Out for season (tag: now in the Out tier) or back from it (tag: was in it)
+         are carried by Both formats too; a plain value of 0 (no Out tag) stays each board's own */
+      here.forEach(x => { const w = was.get(x.sid); if (live(x) !== live(w)) out.status.push({ sid: x.sid, key: x.key, name: x.name, pos, out: !live(x),
+        tag: !live(x) ? String(x.tier) === String(OUT_TIER) : String(w.tier) === String(OUT_TIER), from: spot(w), to: spot(x) }); });
+      out.live[pos] = here.filter(live).map(x => x.sid);   // the new order of the ranked players, for placing a player back from Out
       const N = here.filter(x => live(x) && live(was.get(x.sid))), old = N.map(x => was.get(x.sid).rank);
       if (old.every((r, i) => !i || r > old[i - 1])) continue;   // the same order as before
       const w = N.map(x => (touchMap && touchMap.has(x.key) ? 1 : 1000)), best = [], prev = [];
@@ -13777,6 +13781,19 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       players = loadPlayers(csv); byId = new Map(players.map(p => [p.id, p])); maxValue = Math.max(1, ...players.map(p => p.value));
       const first = new Map(players.map(p => [valueKey(p), { rank: p.rank, pos_rank: p.posNum, tier: String(p.tier), value: p.value }]));
       const spot = p => ({ rank: p.rank, pos_rank: p.posNum, tier: String(p.tier), value: p.value });
+      /* Out for season (Alan, Dec 19: "I didn't get a popup to mirror it"): a player marked out on the edited board is
+         marked out on b too, with b's own sendOut (bottom of the board, value 0, nobody else's value changes); a player
+         brought back from Out is brought back on b after the order moves below. Only the Out for season tag is carried:
+         a plain value of 0 is each board's own. Already the same on b: nothing to do. */
+      const status = (ch.status || []).filter(s => s.tag), sidMap = () => new Map(players.filter(p => p.sleeperId).map(p => [String(p.sleeperId), p]));
+      const statusWhy = (s, me) => !me ? `not on ${b.label}` : me.pos !== s.pos ? `listed as ${me.pos} on ${b.label}` : null;
+      for (const s of status.filter(x => x.out)) {
+        const me = sidMap().get(s.sid), why = statusWhy(s, me);
+        if (why) { res.skipped.push({ sid: s.sid, name: s.name, pos: s.pos, why }); continue; }
+        if (String(me.tier) === String(OUT_TIER) || me.posNum == null) continue;   // already out there
+        movePlayer(me.id, me.posNum, OUT_TIER);
+        done.push({ m: s, key: valueKey(me), note: `Out for season, as on ${src.label}` }); res.steps.push([s.sid, "out"]);
+      }
       for (const pos of ch.positions) {
         const N = ch.order[pos], movers = new Map(ch.movers.filter(m => m.pos === pos).map(m => [m.sid, m]));
         for (let i = 0; i < N.length; i++) {
@@ -13799,6 +13816,22 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
             done.push({ m, key: valueKey(me), note }); res.steps.push([m.sid, to + 1]);
           }
         }
+      }
+      for (const s of status.filter(x => !x.out)) {   // back from Out for season: placed behind the player he now follows there
+        const bySid = sidMap(), me = bySid.get(s.sid), why = statusWhy(s, me);
+        if (why) { res.skipped.push({ sid: s.sid, name: s.name, pos: s.pos, why }); continue; }
+        if (String(me.tier) !== String(OUT_TIER)) { if (!(me.value > 0)) res.skipped.push({ sid: s.sid, name: s.name, pos: s.pos, why: `valued 0 on ${b.label}` }); continue; }
+        const N = (ch.live || {})[s.pos] || [], i = N.indexOf(s.sid);
+        const usable = sid => { const q = bySid.get(sid); return q && q !== me && q.pos === s.pos && q.posNum != null && !isTagTier(q.tier) && q.value > 0 ? q : null; };
+        let ahead = null, behind = null;
+        for (let j = i - 1; j >= 0 && !ahead; j--) ahead = usable(N[j]);
+        for (let j = i + 1; j < N.length && !behind; j++) behind = usable(N[j]);
+        if (i < 0 || (!ahead && !behind)) { res.skipped.push({ sid: s.sid, name: s.name, pos: s.pos, why: `nobody ranked around him on ${src.label} is ranked at ${s.pos} on ${b.label}` }); continue; }
+        const rest = players.filter(p => p.pos === s.pos && p.posNum != null && p !== me).sort((x, y) => x.posNum - y.posNum);
+        const to = ahead ? rest.indexOf(ahead) + 1 : rest.indexOf(behind);
+        const r = movePlayer(me.id, to + 1);
+        if (r && r.ok === false) continue;
+        done.push({ m: s, key: valueKey(me), note: `back from Out for season, as on ${src.label}` }); res.steps.push([s.sid, "back", to + 1]);
       }
       /* Tier membership (Alan, Dec 2 for RB / WR, Dec 11 for QB / TE): the edited board's groupings carried onto b, only where b's tiers are
          positional (AM PPR → AM SF PPR TE+); AM PPR's tiers are overall tiers, so a tier change made on SF can't be
@@ -13881,7 +13914,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     const introducedBy = (mine, theirs) => boardDiffs(...pairOf(mine, theirs), overrides).filter(d => !was.has(dKey(d)));
     const onlyDiffs = introducedBy(newCsv, destCsv);
     if (onlyDiffs.some(d => d.kind === "tier")) Object.assign(ch, { tierSrc: newCsv, overrides, tierBefore: before });
-    const mirror = ch.positions.length || ch.tierSrc ? mirrorOn(dest, destCsv, ch) : { csv: destCsv, applied: [], skipped: [], values: [], shifted: 0, touched: new Set(), problems: [], steps: [], tierBlocked: "" };
+    const mirror = ch.positions.length || ch.tierSrc || ch.status.some(s => s.tag) ? mirrorOn(dest, destCsv, ch) : { csv: destCsv, applied: [], skipped: [], values: [], shifted: 0, touched: new Set(), problems: [], steps: [], tierBlocked: "" };
     const bothDiffs = mirror.csv === destCsv ? onlyDiffs : introducedBy(newCsv, mirror.csv);
     const onlyOv = onlyDiffs.length ? overridesFor(newCsv, destCsv, overrides, "", was) : [];
     // recorded differences this publish would end (the boards agree there again): named, and removed in the same commit
@@ -13899,7 +13932,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     if (plan.mirror.refused && plan.mirror.refused.length) return `${o.label} can't take ${plan.mirror.refused.length === 1 ? "this move" : "these moves"}: ${plan.mirror.refused.slice(0, 2).map(w => w.text).join("; ")}. Nothing has been published. Publish ${ACTIVE_BOARD.label} only, or adjust a neighbouring value on ${o.label} first.`;
     if (plan.bothDiffs && plan.bothDiffs.length && !plan.mirror.problems.length) return `Even with these moves the boards would still differ: ${plan.bothDiffs.slice(0, 3).map(diffText).join("; ")}${plan.bothDiffs.length > 3 ? "; …" : ""}. Make the change on ${o.label} by hand, or publish ${ACTIVE_BOARD.label} only to record it as intentional.`;
     if (plan.mirror.problems.length) return `${o.label} can't take ${plan.mirror.applied.length === 1 ? "this move" : "these moves"} as ${plan.mirror.applied.length === 1 ? "it is" : "they are"}: ${plan.mirror.problems.slice(0, 2).join("; ")}. Make the move on ${o.label} by hand.`;
-    if (!plan.mirror.applied.length) return plan.mirror.skipped.length ? `Nothing can be applied to ${o.label}: ${plan.mirror.skipped.map(x => `${x.name} (${x.why})`).join("; ")}.` : `${o.label} already has this order.`;
+    if (!plan.mirror.applied.length) return plan.mirror.skipped.length ? `Nothing can be applied to ${o.label}: ${plan.mirror.skipped.map(x => `${x.name} (${x.why})`).join("; ")}.` : `${o.label} already has these changes.`;
     return "";
   }
   const APPLY = { plan: null, where: "both", open: true };
@@ -13907,9 +13940,12 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     const plan = APPLY.plan; if (!plan) return;
     const o = plan.dest, A = ACTIVE_BOARD, pos = plan.ch.positions, list = pos.length > 1 ? pos.slice(0, -1).join(", ") + " and " + pos[pos.length - 1] : pos[0];
     const tierPos = [...new Set((plan.onlyDiffs || []).filter(d => d.kind === "tier").map(d => d.pos))].join(" / ");
-    const what = [pos.length ? `${list} positional order` : "", tierPos ? `${tierPos} tier groupings` : ""].filter(Boolean).join(" and "), ovs = plan.onlyOv || [];
+    const st = plan.ch.status.filter(x => x.tag);
+    const stWhat = st.length ? "Out for season status" : "";   // who: in the preview table
+    const what = [pos.length ? `${list} positional order` : "", tierPos ? `${tierPos} tier groupings` : "", stWhat].filter(Boolean).join(" and "), ovs = plan.onlyOv || [];
+    $("apply-title").textContent = pos.length || tierPos ? (st.length ? "Apply positional and Out for season changes to both formats?" : "Apply positional changes to both formats?") : "Apply Out for season changes to both formats?";
     const blocked = applyBlocked(plan), both = !blocked && APPLY.where === "both", n = plan.mirror.applied.length;
-    $("apply-intro").textContent = `You've changed the ${what} on ${A.label}. Choose where to apply it. ${tierPos ? `The order and the ${tierPos} tier groupings are applied; each board keeps its own values (a moved player's value follows that board's own curve) and its own tier numbers and names.` : "Only the order is applied: each board keeps its own values and tiers."}`;
+    $("apply-intro").textContent = `You've changed the ${what} on ${A.label}. Choose where to apply it. ${tierPos ? `The order and the ${tierPos} tier groupings are applied; each board keeps its own values (a moved player's value follows that board's own curve) and its own tier numbers and names.` : pos.length ? `Only the order${st.length ? " and the Out for season status are" : " is"} applied: each board keeps its own values and tiers.` : `Only the status is applied: each board keeps its own values and tiers.`}${st.length ? ` A player marked out goes to that board's Out for season tier at value 0; a player back from Out is valued on that board's own curve at his new spot.` : ""}`;
     $("apply-both-sub").textContent = `Apply the ${what} change to ${A.label} and ${o.label}.`;
     $("apply-only-label").textContent = `${A.label} only`;
     $("apply-only-sub").textContent = ovs.length ? `Keep ${o.label} unchanged and record ${plural(ovs.length, "intentional difference", "intentional differences")} between the boards.` : `Keep ${o.label} unchanged.`;
@@ -13925,14 +13961,15 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     const val = (f, t) => `<span class="ap-val">${f.value === t.value ? fmt(t.value) : `${fmt(f.value)} → ${fmt(t.value)}`}</span>`;
     const row = (m, off) => `<tr${off ? ' class="ap-off"' : ""}><td><span class="sy-name">${esc(m.name)}</span><span class="sy-sub">${m.pos}${m.from.pos_rank} → ${m.pos}${m.to.pos_rank}${m.note ? " · " + esc(m.note) : ""}</span></td><td>${spot(m.from, m.pos)}<span class="ap-val">${fmt(m.from.value)}</span></td><td class="sy-to">${spot(m.to, m.pos)}${val(m.from, m.to)}</td></tr>`;
     const tbl = (rows, off) => `<table><thead><tr><th>Player</th><th>Before</th><th>After</th></tr></thead><tbody>${rows.map(m => row(m, off)).join("")}</tbody></table>`;
-    let html = `<h3>${esc(A.label)}<small>your changes</small></h3>${plan.ch.movers.length ? tbl(plan.ch.movers, false) : ""}`;
+    const mine = [...plan.ch.movers, ...st.map(x => ({ ...x, note: x.out ? "Out for season" : "back from Out for season" }))].sort((x, y) => x.to.rank - y.to.rank);
+    let html = `<h3>${esc(A.label)}<small>your changes</small></h3>${mine.length ? tbl(mine, false) : ""}`;
     const tierNotes = (plan.onlyDiffs || []).filter(d => d.kind === "tier");
     if (tierNotes.length) html += `<p>Tier groupings that now differ from ${esc(o.label)}: ${tierNotes.slice(0, 6).map(d => esc(diffText(d))).join("; ")}${tierNotes.length > 6 ? "; …" : ""}.</p>`;
     html += `<h3>${esc(o.label)}<small>${both ? "with Both formats" : blocked ? "unchanged" : "unchanged with " + esc(A.label) + " only"}</small></h3>`;
     if (n) html += tbl(plan.mirror.applied, !both);
-    else html += `<p>${esc(blocked || `${o.label} already has this order.`)}</p>`;
+    else html += `<p>${esc(blocked || `${o.label} already has these changes.`)}</p>`;
     if (n && !blocked) {
-      const v = plan.mirror.values, notes = [`${n === 1 ? "His" : "Their"} new value${n === 1 ? "" : "s"} on ${esc(o.label)} follow${n === 1 ? "s" : ""} that board's own curve at the new spot, as for a move made by hand there. Nothing is copied from ${esc(A.label)}.`];
+      const v = plan.mirror.values, notes = [`${n === 1 ? "His" : "Their"} new value${n === 1 ? "" : "s"} on ${esc(o.label)} follow${n === 1 ? "s" : ""} that board's own curve at the new spot${st.length ? " (0 in Out for season)" : ""}, as for a change made by hand there. Nothing is copied from ${esc(A.label)}.`];
       notes.push(v.length ? `${plural(v.length, "other value steps", "other values step")} a point for whole-number room: ${v.slice(0, 6).map(x => `${esc(x.name)} ${fmt(x.from)} → ${fmt(x.to)}`).join(", ")}${v.length > 6 ? ", …" : ""}.` : `Nobody else's value or tier changes${plan.mirror.shifted ? `; ${plural(plan.mirror.shifted, "player shifts", "players shift")} a spot` : ""}.`);
       html += `<p>${notes.join(" ")}</p>`;
     }
@@ -13940,7 +13977,8 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     const gone = both ? plan.goneBoth || [] : only ? plan.goneOnly || [] : [];
     if (gone.length) html += `<p>The boards agree again here, so ${gone.length === 1 ? "this recorded difference ends" : "these recorded differences end"} and ${gone.length === 1 ? "is" : "are"} retired in the same publish (only the resolved pairs; the rest stay approved): ${gone.map(x => esc(staleLabel(x))).join("; ")}.</p>`;
     if (plan.mirror.skipped.length) html += `<p class="ap-warn">Not applied on ${esc(o.label)}: ${plan.mirror.skipped.map(s => `${esc(s.name)} (${esc(s.why)})`).join("; ")}.</p>`;
-    if (plan.ch.status.length) html += `<p>Out for season and values of 0 are set on each board separately: ${plan.ch.status.map(s => esc(s.name)).join(", ")} ${plan.ch.status.length === 1 ? "is" : "are"} not changed on ${esc(o.label)}.</p>`;
+    const zero = plan.ch.status.filter(x => !x.tag);   // a plain value of 0, no Out tag: each board's own
+    if (zero.length) html += `<p>Values of 0 are set on each board separately: ${zero.map(s => esc(s.name)).join(", ")} ${zero.length === 1 ? "is" : "are"} not changed on ${esc(o.label)}.</p>`;
     $("apply-box").innerHTML = html; $("apply-box").hidden = !APPLY.open;
     $("apply-toggle").setAttribute("aria-expanded", String(APPLY.open));
     $("apply-confirm").textContent = both ? "Publish to both formats" : only ? `Publish ${A.label} only` : `Choose ${A.label} only to publish`;
@@ -13994,7 +14032,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       if (!(choice && typeof choice === "object" && "both" in choice)) {
         choice = null;
         const plan = other && !applyOff() ? applyPlanNow() : null;
-        if (plan && ((plan.ch.positions.length && (plan.mirror.applied.length || plan.mirror.skipped.length || (plan.mirror.refused || []).length)) || plan.onlyDiffs.length)) { editor.saving = false; updateEditorBar(); openApply(plan); return; }
+        if (plan && (((plan.ch.positions.length || plan.ch.status.some(s => s.tag)) && (plan.mirror.applied.length || plan.mirror.skipped.length || (plan.mirror.refused || []).length)) || plan.onlyDiffs.length)) { editor.saving = false; updateEditorBar(); openApply(plan); return; }
       }
       const both = !!(choice && choice.both && other);
       const count = Object.keys(localEdits).length;
@@ -14041,7 +14079,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
           if (plan.mirror.csv !== dcur) {
             const h2 = await historyUpdate(base, dcur, plan.mirror.csv, ts, other, "M", new Map(), ACTIVE_BOARD.id), hp2 = checkPublication(h2, ts);
             if (hp2.length) throw ghError("data", `${other.label}'s ranking history didn't pass the pre-publish checks, so nothing was published on either board (${hp2.slice(0, 3).join("; ")}). Your edits are still saved in this browser.`);
-            twin = { board: other, csv: plan.mirror.csv, h: h2, n: plan.mirror.applied.length };
+            twin = { board: other, csv: plan.mirror.csv, h: h2, n: plan.mirror.applied.length, what: plan.ch.positions.length || plan.ch.tierSrc ? "positional changes" : "Out for season changes" };
           }
         }
         /* The boards agree on positional order and tier membership (Dec 2; QB / TE since Dec 11): what this publish would leave different
@@ -14080,7 +14118,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
         if (ovFile != null) changes.push({ path: BOARD_OV_FILE, text: ovFile });
         const id = Math.random().toString(36).slice(2, 10) + Date.now().toString(36), hl = h.r.changed ? historyMessage(h.r.ev) : "";
         const msg = same ? hl : `${ACTIVE_BOARD === DEFAULT_BOARD ? "Rankings edit" : ACTIVE_BOARD.label + " rankings edit"}${editor.login ? " by @" + editor.login : ""} (${count} player${count === 1 ? "" : "s"})`
-          + (twin ? ` + positional changes on ${other.label} (${plural(twin.n, "player", "players")})` : "") + (ovNew.length ? ` + ${plural(ovNew.length, "intentional board difference", "intentional board differences")} recorded` : "") + (ovGone.length ? ` + ${plural(ovGone.length, "recorded board difference", "recorded board differences")} ended` : "") + (hl ? "\n\n" + hl : "")
+          + (twin ? ` + ${twin.what} on ${other.label} (${plural(twin.n, "player", "players")})` : "") + (ovNew.length ? ` + ${plural(ovNew.length, "intentional board difference", "intentional board differences")} recorded` : "") + (ovGone.length ? ` + ${plural(ovGone.length, "recorded board difference", "recorded board differences")} ended` : "") + (hl ? "\n\n" + hl : "")
           + (twin && twin.h.r.changed ? `\n${other.label}: ${historySummary(twin.h.r.ev) || "exact snapshot"}` : "");
         diag("publish", `attempt ${attempt + 1} on ${base.head.slice(0, 7)}: ${changes.map(c => c.path).join(" + ")}`);
         const res = await repoCommit(base, changes, msg, sha => writePublish({ id, commit: sha, at: ts, start: startCsv, ...(twin ? { twin: other.id } : {}) }));
