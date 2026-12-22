@@ -6122,9 +6122,8 @@ html:not(.booted) #main { min-height: 100vh; }
 /* the team logo stays beside the last word of a name that wraps: the name reserves its width, so it never drops to a line alone */
 :is(#rank-body, #panel-myteam .mt-table) .pl-name:has(+ .pl-tm:not(.nologo)) { padding-right: 25px; }
 :is(#rank-body, #panel-myteam .mt-table) .pl-name + .pl-tm:not(.nologo) { margin-left: -19px; }
-@media (min-width: 351px) and (max-width: 560px) { #rank-body .pl-text { display: block; } }
-@media (max-width: 560px) { #rank-body .pl-text > .pl-tm.nologo { display: inline-block; } }   /* the text stand-in may wrap, never glued to the name */
-@media (max-width: 350px) { body:not(.editing) #rank-body .pl-text { display: block; } }
+@media (max-width: 560px) { body:not(.editing) #rank-body .pl-text > .pl-tm.nologo { display: inline-block; } }   /* the text stand-in may wrap, never glued to the name */
+@media (max-width: 560px) { body:not(.editing) #rank-body .pl-text { display: block; font-size: 0.9rem; } }   /* the name's own size, so its lines are no taller */   /* the editor keeps its own compact rows */
 /* where the longest last names (Montgomery) leave no room for it, the logo follows the name and may wrap: the narrowest
    phones, and the week, Market edge, stat and editor views, which have a column more */
 @media (max-width: 369px) {
