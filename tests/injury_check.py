@@ -49,6 +49,18 @@ for m in (57.5, 58, 58.5, 59, 59.5): play(2, "BBB", m, "Q4")
 # WR W1 hurt early in week 3 (pbp), W2 low snaps in week 2 with no evidence, W3 listed on the report but full snaps
 pbp.append({"season_type": "REG", "week": 3, "posteam": "AAA", "qb_dropback": 0, "passer_player_id": None, "rusher_player_id": None,
             "game_seconds_remaining": secs(10), "desc": "(5:00) 1-Q.One pass short to 11-W.One. AAA-11-W.One was injured during the play."})
+# kickers: K1 hurt covering a kickoff in week 1, the punter takes the later extra point; K2 hurt but kicks again; K3 hurt
+# with no later kick by his team; K4 misses, a teammate kicks later, no injury; K5 hurt with 3 minutes left; K6 hurt, then kicks off
+def kick(tm, minute, who, kind="extra_point", desc="kick is GOOD", week=1):
+    pbp.append({"season_type": "REG", "week": week, "posteam": tm, "qb_dropback": 0, "passer_player_id": None, "rusher_player_id": None,
+                "game_seconds_remaining": secs(minute), "desc": desc, "play_type": kind, "kicker_player_id": who, "kicker_player_name": f"K.{who}"})
+def knock(tm, opp, minute, who): kick(opp, minute, who, "kickoff", f"9-K.{who} kicks 60 yards. {tm}-9-K.{who} was injured during the play.")
+kick("KAA", 5, "Kone", "field_goal"); knock("KAA", "ZZZ", 6, "Kone"); kick("KAA", 50, "Punter")
+kick("KBB", 5, "Ktwo"); knock("KBB", "ZZZ", 6, "Ktwo"); kick("KBB", 30, "Ktwo"); kick("KBB", 40, "Punter")
+kick("KCC", 5, "Kthree"); knock("KCC", "ZZZ", 6, "Kthree")
+kick("KDD", 5, "Kfour", "field_goal", "field goal is No Good"); kick("KDD", 50, "Punter")
+kick("KEE", 5, "Kfive"); knock("KEE", "ZZZ", 57, "Kfive"); kick("KEE", 59, "Punter")
+kick("KFF", 5, "Ksix"); knock("KFF", "ZZZ", 6, "Ksix"); kick("ZZZ", 20, "Ksix", "kickoff"); kick("KFF", 50, "Punter")
 pd.DataFrame(pbp).to_csv(os.path.join(tmp, f"pbp_{S}.csv.gz"), index=False, compression="gzip")
 snaps = []
 def snap(season, week, pfr, pct): snaps.append({"season": season, "game_type": "REG", "week": week, "pfr_player_id": pfr, "offense_pct": pct, "offense_snaps": int(pct * 70)})
@@ -66,7 +78,7 @@ pd.DataFrame(inj).to_csv(os.path.join(tmp, f"inj_{S}.csv"), index=False)
 people = {"G1": ("Q.One", "AAA", "QB", "q1", [1, 2]), "G3": ("Q.Three", "BBB", "QB", "q3", [1, 2, 3]),
           "G4": ("W.One", "AAA", "WR", "w1", [1, 2, 3]), "G5": ("W.Two", "AAA", "WR", "w2", [1, 2, 3]), "G6": ("W.Three", "AAA", "WR", "w3", [1, 2, 3])}
 stats = pd.DataFrame([{"player_id": g, "player_name": n, "team": t, "position": pos, "week": w} for g, (n, t, pos, _, ws) in people.items() for w in ws])
-ids = {g: "S" + g for g in people}; pfr = {g: v[3] for g, v in people.items()}
+ids = {g: "S" + g for g in people}; ids.update({k: "S" + k for k in ("Kone", "Ktwo", "Kthree", "Kfour", "Kfive", "Ksix", "Punter")}); pfr = {g: v[3] for g, v in people.items()}
 out = B.shortened(S, stats, ids, pfr, os.path.join(tmp, "pbp_{}.csv.gz"), os.path.join(tmp, "snaps_{}.csv"), os.path.join(tmp, "inj_{}.csv"))
 weeks = {sid: [r[0] for r in rows] for sid, rows in out.items()}
 ok(weeks.get("SG1") == [2] and out["SG1"][0][4] and 29 <= out["SG1"][0][4] <= 31, f"QB hurt at halftime, backup finished, one other game: flagged {out.get('SG1')}")
@@ -74,6 +86,12 @@ ok("SG5" not in out, "Low snaps without injury evidence: not flagged")
 ok("SG6" not in out, "On the injury report but played his normal snaps: not flagged")
 ok("SG3" not in out, "QB hurt with 3 minutes left (a few late snaps): not flagged")
 ok(weeks.get("SG4") == [3], f"WR hurt early, snaps well under his usual: flagged {out.get('SG4')}")
+ok(out.get("SKone") == [[1, None, None, "", 6.0]], f"Kicker hurt early, a teammate took the later kick: flagged {out.get('SKone')}")
+ok("SKtwo" not in out and "SKsix" not in out, "Kicker shaken up who kicked again (an extra point, or only a kickoff): not flagged")
+ok("SKthree" not in out, "Kicker hurt, no later kick by his team: not flagged (nothing shows he left)")
+ok("SKfour" not in out, "Kicker who missed, no injury, a teammate kicked later: not flagged")
+ok("SKfive" not in out, "Kicker hurt with 3 minutes left: not flagged")
+ok("SPunter" not in out, "The teammate who filled in: not flagged")
 
 # ---------- 2. the site ----------
 DANIELS = "11566"

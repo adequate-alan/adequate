@@ -290,6 +290,20 @@ with sync_playwright() as pw:
     check("no page errors (stats down)", not errs, str(errs[:3]))
     ctx.close(); STATS_DOWN["on"] = False
 
+    # ---- a kicker's injury-shortened game is marked and skipped by his trend, like every other position's ----
+    for flagged in (False, True):
+        STATS.setdefault("short", {}).pop(K_A, None)
+        if flagged: STATS["short"][K_A] = [[14, None, None, "Groin", 12.0]]
+        ctx, pg, errs = new_page(br, 1440, "dark")
+        connect(pg, PORT); rosters(pg); opened(pg, K_A)
+        f = pg.evaluate("""sid => { const d = document.querySelector(`#league-body tr.ro-row[data-ro-open="${sid}"]`).nextElementSibling, t = d.querySelector('.rf-trend');
+          return { trend: t ? t.textContent.replace(/^[^A-Za-z]+/, '') : '', tip: t ? t.title || t.dataset.tip || '' : '', stars: d.querySelectorAll('.rf .inj-star').length }; }""", K_A)
+        if flagged: check("K hurt in Wk 14 (5, 5, then 0*): the game is marked and never makes him Falling / Cooling", f["trend"] == "Steady" and f["stars"] == 1, str(f))
+        else: check("Control, K with a completed 0 (5, 5, 0): Falling / Cooling, no injury mark", f["trend"] in ("Falling", "Cooling") and f["stars"] == 0, str(f))
+        check("no page errors (kicker injury)", not errs, str(errs[:3]))
+        ctx.close()
+    STATS["short"].pop(K_A, None)
+
     # ---- layouts: no sideways page scroll, both themes ----
     for width in (1440, 390, 375, 360, 320):
         for theme in ("light", "dark"):
