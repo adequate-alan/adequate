@@ -5703,6 +5703,40 @@ td.rk-ros.if b { color: var(--muted); }
    the value column takes exactly that room, so the value keeps its size and the name keeps its width (Alan, Dec 8) */
 @media (max-width: 350px) { #panel-rankings table td.val { min-width: 54px; }
   #panel-rankings #rank-body .face { width: 24px; height: 24px; font-size: 0.56rem; } #panel-rankings #rank-body .pl-cell { gap: 5px; } }
+/* Phones: the value column is as wide as its widest value (Alan, Dec 22: Gibbs's "10,000" ran into his RB1 badge in the
+   editor). The number had min-width: 0 inside an auto grid track, so the column was sized by its "Value" header and a long
+   value spilled left over the badge. Now the number (one column, no gap for an empty tag slot) sets the width, there are
+   always 8px between the widest badge and the widest value, and the Revalued / Nudged tag sits under the value instead of
+   beside it, where it pushed the board sideways. tests/phone_value_fit_check.py */
+@media (max-width: 640px) {
+  #panel-rankings table th.val:not(.val-2), #panel-rankings table td.val:not(.val-2) { padding-left: 0; padding-right: 6px; }
+  #panel-rankings td.val:not(.val-2) .valbar.stack { grid-template-columns: minmax(max-content, 1fr); column-gap: 0; row-gap: 2px; }
+  #panel-rankings td.val .valbar.stack :is(.num, .num-btn, .track, .val-extra) { grid-column: 1; }
+  #panel-rankings td.val .valbar.stack :is(.num, .num-btn) { white-space: nowrap; }
+  #panel-rankings td.val .valbar.stack .num-btn { justify-self: stretch; min-width: 62px; margin: 0 -6px 0 -8px; padding: 0 5px 0 7px; }   /* the digits line up with the header; the tap area reaches into the padding on both sides */
+  #panel-rankings td.val .valbar.stack .val-extra { grid-row: 2; min-width: 0; }
+  #panel-rankings td.val .val-input { width: 62px; margin-left: -8px; padding: 0 5px; }
+  body.editing #panel-rankings .table-scroll table { min-width: 0; }
+  body.editing #panel-rankings table td.val:not(.val-2) { width: 1%; }
+  body.editing #rank-body .pl-name { overflow-wrap: anywhere; }   /* a last resort: a name longer than its column breaks instead of pushing the value off the board */
+}
+@media (max-width: 560px) {   /* the editor's drag column leaves less for the name: the room the value needs comes from the padding, not from the name */
+  body.editing #panel-rankings table td.rk, body.editing #panel-rankings table thead th#rk-head { padding-inline: 4px; }
+  body.editing #panel-rankings #rank-body tr.player > td:has(> .pl-cell), body.editing #panel-rankings table thead th#rk-head + th { padding-inline: 4px; }
+  body.editing #panel-rankings table td.pos-col:not(.wk-pos), body.editing #panel-rankings table th.pos-col:not(.wk-pos) { padding-left: 4px; }
+}
+@media (max-width: 374px) {   /* and a smaller photo */
+  body.editing #panel-rankings #rank-body .face { width: 24px; height: 24px; font-size: 0.56rem; } body.editing #panel-rankings #rank-body .pl-cell { gap: 5px; }
+}
+@media (max-width: 350px) {   /* photo and team on one line, the name under them, so the longest names and the whole value fit at 320px */
+  #panel-rankings table th.val:not(.val-2), #panel-rankings table td.val:not(.val-2) { padding-left: 4px; }
+  #rank-body .src-auto { margin-left: 0; }   /* the Provisional tag wraps to its own line here; its indent made it the widest thing in the column */
+  body.editing #panel-rankings table td.edit-col, body.editing #panel-rankings table thead th#edit-head { width: 34px; padding: 0 0 0 2px; }
+  body.editing #panel-rankings #rank-body tr.player > td:has(> .pl-cell) { padding-inline: 4px 2px; }
+  body.editing #rank-body .pl-cell { flex-wrap: wrap; row-gap: 2px; } body.editing #rank-body .pl-text { display: contents; }
+  body.editing #rank-body .pl-text > .pl-name { order: 2; flex: 1 0 100%; } body.editing #rank-body .pl-text > .own-tag { order: 3; margin-top: 0; }
+  body.editing #rank-body .pl-text > :is(.pl-team, .src-auto) { margin-left: 0; }
+}
 
 /* ---- context rail: the league context card (Updated · Format · Your team) and the Biggest risers / fallers card,
    desktop only; same surface, border and radius as the board ---- */
