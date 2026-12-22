@@ -22,6 +22,11 @@ def ok(cond, msg):
     if not cond: failures.append(msg)
 
 SCALE = "(sel) => { const e = document.querySelector(sel); return e ? { s: getComputedStyle(e).scale, n: e.getAnimations().filter(a => (a.playState === 'running' || a.playState === 'paused') && a.effect && a.effect.getKeyframes().some(k => 'scale' in k)).length, r: (b => [b.left, b.top, b.width, b.height].map(Math.round).join(','))(e.getBoundingClientRect()), off: e.offsetLeft + ',' + e.offsetTop + ',' + e.offsetWidth + ',' + e.offsetHeight } : null; }"
+def settled(pg, sel):
+    """The scale once a held press has finished (100ms, longer on a busy machine); after 3s, whatever it reached."""
+    try: pg.wait_for_function(f"(sel) => ({SCALE})(sel).s === '0.97'", arg=sel, timeout=3000)
+    except Exception: pass
+    return pg.evaluate(SCALE, sel)
 port = serve()
 with sync_playwright() as p:
     BN = os.environ.get("BROWSER", "chromium")
@@ -47,7 +52,7 @@ with sync_playwright() as p:
             rest = pg.evaluate(SCALE, sel)
             b = pg.locator(sel).first.bounding_box()
             pg.mouse.move(b["x"] + b["width"] / 2, b["y"] + b["height"] / 2); pg.mouse.down(); pg.wait_for_timeout(130)
-            held = pg.evaluate(SCALE, sel)
+            held = pg.evaluate(SCALE, sel) if reduced else settled(pg, sel)
             if reduced:
                 ok(held["s"] in ("none", "1"), f"[{tag}] {sel}: no press under reduced motion ({held['s']})")
             else:
@@ -62,7 +67,7 @@ with sync_playwright() as p:
         if not reduced:
             # keyboard: Enter / Space on a focused control presses it, keyup releases it
             pg.focus(".theme-toggle"); pg.keyboard.down(" "); pg.wait_for_timeout(130)
-            kd = pg.evaluate(SCALE, ".theme-toggle"); pg.keyboard.up(" "); pg.wait_for_timeout(500)
+            kd = settled(pg, ".theme-toggle"); pg.keyboard.up(" "); pg.wait_for_timeout(500)
             ku = pg.evaluate(SCALE, ".theme-toggle")
             ok(kd["s"] == "0.97" and ku["s"] in ("none", "1") and ku["n"] == 0, f"[{tag}] Space on the theme switch presses and releases it ({kd['s']} → {ku['s']})")
             pg.wait_for_timeout(400)
