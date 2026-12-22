@@ -176,6 +176,10 @@ These colors are one palette shared by badges, value meters and lineup slots: QB
   - Names wrap between words, never mid-word.
 - **Player drawer:** a right-side drawer above 760px (`clamp(440px, 36vw, 520px)`, no backdrop, the board stays usable) and a full-screen sheet on phones. Its layout follows its own container width.
 
+- **Spacing scale (Dec 22):** `--sp-1` to `--sp-6` = 4 / 8 / 12 / 16 / 24 / 32px, for new and touched code. Section headings sit 32px below what came before and 12px above their content; 24 / 8 in the drawer, My Team and the trade analysis. Table rows keep their own density.
+- **Names:** wrap between words to at most two lines on phones, then an ellipsis (`nmL`, `.nm-l`); names never push a control or a number, and opening the player or team shows the whole name. A name inside a button is cut on one line (`.btn-nm`).
+- **Icons:** one set (`ICON`, `.ic`): 16px, 1.6 stroke, `currentColor`. ▲ and ▼ stay text, because they mean ranking movement.
+
 ## Elevation & Depth
 
 The system is flat by default, with tonal layering.
@@ -187,7 +191,8 @@ The system is flat by default, with tonal layering.
 
 - **Box tags** (position badges, status blocks, rank chips, verdict, role and fit tags): 4px.
 - **Controls and segmented buttons:** 6px.
-- **Cards and panels:** 8px.
+- **Cards and panels:** 8px (`--radius`), with `--card-pad` (12px 16px), one border, `--surface` and no shadow. A box inside a bordered card is a light fill or a divider, not another border.
+- **Dialogs, drawers and sheets:** 12px (`--overlay-r`) and the one `--overlay-shadow`. Menus and popovers share that shadow at 8px.
 - **Pills** (status, confidence, market, transaction kinds): fully round.
 - **Value meters and stat bars:** 2px tall with 2px ends; stat bars (Week view, production sorts) use the position color at 50% so the number leads.
 - **Lines:** borders are 1px; underline tabs use a 2px red bar.
@@ -252,7 +257,7 @@ From the 30-principle UI/UX audit (Dec 7, 2026). These rules are shared by Adequ
 Approved by Alan on Dec 7, 2026 ("Recommended set") for all three sites; each site block below says how it applies them.
 
 1. **Entrance:** menus, popovers and tips grow from `scale(.97)` plus a fade, from the trigger side. In-page reveals don't scale.
-2. **Press:** buttons only scale to .97, 100ms in and 160ms back. Never chips, tabs, rows or cards.
+2. **Press:** buttons scale to .97, 100ms in and 160ms back. Tabs, chips, rows and tappable names never scale or move; they dim to .8 (Dec 22).
 3. **Shake:** only on a failed submit, ±4px over 240ms, once, never while typing. The error message is the signal; the shake is extra.
 4. **Steppers:** ‹ › controls slide the new content 14px in the direction of travel over 160ms. Since Dec 11 (motion audit #9, ordered flows only) every way of changing the week on League → Rosters and League → Matchups slides the same way (‹ ›, the Week menu, Current week), once, on the draw that has the new week; a team pick, subtab switch, refresh or the same week never slides.
 5. **Disclosure:** a section the user opens grows from 0 to its height over 180ms (`grid-template-rows`, not `interpolate-size`); closing is instant; table rows only fade.
@@ -270,7 +275,7 @@ Reduced motion keeps fades only (Adequate removes those too, see its block).
 - **Menus:** 120ms in, 3px from the trigger; 80ms fade out. **Drawer:** 180ms in and an instant close, because the Compare and swap flows depend on it. The phone sheet behaves the same.
 - **Theme:** the header toggle wipes the new theme in from the toggle (pattern 1, `--dur-theme-wipe` 480ms); a switch from another tab keeps the 200ms View Transition crossfade.
 - **Confirmations:** `rowFlash` for edits. In the trade calculator a player new to a side rises 4px and fades in over `--dur-pop`, with a `--fill-2` tint that fades over `--dur-confirm`. A side total that changes after its first draw gets one neutral fill flash; the first draw, an unchanged total and removals never animate. **Counting (Alan, Dec 11, motion audit #3):** a side total and the verdict gap's figures that change after their first draw count from the number on screen to the new one over `--dur-count` (260ms, ease-out) on an aria-hidden copy laid over the figure, whose own text is final at once (screen readers, the live region, copy and tests never see an in-between number); a change mid-count starts from the number shown; only numbers of the same shape count (a sign flip, "even" or another team changes at once). The removed player's row still disappears at once. `numRoll`, `tests/trade_count_check.py`. **Meter glide (Alan, Dec 11: "gradual as u lock in players"):** the trade meter's split eases to each new package-adjusted reading over `--dur-meter` (450ms since Dec 12, an even `(.35,0,.65,1)`, a Web Animation of `transform`) from where the bar is drawn, so a quick add mid-move retargets without a jump; the glide waits, held where the bar is, until the redrawn calculator has been painted (two frames), so the render after a pick never eats the move (Alan, Dec 12: it still read as an instant jump on iPhone); the first lock-in grows from the middle as the sides fade in; clearing returns to the empty track at once; labels, totals, the accessible label and the verdict are final at once. `meterTo`, `tests/meter_glide_check.py`. **Undo a removal (Alan, Dec 11, motion audit #13):** × offers "Removed <name> · Undo" (`toastAct`); Undo puts him back in his place while the trade is unchanged since, and he settles in like any add (details in `docs/claude/10-features/trade-calculator.md`). Neutral colors only, never the brand red.
-- **Buttons:** every `.btn` presses to 0.97 (100ms in, 160ms back; since video 4 rule 2, Dec 7); rows, chips and tabs never move. Since Dec 11 (motion audit #1) the button-like controls outside `.btn` press the same way from a pointer, touch or Enter / Space: themed select triggers (`.dd-btn`), Rosters week steppers, the drawer's close, Add third team, the theme switch, the league and format chips, Waiver "see all" (a Web Animation of `scale`, so their own transitions and layout are untouched). A passive `touchstart` listener lets iOS Safari apply `:active`, which it otherwise skips. `tests/press_icon_check.py`.
+- **Buttons:** every `.btn` presses to 0.97 (100ms in, 160ms back; since video 4 rule 2, Dec 7); rows, chips, tabs and tappable names never move: they dim to .8 within 100ms while pressed (`press-dim`, Dec 22). Neither runs on a disabled control or under reduced motion. Since Dec 11 (motion audit #1) the button-like controls outside `.btn` press the same way from a pointer, touch or Enter / Space: themed select triggers (`.dd-btn`), Rosters week steppers, the drawer's close, Add third team, the theme switch, the league and format chips, Waiver "see all" (a Web Animation of `scale`, so their own transitions and layout are untouched). A passive `touchstart` listener lets iOS Safari apply `:active`, which it otherwise skips. `tests/press_icon_check.py`.
 - **Icon morphs (Dec 11, motion audit #7):** carets whose row is redrawn by its click (Power Rankings teams, Matchups cards) turn from the old angle to the new one over 160ms instead of appearing already turned; `aria-expanded` is final at once.
 - **Opening things**: whatever opens fades in over `--dur-pop` (120ms, opacity only): details sections, Power Rankings teams, Rosters rows, Trade Finder full analysis and trade history. Closing stays instant.
 - **Toast:** rises in over `--dur-pop`; it still hides at once, and an inert copy fades out over `--dur-pop-out`.

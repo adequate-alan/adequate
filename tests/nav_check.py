@@ -146,11 +146,11 @@ with sync_playwright() as p:
     # a league tab without a league: what it does + Connect; tabs stay selected; the hash keeps the tab
     for w, theme in ((1440, "dark"), (390, "light")):
         pg = page(w, theme)
-        for t, word in (("myteam", "team"), ("league", "league"), ("finder", "trades")):
+        for t, word in (("myteam", "My Team shows"), ("league", "League has"), ("finder", "Trade Finder builds")):
             pg.click("#tab-" + t); pg.wait_for_timeout(150)
-            s = pg.evaluate("t => ({ nl: !document.getElementById('panel-noleague').hidden, title: document.getElementById('nl-title').textContent, real: !document.getElementById('panel-' + t).hidden, sel: document.querySelector('.masthead .tab[aria-selected=true]').id, ctl: document.getElementById('tab-' + t).getAttribute('aria-controls'), lab: document.getElementById('panel-noleague').getAttribute('aria-labelledby'), hash: location.hash })", t)
-            ok(s["nl"] and not s["real"] and word in s["title"] and s["sel"] == "tab-" + t and s["ctl"] == "panel-noleague" and s["lab"] == "tab-" + t and s["hash"] == "#" + t,
-               f"{theme} {w}: {t} without a league explains itself and offers Connect ({s['title']!r})")
+            s = pg.evaluate("t => ({ nl: !document.getElementById('panel-noleague').hidden, title: document.getElementById('nl-title').textContent, about: document.getElementById('nl-what').textContent, real: !document.getElementById('panel-' + t).hidden, sel: document.querySelector('.masthead .tab[aria-selected=true]').id, ctl: document.getElementById('tab-' + t).getAttribute('aria-controls'), lab: document.getElementById('panel-noleague').getAttribute('aria-labelledby'), hash: location.hash })", t)
+            ok(s["nl"] and not s["real"] and s["title"] == "Connect your league" and word in s["about"] and s["sel"] == "tab-" + t and s["ctl"] == "panel-noleague" and s["lab"] == "tab-" + t and s["hash"] == "#" + t,
+               f"{theme} {w}: {t} without a league explains itself and offers Connect ({s['title']!r}: {s['about'][:40]!r})")
         if SHOTS: pg.screenshot(path=os.path.join(SHOTS, f"nav_noleague_{w}_{theme}.png"))
         pg.context.close()
 

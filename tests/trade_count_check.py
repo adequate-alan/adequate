@@ -9,7 +9,7 @@
 
 Run: python3 tests/trade_count_check.py
 """
-import os, re, pathlib
+import datetime, json, os, re, pathlib
 from playwright.sync_api import sync_playwright
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -54,16 +54,27 @@ FINAL = """() => { const t = id => (document.getElementById(id) || {}).textConte
   const live = (() => { const c = document.getElementById('tc-verdict').cloneNode(true); c.querySelectorAll('[aria-hidden="true"]').forEach(n => n.remove()); return c.textContent.replace(/\\s+/g, ' ').trim(); })();
   return { A: t('total-A'), B: t('total-B'), title: t('verdict-title'), gap: t('verdict-gap'), sub: t('verdict-sub'), live }; }"""
 FINALS = {}
+# The verdict's market note says how long ago each source synced ("synced 12 min ago"), counted from the real clock, so two
+# runs a minute apart read differently with nothing wrong (red main, Dec 22). Only that age is masked before comparing.
+AGE = re.compile(r"\b(synced|imported) (?:just now|\d+ (?:min|hr) ago|[A-Z][a-z]{2} \d{1,2})")
+no_age = lambda fin: {k: AGE.sub(r"\1 <age>", v) for k, v in fin.items()}
+MARKET = json.loads((pathlib.Path(ROOT) / "data" / "market" / "redraft.json").read_text())
+def market_synced(minutes):
+    """The market file as if it had synced this many minutes ago."""
+    at = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(minutes=minutes)
+    body = json.dumps({**MARKET, "updated": at.strftime("%Y-%m-%dT%H:%M:%SZ")})
+    return lambda r: r.fulfill(status=200, content_type="application/json", body=body)
 PORT = serve()
 with sync_playwright() as pw:
     br = pw.chromium.launch(**({"executable_path": os.environ["CHROMIUM"]} if os.environ.get("CHROMIUM") else {})) if os.environ.get("BROWSER", "chromium") == "chromium" else getattr(pw, os.environ["BROWSER"]).launch()
     print(f"NOTE {br.browser_type.name} {br.version}")
-    for width, theme, reduced in ((1440, "dark", False), (1440, "light", False), (390, "dark", False), (390, "light", False), (1440, "dark", True)):
+    for i, (width, theme, reduced) in enumerate(((1440, "dark", False), (1440, "light", False), (390, "dark", False), (390, "light", False), (1440, "dark", True))):
         tag = f"{width} {theme}{' reduced motion' if reduced else ''}"
         ctx = br.new_context(viewport={"width": width, "height": 900}, reduced_motion="reduce" if reduced else "no-preference",
                              **({"has_touch": True, "is_mobile": True} if width < 600 and br.browser_type.name != "firefox" else {}))
         pg = ctx.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
         pg.route("https://api.sleeper.app/**", sleeper)
+        pg.route("**/data/market/redraft.json*", market_synced(10 + 5 * i))   # a different age in every run, so the comparison below always has to cope with one
         pg.route(re.compile(r"https://(sleepercdn\.com|a\.espncdn\.com|fonts\.(googleapis|gstatic)\.com|use\.typekit\.net|p\.typekit\.net)/.*"), lambda r: r.abort())
         pg.add_init_script("if (!sessionStorage.getItem('t')) { sessionStorage.setItem('t', '1'); localStorage.clear(); localStorage.setItem('spm_theme', '%s'); }" % theme)
         pg.goto(f"http://127.0.0.1:{PORT}/#trade"); pg.wait_for_selector("#rank-body tr.player", state="attached"); pg.wait_for_timeout(1500)
@@ -117,7 +128,7 @@ with sync_playwright() as pw:
         pg.click("#clear-btn"); pg.wait_for_timeout(400)
         sw = run_seq(pg)
         pg.wait_for_timeout(500)
-        fin = pg.evaluate(FINAL)
+        fin = no_age(pg.evaluate(FINAL))
         FINALS.setdefault(width, {})[tag] = fin
         shape = lambda t: re.sub(r"[\d.,]+", "#", t)
         print(f"NOTE [{tag}] swap: {sw['b0']} → {sw['b1']}; counting copies right after the swap: {sw['rolls']}")
