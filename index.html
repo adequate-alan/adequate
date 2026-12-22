@@ -6097,11 +6097,11 @@ html:not(.booted) #main { min-height: 100vh; }
 @media (prefers-reduced-motion: no-preference) {
   :is(.tab, .chip-btn, .vt-btn, .seg button, .fmt-preset, .league-option, .lm-league, .lm-action, .info, summary, .pl-link, .pr-row, .pb-link, .wk-sort, .rk-sh-pick, #rk-more, .st-odds-btn,
     .ps-pick, .mx-show, .ro-pick, .ro-sw-btn, .mv-bidders, .rail-bids, .tf-sum-i, .tf-act, .rs-card, .tc-sticky, .hl, .suggest, .roster-toggle, .footer-link, .toast-act, .eb-stat, .arrow, .rk-btn,
-    .num-btn, .rv-tab, .rv-more, .mv-mode, .mv-out, .hc-more, .tier-name, [role="tab"]):active:not(:disabled, [aria-disabled="true"], :has(:is(button, a, [role="button"]):active)) { animation: press-dim 100ms linear forwards; }
+    .rs-pos button, .results button, .pp-sheet-list button, .num-btn, .rv-tab, .rv-more, .mv-mode, .mv-out, .hc-more, .tier-name, [role="tab"]):active:not(:disabled, [aria-disabled="true"], :has(:is(button, a, [role="button"]):active)) { animation: press-dim 100ms linear forwards; }
 }
 @keyframes press-dim { to { opacity: .8; } }
 /* Names: at most two lines between words, then an ellipsis (nmL: over 28 characters). Opening the player or team shows it whole. */
-.nm-l { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; white-space: normal !important; overflow-wrap: break-word; min-width: 0; }
+.nm-l { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; white-space: normal !important; overflow-wrap: anywhere; min-width: 0; }
 .pl-head > .nm-l, .pl-head > b:has(> .nm-l) { flex: 0 1 auto; min-width: 0; }
 .btn:has(> .btn-nm) { max-width: 100%; }
 .btn-nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
