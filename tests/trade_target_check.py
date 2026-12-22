@@ -11,7 +11,7 @@ Checks:
    Slight edge range (3-10%), says "edge/value for you" (never "steal"), carries a confidence label, before → after
    impact for both teams and a reason for each side; 3-for-2 is offered only against a pair.
 4. Find targets lists players on other rosters with reasons; "See offers" opens Target a player for that player.
-5. The player drawer's button reads "Target in Trade Finder" for another team's player and opens Target a player.
+5. The player drawer's button reads "Target player" for another team's player and opens Target a player.
 6. Shop my players is unchanged. No page errors.
 """
 import os, re, sys, json
@@ -95,7 +95,7 @@ with sync_playwright() as p:
     other = L1["rosters"][5]["players"][0]
     pg.evaluate(f"() => document.querySelector('#rank-body [data-player=\"{other}\"]').click()"); pg.wait_for_timeout(1500)
     bt = pg.inner_text(f"[data-find-trades='{other}']")
-    ok(bt == "Target in Trade Finder", f"Drawer button for another team's player: {bt!r}")
+    ok(bt == "Target player", f"Drawer button for another team's player: {bt!r}")
     pg.click(f"[data-find-trades='{other}']"); pg.wait_for_timeout(2500)
     ok(pg.eval_on_selector("#tf-src [aria-pressed='true']", "b => b.dataset.src") == "target" and name_of[other] in pg.inner_text(".tf-intel"), "It opens Target a player for him")
     ok(not errs, f"No page errors {errs[:2]}")

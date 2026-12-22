@@ -136,7 +136,7 @@ with sync_playwright() as p:
     r = press(pg)
     ok(r == "prompt" and len(repo.log()) == n0, "A: the prompt opens at publish, and nothing is committed before the answer")
     txt = pg.inner_text("#apply-dialog")
-    ok("Apply positional changes to both formats?" .lower() in txt.lower() and "WR positional order" in txt and "on AM PPR." in txt, "A: it names the position and the board ('You've changed the WR positional order on AM PPR')")
+    ok("Apply to both formats?" .lower() in txt.lower() and "WR positional order" in txt and "on AM PPR." in txt, "A: it names the position and the board ('You've changed the WR positional order on AM PPR')")
     ok(pg.is_checked("#apply-both") and not pg.is_checked("#apply-only") and "suggested" in txt.lower(), "A: Both formats is the suggested, preselected option")
     ok("AM PPR only" in txt and "Keep AM SF PPR TE+ unchanged" in txt, "A: the other option is 'AM PPR only · Keep AM SF PPR TE+ unchanged'")
     ok(pg.inner_text("#apply-confirm") == "Publish to both formats", "A: the button says what it will do (Publish to both formats)")
@@ -246,7 +246,7 @@ with sync_playwright() as p:
     pg.evaluate("id => SPM.edit.sendOut(id)", out[0]); pg.wait_for_timeout(500)
     keep = {f: repo.read(f) for f in PPR_FILES}; before = repo.read("index.html")
     r = press(pg)   # since Dec 19 marking Out asks too (H); AM SF PPR TE+ only keeps AM PPR untouched
-    ok(r == "prompt" and pg.inner_text("#apply-title") == "Apply Out for season changes to both formats?", "D: Out for season asks at publish (Dec 19)")
+    ok(r == "prompt" and pg.inner_text("#apply-title") == "Apply to both formats?" and "Out for season" in pg.inner_text("#apply-intro"), "D: Out for season asks at publish (Dec 19)")
     msg = answer(pg, "only")
     ok("Published and confirmed" in msg and block(repo.read("index.html"), "ppr") == block(before, "ppr") and all(repo.read(f) == keep[f] for f in PPR_FILES),
        f"D: …AM SF PPR TE+ only: {out[2]} is out on SF alone, AM PPR untouched")
@@ -331,7 +331,7 @@ with sync_playwright() as p:
     pg.evaluate("id => SPM.edit.sendOut(id)", h_[0]); pg.wait_for_timeout(500)
     ok(not dlg(pg), "H: marking out never asks while editing")
     n0 = len(repo.log()); r = press(pg); pl = plan(pg); txt = pg.inner_text("#apply-dialog")
-    ok(r == "prompt" and len(repo.log()) == n0 and pg.inner_text("#apply-title") == "Apply Out for season changes to both formats?" and pg.is_checked("#apply-both"),
+    ok(r == "prompt" and len(repo.log()) == n0 and pg.inner_text("#apply-title") == "Apply to both formats?" and "Out for season" in pg.inner_text("#apply-intro") and pg.is_checked("#apply-both"),
        "H: marking a player out on SF asks at publish, Both formats suggested, nothing committed yet")
     ok([m["sid"] for m in pl["applied"]] == [h_[1]] and pl["applied"][0]["to"]["tier"] == "99" and pl["applied"][0]["to"]["value"] == 0 and not pl["values"] and not pl["blocked"],
        f"H: the preview marks him out on AM PPR (Out for season, value 0) and no other AM PPR value changes ({pl['applied'][:1]})")
