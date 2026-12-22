@@ -28,6 +28,9 @@ Also, for the player pages' matchup context:
             after his last one (5+, his last before the final ~8 minutes). A low-snap game without injury evidence is
             never flagged, nor a game he played normally with an injury designation, nor a few missed late snaps.
             (Oct 6: Jayden Daniels, Week 2 2026, hurt at halftime, was missed because he had only one other game.)
+            Kickers (Dec 22) have no offensive snaps: the play-by-play says he was injured before the last ~8 minutes,
+            he never kicked again, and a teammate took every later field goal and extra point of his team (at least
+            one). Without a later kick nothing shows he left, so that game isn't flagged.
             Snap counts: nflverse (PFR). Manual corrections live in data/injury_overrides.json (front end).
 
 Sources: nflverse player stats (weekly) and nflverse schedules, matched to Sleeper
@@ -268,7 +271,7 @@ def shortened(season, stats, ids, pfr, pbp_src=PBP_URL, snap_src=SNAP_URL, inj_s
     Needs injury evidence (an in-game "was injured" before the last ~8 minutes, or a new injury on the next week's
     report) AND proof the injury cost him the game: his snap share at most 70% of his usual (median of his other games
     this season; with fewer than two, his games last season too), or, for a QB, he took the team's first dropbacks and
-    a teammate took every dropback after his last one (5+). Rows: [week, snap share, usual snap share or None,
+    a teammate took every dropback after his last one (5+); a kicker: kicker_ceded below. Rows: [week, snap share, usual snap share or None,
     injury, game minute he left or None]."""
     sn = pd.read_csv(snap_src.format(season), low_memory=False)
     sn = sn[sn.game_type == "REG"]
@@ -280,7 +283,8 @@ def shortened(season, stats, ids, pfr, pbp_src=PBP_URL, snap_src=SNAP_URL, inj_s
     except Exception:
         prev_share = {}
     p = pd.read_csv(pbp_src.format(season), low_memory=False,
-                    usecols=["season_type", "week", "desc", "game_seconds_remaining", "posteam", "qb_dropback", "passer_player_id", "rusher_player_id"])
+                    usecols=["season_type", "week", "desc", "game_seconds_remaining", "posteam", "qb_dropback", "passer_player_id", "rusher_player_id",
+                             "play_type", "kicker_player_id", "kicker_player_name"])
     p = p[p.season_type == "REG"]
     hurt = {}   # (team, short name, week) -> game minute when it happened
     for r in p.itertuples():
@@ -336,6 +340,32 @@ def shortened(season, stats, ids, pfr, pbp_src=PBP_URL, snap_src=SNAP_URL, inj_s
                 minute = at if at is not None and at < 52 else left
                 out.setdefault(sid, []).append([w, None if now is None else round(now, 2), None if usual is None else round(usual, 2),
                                                 new_inj or listed.get((pid, w + 1)) or "", None if minute is None else round(minute, 1)])
+    for (pid, w), at in sorted(kicker_ceded(p, hurt).items()):
+        if ids.get(pid):
+            out.setdefault(ids[pid], []).append([w, None, None, listed.get((pid, w + 1)) or "", round(at, 1)])
+    return out
+
+
+def kicker_ceded(p, hurt):
+    """{(gsis_id, week): game minute} for kickers who left hurt: "was injured" in the play-by-play before the last ~8
+    minutes, no kick of any kind (kickoffs too) after it, and at least one later field goal or extra point by his team,
+    all by teammates. A missed kick, or a game with no later kick, is never evidence that he left."""
+    k = p[p.kicker_player_id.notna() & p.game_seconds_remaining.notna()]
+    kicks, names = {}, {}   # (team, week) -> [(minute, kicker)] of field goals and extra points; (team, short name, week) -> kicker
+    last = {}               # (kicker, week) -> minute of his last kick of any kind
+    for r in k.itertuples():
+        m, w = 60 - r.game_seconds_remaining / 60, int(r.week)
+        last[(r.kicker_player_id, w)] = max(m, last.get((r.kicker_player_id, w), 0))
+        if r.play_type in ("field_goal", "extra_point") and isinstance(r.posteam, str):   # a kickoff's posteam is the receiving team
+            kicks.setdefault((team(r.posteam), w), []).append((m, r.kicker_player_id))
+            names[(team(r.posteam), str(r.kicker_player_name).strip(), w)] = r.kicker_player_id
+    out = {}
+    for (tm, name, w), at in hurt.items():
+        pid = names.get((tm, name, w))
+        if pid is None or at >= 52 or last[(pid, w)] > at:
+            continue
+        if any(m > at for m, _ in kicks[(tm, w)]):   # he has no later kick, so every one of these is a teammate's
+            out[(pid, w)] = at
     return out
 
 

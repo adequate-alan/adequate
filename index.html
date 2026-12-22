@@ -16226,7 +16226,8 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
         <div class="mt-sum mt-rooms"><span class="mt-sum-l">Positions<button class="btn link inline mt-pb" type="button" data-open-team="${me.rosterId}" title="Open your team in League → Power Rankings: every position's players, starters and depth vs the league">Breakdown →</button></span>
           <span class="mt-sum-v">${EDIT_POS.map(pos => `<span class="mt-room" title="${esc(pos)} room: ${ordinal(mineEv.place[pos])} of ${n}${mineEv.roomPlayers[pos][0] ? " · best: " + esc(mineEv.roomPlayers[pos][0].name) : ""}">${pos} <b class="${gradeOf(mineEv.place[pos], n)}">${ordinal(mineEv.place[pos])}</b></span>`).join("")}</span></div>
       </div>`;
-    const hot = r.players.map(x => map.get(String(x))).filter(Boolean).map(p => ({ p, g: recentGames(p.sleeperId, p.pos, 3) })).filter(x => x.g.length)
+    // his last three completed games this season, two at least (the trend's own minimum): one cut short by injury never drops him off the list
+    const hot = r.players.map(x => map.get(String(x))).filter(Boolean).map(p => ({ p, g: recentGames(p.sleeperId, p.pos, Infinity).filter(g => g.season === STATS_SEASONS[0] && !g.short).slice(0, 3) })).filter(x => x.g.length >= 2)
       .map(x => ({ ...x, a: avgPts(x.g) })).sort((a, b) => b.a - a.a).slice(0, 3);
     const others = LG.teams.filter(t => !t.mine);
     box.innerHTML = `
@@ -16247,7 +16248,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       <aside class="mt-side">
         ${teamContext(me, mineEv, n, starterIds, benchIds, map, `<div class="mt-tw-in"><h3 class="rr-label">Trade with</h3>
           <select class="select mt-trade" data-trade-with aria-label="Open a trade with another team"><option value="">Pick a team…</option>${others.slice().sort((a, b) => a.name.localeCompare(b.name)).map(t => `<option value="${t.rosterId}">${esc(t.name)}${t.name !== t.manager ? ` (${esc(t.manager)})` : ""}</option>`).join("")}</select></div>`)}
-        ${hot.length ? `<section class="mt-card mt-hotc"><h3 class="rr-label">Hot lately <span class="rr-when">last 3 games</span></h3><ul class="rr-list">${hot.map(x => `<li><span class="rr-mv up">${fp(x.a)}</span>${nameLink(x.p.sleeperId, x.p.name, "rr-name")}<span class="rr-sub">${esc(posLabel(x.p))}</span></li>`).join("")}</ul></section>` : ""}
+        ${hot.length ? `<section class="mt-card mt-hotc"><h3 class="rr-label">Hot lately <span class="rr-when" title="Average of his last three completed games; a game cut short by injury isn't counted">last 3 games</span></h3><ul class="rr-list">${hot.map(x => `<li><span class="rr-mv up">${fp(x.a)}</span>${nameLink(x.p.sleeperId, x.p.name, "rr-name")}<span class="rr-sub">${esc(posLabel(x.p))}</span></li>`).join("")}</ul></section>` : ""}
       </aside></div>`;
   }
   function tradeWith(rosterId) {
@@ -19650,16 +19651,18 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     if (d && slSource() === "sleeper" && typeof LT !== "undefined" && started.some(w => w <= regularWeeks(d) && !LT.mx[mxKey(d.league.league_id, w)]))
       loadSchedule(d, () => { KD_SEASON.key = ""; if (currentTab === "myteam") renderMyTeam(); });
     const all = started.map(w => kdWeek(sid, pos, team, w, sc)).filter(k => ["played", "inactive", "bye", "nodata"].includes(k.kind));
-    const weeks = all.slice(-3).reverse().map(k => k.kind === "played" ? { w: k.w, pts: k.pts }
+    const cut = shortMap(statsCache[STATS_SEASONS[0]], sid);   // games a kicker left hurt: marked, never part of the trend
+    const weeks = all.slice(-3).reverse().map(k => k.kind === "played" ? { w: k.w, pts: k.pts, short: cut.has(k.w) ? shortTip({ w: k.w, short: cut.get(k.w) }) : "" }
       : k.kind === "bye" ? { w: k.w, tag: "BYE" }
       : k.kind === "inactive" ? { w: k.w, tag: "OUT", tip: `Week ${k.w}: inactive (Sleeper's game line)` }
       : { w: k.w, tag: "—", nd: true, tip: `Week ${k.w}: ${KD_NODATA[k.why]}` });
     const avail = availability(sid, team, weeks);
     const played = weeks.filter(x => x.pts != null), avg = played.length ? played.reduce((a, x) => a + x.pts, 0) / played.length : null;
-    const games = all.filter(k => k.kind === "played"), done = games.slice(-3).map(k => ({ w: k.w, pts: k.pts }));
-    const base = games.length > 3 ? games.reduce((a, k) => a + k.pts, 0) / games.length : null;
+    const games = all.filter(k => k.kind === "played"), full = games.filter(k => !cut.has(k.w)), done = full.slice(-3).map(k => ({ w: k.w, pts: k.pts }));
+    const skipped = games.filter(k => cut.has(k.w) && (!done.length || k.w > done[0].w)).map(k => k.w);
+    const base = games.length > 3 && full.length ? full.reduce((a, k) => a + k.pts, 0) / full.length : null;
     const avgFull = done.length ? done.reduce((a, x) => a + x.pts, 0) / done.length : null;
-    return { weeks, avg, base, played, avgFull, done, trend: weeks.length ? formTrend(done, base) : null, avail };
+    return { weeks, avg, base, played, avgFull, done, trend: weeks.length ? formTrend(done, base, skipped) : null, avail };
   }
   // Score a Sleeper stat line with a league's scoring_settings (every key they share), plus the points/yards-allowed
   // brackets when the line only has the expected totals. Sleeper's own pts_* summaries are never added in.

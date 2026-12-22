@@ -32,7 +32,7 @@ wrs, seen = [], set()
 for r in board:
     if r["pos"] == "WR" and r["team"] not in seen:
         wrs.append(r); seen.add(r["team"])
-S = {k: wrs[i] for i, k in enumerate(["up_hurt", "cut_short", "decline_hurt", "no_healthy", "returning", "status_only", "one_game", "decline", "steady", "control"])}
+S = {k: wrs[i] for i, k in enumerate(["up_hurt", "cut_short", "decline_hurt", "no_healthy", "returning", "status_only", "one_game", "decline", "steady", "control", "hot_short"])}
 NAME = {k: r["player"] for k, r in S.items()}
 
 def line(w, tm, pts=None, short=False):
@@ -54,6 +54,7 @@ SCEN = {
     "decline":      ([24, 20, 14, 10, 8], None),           # genuine decline, fully healthy (control)
     "steady":       ([18, 18, 18, 18, 18], None),          # Compare partner
     "control":      ([12, 12, 12, 12, 12], None),
+    "hot_short":    ([25, 25, 25, 25, (2, "s")], None),    # the hottest player on the roster, left week 5 early
 }
 def season(year, pts_of):
     players, schedule, short = {}, {}, {}
@@ -178,6 +179,12 @@ with sync_playwright() as p:
     ok(f and f["trend"] in DOWN and f["stars"] == 0 and not f["avail"], f"Control, healthy decline (24 → 8): Falling / Cooling, no availability tag: {f}")
     f = form_of("steady")
     ok(f and f["trend"] == "Steady" and not f["avail"], f"Control, steady 18s: Steady, no availability tag: {f}")
+
+    # ---------- Hot lately ranks completed games: an injury exit never drops a player off it ----------
+    hot = [re.sub(r"\s+", " ", x.inner_text()) for x in pg.locator(".mt-hotc li").all()]
+    ok(hot and NAME["hot_short"] in hot[0] and "25.0" in hot[0], f"Hot lately, 25s then a 2-point injury exit: still first, at 25.0 from his completed games: {hot}")
+
+    ok(not any(NAME["one_game"] in x or NAME["no_healthy"] in x for x in hot), f"Hot lately leaves out players with under two completed games this season: {hot}")
 
     # ---------- Recent form on the Waiver Wire (free agent cut short last week) ----------
     pg.click("#tab-league"); pg.wait_for_timeout(1200)
