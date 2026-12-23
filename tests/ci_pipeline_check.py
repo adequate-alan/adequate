@@ -279,6 +279,18 @@ cm = next(st for st in jobs["refresh"]["steps"] if st.get("name") == "Commit ref
 ok(cm["run"].index("weekly_due.py") < cm["run"].index("git commit") and "origin/main:data/projections.json" in cm["run"] and "skip=true" in cm["run"]
    and "catch-up" in cm["run"] and "Recovery" in cm["run"],
    "A catch-up re-checks main just before committing and commits nothing if a weekly refresh landed meanwhile; recovery is reported")
+# the commit step's own `git add` lines, run in a scratch repository: nested shadow files (a new season's too) are saved
+with tempfile.TemporaryDirectory() as g:
+    adds = [l.strip() for l in cm["run"].splitlines() if "git add " in l]
+    nested = [f"data/projections/{y}/shadow/{f}" for y in (2026, 2027) for f in ("wk17.json", "results.json", "archive/index.json", "archive/wk17.2026-12-29T1500Z.json")]
+    paths = nested + sorted({q for l in adds for q in re.findall(r"(?:data|index)[\w./-]*\.(?:json|html)", l.split("git add ")[1])})
+    for q in paths: os.makedirs(os.path.dirname(os.path.join(g, q)) or g, exist_ok=True); open(os.path.join(g, q), "w").write("{}")
+    shutil.copy(os.path.join(ROOT, ".gitignore"), g)
+    subprocess.run(["bash", "-e", "-c", "git init -q .\n" + "\n".join(adds)], cwd=g, check=True)
+    staged = subprocess.run(["git", "diff", "--cached", "--name-only"], cwd=g, capture_output=True, text=True).stdout.split()
+    wk_run = next(st["run"] for st in jobs["refresh"]["steps"] if "project_players.py" in str(st.get("run")))
+    ok(set(nested) <= set(staged) and wk_run.index("snapshot_projections.py") < wk_run.index("shadow_forecasts.py") and "::warning title=Shadow forecasts" in wk_run,
+       f"The weekly refresh stores the shadow forecasts and its commit saves the nested files, archives and results, 2027's too ({len(nested)} staged)")
 fr = jobs.get("freshness", {})
 ok(fr.get("permissions") == {"contents": "read"} and "pipeline/data_freshness.py --online --github" in str(fr.get("steps"))
    and evaluate(fr.get("if", "False"), {"result": {"refresh": "skipped"}, "outputs": {}, "event": "schedule", "schedule": NIGHTLY})

@@ -126,6 +126,22 @@ ok(d3["market"]["state"] == "waiting" and "HTTP 503" in d3["market"]["detail"] a
    "D. Our runs ran but FantasyCalc failed = waiting (named), overdue once the values are 48 h old")
 ok(d5["market"]["state"] == "current" and "failed" in d5["market"]["detail"], "D. One failed sync after a good one stays current, with the failure noted")
 
+# S. shadow forecasts (Dec 23): stored before the week's first kickoff, and the season rollover done by September
+def shadow_root(season, week, kick, made=None):
+    st = {"season": season, "through_week": week - 1, "updated": "2026-12-29T15:00Z", "players": {}, "schedule": {"NYJ": [[week, "LV", 1, kick, None, None, "20:15", 0, 0, None, None]]}}
+    d = root(st, name="s")
+    if made:
+        f = os.path.join(d, f"data/projections/{season}/shadow"); os.makedirs(f); json.dump({"made": made}, open(os.path.join(f, f"wk{week:02d}.json"), "w"))
+    return d
+sh = lambda d, now: run(d, now)["shadow"]["state"]
+s0 = shadow_root(2026, 17, "2026-12-31")   # Thursday 8:15 PM ET = Friday Jan 1 01:15 UTC
+got = [sh(s0, t) for t in ("2026-12-28T12:00", "2026-12-29T18:00", "2026-12-31T01:00", "2027-01-01T06:00", "2027-01-08T00:00")]
+ok(got == ["off", "pending", "overdue", "behind", "off"], f"S. Shadow forecast missing: pending after Tuesday's refresh, overdue from Thursday 00:00 UTC while a manual run can still store it, a warning once the week kicked off {got}")
+ok(sh(shadow_root(2026, 17, "2026-12-31", "2026-12-29T15:20Z"), "2026-12-31T01:00") == "current" and sh(shadow_root(2026, 17, "2026-12-31", "2027-01-01T02:00Z"), "2027-01-01T06:00") == "behind",
+   "S. Stored before kickoff = current; a file made after kickoff doesn't count")
+late27 = run(s0, "2027-09-02T12:00")["shadow"]
+ok(sh(s0, "2027-08-20T12:00") == "off" and late27["state"] == "overdue" and "rollover" in late27["detail"], f"S. A new NFL season without the rollover is overdue from September 1 ({late27['detail']})")
+
 # E. stats: Sunday Nov 1, 1 PM ET game NYJ-LV (kickoff 18:00 UTC: EST from Nov 1). Due: two runs after 06:00 UTC Mon
 # (08:30, 15:00) + 8 h = Mon 23:00 UTC
 thu = [("SEA", 8), ("LA", 8)]

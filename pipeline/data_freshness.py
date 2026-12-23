@@ -13,6 +13,8 @@ false alarms while a provider simply hasn't published yet:
   roles        data/roles.json, rewritten by every stats run
   depth        data/depth_charts.json, rewritten by every stats run
   market       data/market/redraft.json: the last successful FantasyCalc sync (market-only and stats runs)
+  shadow       data/projections/<season>/shadow/wk<N>.json: the coming week's candidate forecast is stored before its first
+               kickoff, and the season rollover is done once a new NFL season starts (from September 1)
 
 The run times come from the workflow's own cron lines, so a schedule change needs no edit here. GitHub starts
 scheduled runs late (Nov 1: the 00:20 market run started 06:25), so each run gets GRACE to have finished, and one
@@ -274,6 +276,34 @@ def check_projections(path, now):
                                                                "overdue": "was missed: run the workflow manually with stats_only off"}[st])
 
 
+SHADOW_FROM = (2026, 17)   # the first week the scheduled job stores a shadow forecast for
+
+
+def check_shadow(root, stats, now):
+    """Overdue while something can still be done: before kickoff once the weekly refresh is past its deadline, or while a
+    new season has started without the rollover. A week that kicked off without a forecast is lost: a warning only."""
+    src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "project_players.py"), encoding="utf-8").read()
+    season, have = int(re.search(r"^SEASON = (\d+)", src, re.M).group(1)), stats.get("season")
+    nfl = now.astimezone(ET); nfl = nfl.year if nfl.month >= 9 else nfl.year - 1
+    if nfl > season or have != season:
+        return result("shadow", "overdue", None, f"season rollover not finished: it is the {nfl} NFL season, projections run on {season} and the newest stats file is {have}")
+    first = {}
+    for rows in stats.get("schedule", {}).values():
+        for r in rows:
+            if r[3]: k = kickoff(r[3], r[6]); first[r[0]] = min(first.get(r[0], k), k)
+    for week in sorted(w for w in first if 2 <= w <= 17 and (season, w) >= SHADOW_FROM):
+        kick, d = first[week], load(os.path.join(root, f"data/projections/{season}/shadow/wk{week:02d}.json"))
+        if now >= kick + dt.timedelta(days=5): continue
+        opens = weekly_due.week_start(kick)   # that week's Tuesday refresh
+        if now < opens: break
+        made = ts(d.get("made"))
+        if made and made < kick: return result("shadow", "current", made, f"Week {week} stored before its first kickoff")
+        if now >= kick: return result("shadow", "behind", None, f"Week {week} kicked off without a stored shadow forecast; it can't be made up")
+        state = "overdue" if now >= opens + weekly_due.WINDOW else "pending"
+        return result("shadow", state, None, f"no shadow forecast for Week {week} yet (first kickoff {fmt(kick)})" + ("; see the last weekly refresh's log and run it manually with stats_only off" if state == "overdue" else ""))
+    return result("shadow", "off", None, "no shadow forecast due")
+
+
 def load(path):
     try: return json.load(open(path, encoding="utf-8"))
     except (OSError, ValueError): return {}
@@ -294,6 +324,7 @@ def check_all(root, now, upstream, workflow=None):
         check_rewritten("roles", "data/roles.json", roles.get("updated"), now, sched, "stats"),
         check_rewritten("depth charts", "data/depth_charts.json", depth.get("updated"), now, sched, "stats"),
         check_market(load(os.path.join(root, "data/market/redraft.json")), now, sched),
+        check_shadow(root, stats, now),
     ]
 
 
