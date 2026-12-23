@@ -150,6 +150,13 @@ with tempfile.TemporaryDirectory() as d:
     ok(len(o["f"]["b1"]) == 14 and o["f"]["b1"][11:] == [1.04, 0.98, 7], "f ends with the next game's market factor, matchup factor and week")
     ok(list(o["line4"]) == ["h7"] and o["line4"]["h7"]["rec_tgt"] == 9.5, "line4 only for the player with a role change")
 
+# ---------------------------------------------------------------- Rams team code: LA in nflverse's games.csv, LAR in the stats
+gm = pd.DataFrame([dict(season=2026, game_type="REG", week=w, home_team="LA" if w % 2 else "SEA", away_team="SEA" if w % 2 else "LA", home_score=24, away_score=20,
+                        spread_line=3.0, total_line=30.0 if w == 7 else 46.0) for w in range(1, 9)])
+past, fut = m.team_env(gm, 2026, 6, True)
+ok("LAR" in fut and "LA" not in fut and (1, "LAR") in past and fut["LAR"][0][1] == "SEA" and fut["SEA"][0][1] == "LAR",
+   "The Rams' games reach the model under the stats files' code, so they and their opponents get a market and matchup factor")
+
 idx = os.path.join(ROOT, "index.html")
 h0 = hashlib.sha256(open(idx, "rb").read()).hexdigest()
 _ = run(m.PARAMS)

@@ -33,6 +33,7 @@ import team_ratings as tr
 HERE = os.path.dirname(os.path.abspath(__file__))
 POS = ["QB", "RB", "WR", "TE"]
 LAST_WEEK = 17
+TEAM_FIX = {"LA": "LAR"}   # nflverse's games.csv says LA for the Rams; the stats files say LAR
 NEXT_N = 4
 OPPS = ["pass_att", "rush_att", "rec_tgt", "rz_rush", "rz_tgt"]
 STATS = ["pass_att", "pass_cmp", "pass_sack", "pass_yd", "pass_td", "pass_int", "rush_att", "rush_yd", "rush_td", "rec_tgt", "rec", "rec_yd", "rec_td",
@@ -186,6 +187,7 @@ def league_rates(frames):
 
 def team_env(games, season, cutoff, use_future_lines):
     g = games[(games.season == season) & (games.game_type == "REG")].copy()
+    g[["home_team", "away_team"]] = g[["home_team", "away_team"]].replace(TEAM_FIX)
     g["played"] = g.week <= cutoff
     ratings = tr.fit_ratings(tr.implied_rows(g[g.played]))
     if not use_future_lines:
