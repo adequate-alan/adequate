@@ -13,6 +13,9 @@ project files). No browser: synthetic seasons and files, plus a projection run t
      kickoff and never after; each record keeps the old weekly (n1_legacy) and Next 4 (n4_legacy) baselines.
   E. data/projections.json (merge_projections.write_json): board players under the board's Sleeper ID, every other
      projected player too; `f` carries the next game's market, matchup and week; `line4` only after a role change.
+  F. Shadow forecasts (shadow_forecasts.py): stored under the same pregame rules; nothing after the cutoff changes them;
+     the live forecasts and projections.json aren't written; outcomes are archived once final, with quarterback relief
+     games and short windows left out, missed games counted 0 in the availability forecast, and late forecasts refused.
 
     python3 tests/projection_check.py
 """
@@ -21,7 +24,7 @@ import numpy as np, pandas as pd
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "pipeline"))
-import ros_model as m, roles, snapshot_projections as snapmod, merge_projections as mp
+import ros_model as m, roles, snapshot_projections as snapmod, merge_projections as mp, shadow_forecasts as shadow
 
 failures = []
 def ok(cond, msg):
@@ -149,6 +152,56 @@ with tempfile.TemporaryDirectory() as d:
     ok(missing == ["TE Nobody Projected"], "Board players without a projection are still reported")
     ok(len(o["f"]["b1"]) == 14 and o["f"]["b1"][11:] == [1.04, 0.98, 7], "f ends with the next game's market factor, matchup factor and week")
     ok(list(o["line4"]) == ["h7"] and o["line4"]["h7"]["rec_tgt"] == 9.5, "line4 only for the player with a role change")
+
+# ---------------------------------------------------------------- F. shadow forecasts
+def shadow_season(year, through, qb_relief_week=None, absent=None):
+    """Two teams playing each other every week, 12 players each; `absent` = (player, first week he misses)."""
+    pl = {}
+    for tm, op in (("AAA", "BBB"), ("BBB", "AAA")):
+        for i in range(12):
+            pos = ("QB", "RB", "RB", "RB", "WR", "WR", "WR", "WR", "WR", "TE", "TE", "TE")[i]; sid = f"{tm}{i}"; gs = []
+            for w in range(1, through + 1):
+                if absent and absent[0] == sid and w >= absent[1]: continue
+                g = qb_game(w, 0.2 if qb_relief_week == w else 1.0) if pos == "QB" else wr_game(w, 3 + i % 5 + w % 3, 0.4 + 0.05 * (i % 8))
+                if pos == "RB": g = g | dict(rush_att=12 + w % 4, rush_yd=52, rz_rush=2)
+                gs.append(g | dict(tm=tm, opp=op))
+            pl[sid] = (pos, gs)
+    s = season(year, pl, through); day = datetime.date(year, 9, 10)
+    s["schedule_cols"] = ["w", "opp", "home", "date", "pf", "pa", "time"]
+    s["schedule"] = {tm: [[w, op, int(tm == "AAA"), str(day + datetime.timedelta(7 * (w - 1))), 24 if w <= through else None, 20 if w <= through else None, "13:00"]
+                          for w in range(1, 19)] for tm, op in (("AAA", "BBB"), ("BBB", "AAA"))}
+    return s
+
+with tempfile.TemporaryDirectory() as d:
+    out, sp = os.path.join(d, "out"), os.path.join(d, "2026.json"); wk = lambda n: os.path.join(out, "2026", "shadow", f"wk{n:02d}.json")
+    for y in (2024, 2025): json.dump(shadow_season(y, 17), open(os.path.join(d, f"{y}.json"), "w"))
+    gp = os.path.join(d, "games.csv")
+    pd.DataFrame([dict(season=2026, game_type="REG", week=w, home_team="AAA", away_team="BBB", home_score=24, away_score=20, spread_line=3.0, total_line=44.0) for w in range(1, 19)]).to_csv(gp, index=False)
+    at = lambda *a: datetime.datetime(2026, *a, tzinfo=UTC)
+    write = lambda s: json.dump(s, open(sp, "w"))
+    s8 = shadow_season(2026, 8); unfinished = json.loads(json.dumps(s8)); unfinished["schedule"]["AAA"][7][4] = None
+    write(unfinished); shadow.store(gp, sp, out, now=at(11, 3, 15)); ok(not os.path.exists(wk(9)), "Shadow: nothing stored while a game of the last week is unplayed")
+    write(s8); shadow.store(gp, sp, out, now=at(11, 3, 15)); r = json.load(open(wk(9)))
+    ok(r["made"] < r["kickoff"] == "2026-11-05T18:00Z" and r["model"] == shadow.model()["name"] and len(r["players"]) == 24, "Shadow: Week 9 stored with its time, first kickoff and model name")
+    p = r["players"]["AAA4"]
+    ok(set(p["weekly"]) == {"live", "blend", "shared", "half"} and abs(p["ros"]["half"] - (p["ros"]["live"] + p["ros"]["shared"]) / 2) < 0.011 and p["avail"]["live"] < p["ros"]["live"],
+       "Shadow: live, blend, candidate and their average for every horizon; availability sits below the healthy forecast")
+    sc = m.scoring(); st25, st24 = (json.load(open(os.path.join(d, f"{y}.json"))) for y in (2025, 2024)); lv = m.project(s8, pd.read_csv(gp), 8, prior_stats=st25,
+        rates=m.league_rates([m.frame(st24, sc), m.frame(st25, sc)]), use_future_lines=True, sc=sc, kw=m.prior_weights(m.frame(st24, sc), m.frame(st25, sc))).set_index("sleeper_id")
+    ok(all(abs(q["weekly"]["live"] - lv.n1_ppg[s]) < 0.006 and abs(q["ros"]["live"] - lv.proj_ppg[s]) < 0.006 for s, q in r["players"].items()), "Shadow: the live side is exactly the model that feeds the site")
+    leak = shadow_season(2026, 12); leak["through_week"] = 8
+    x1, x2 = (shadow.inputs(s, st25, st24, pd.read_csv(gp)) for s in (s8, leak))
+    ok(all(np.allclose(shadow.forecast(x1, t, shadow.model())[2], shadow.forecast(x2, t, shadow.model())[2]) for t in shadow.FORECAST), "Shadow: games after the cutoff change no forecast")
+    before = open(wk(9)).read(); shadow.store(gp, sp, out, now=at(11, 5, 19)); ok(open(wk(9)).read() == before, "Shadow: from the first kickoff on, a stored week is never rewritten")
+    late = json.loads(before); late.update(week=10, made="2026-11-13T00:00Z", kickoff="2026-11-12T18:00Z"); json.dump(late, open(wk(10), "w"))
+    write(shadow_season(2026, 12, qb_relief_week=9, absent=("AAA4", 11))); shadow.score(sp, out); res = json.load(open(os.path.join(out, "2026", "shadow", "results.json")))
+    ok(list(res["outcomes"]) == ["9"] and set(res["outcomes"]["9"]) == {"weekly", "next4"}, "Shadow: a forecast made after kickoff is never scored; ROS and availability wait for Week 17")
+    ok("AAA0" not in res["outcomes"]["9"]["weekly"] and res["outcomes"]["9"]["next4"]["AAA0"][1] == 3 and "AAA4" not in res["outcomes"]["9"]["next4"],
+       "Shadow: a quarterback's relief game isn't a start, and two games are too few for Next 4")
+    fin = shadow_season(2026, 17, absent=("AAA4", 11)); write(fin); shadow.score(sp, out); res = json.load(open(os.path.join(out, "2026", "shadow", "results.json")))
+    fr = m.frame(fin, sc); pts = fr[(fr.id == "AAA4") & (fr.week >= 9)].pts.sum()
+    ok(res["outcomes"]["9"]["avail"]["AAA4"] == [round(float(pts / 9), 2), 9] and "AAA4" not in res["outcomes"]["9"]["ros"], "Shadow: missed games count 0 in the availability result and never in the healthy one")
+    ok(sorted(os.listdir(os.path.join(out, "2026"))) == ["shadow"], "Shadow: the live forecast files are never written")
 
 idx = os.path.join(ROOT, "index.html")
 h0 = hashlib.sha256(open(idx, "rb").read()).hexdigest()
