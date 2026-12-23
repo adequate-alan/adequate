@@ -1,8 +1,8 @@
 """Shadow forecasts: a candidate projection model, stored before the games and scored after them beside the live one.
 Nothing on the site reads them, and they never change projections.json, RANKINGS_CSV or the live forecasts.
 
-    python3 shadow_forecasts.py [games.csv] [../data/stats/2026.json] [../data/projections]          store the coming week
-    python3 shadow_forecasts.py --score [../data/stats/2026.json] [../data/projections]              score what is final
+    python3 shadow_forecasts.py [games.csv]     store the coming week
+    python3 shadow_forecasts.py --score         score what is final
 
 The candidate ("shared-ridge-1", shadow_model.json) takes the live model's forecast and adds a small correction learned on
 2015-2025 from the player's usage, snaps, workload trend, last two seasons and team volume. It is one regression shared by
@@ -15,18 +15,30 @@ Four forecasts per player, each beside the live model's (`live`) and a plain ave
   avail   his points per remaining TEAM game: a missed game counts 0, so availability is part of the forecast
 `shared` is the candidate; `half` is the average of the candidate and the live forecast (weekly, next4, ros).
 
-Writes data/projections/<season>/shadow/wk<N>.json under the rules of snapshot_projections.py: only once every game of the
-last week is final, replaced by a later run until the week's first kickoff, never after it. `made` and `kickoff` prove the
-order. --score writes shadow/results.json: each player's outcome per stored week, plus RMSE (primary), MAE, bias (forecast
-minus actual) and rank correlation. next4 waits for its four weeks and ros / avail for the end of the season (Week 17).
+Files, all under data/projections/<season>/shadow/:
+  wk<N>.json     written only once every game of the last week is final and only before the week's first kickoff (the clock
+                 is read again at the moment of writing). `made` and `kickoff` prove the order.
+  archive/       a later run before kickoff replaces wk<N>.json only after copying it here byte for byte (index.json lists
+                 each copy with its SHA-256, time and baseline). Archived forecasts are never scored.
+  results.json   --score: each player's outcome per stored week, plus RMSE (primary), MAE, bias (forecast minus actual) and
+                 rank correlation. next4 waits for its four weeks and ros / avail for the end of the season (Week 17).
+
+Season: project_players.SEASON, the constant the live projections roll over with (docs/claude/08-scheduled-jobs.md, Season
+rollover). Nothing here names a year. The job stops with an error, and writes nothing, when that rollover is missing or half
+done: the calendar is in a later NFL season, a stats file is absent or holds another season, or the prior seasons don't
+follow. A new season writes to its own folder, so earlier forecasts, archives and results are never touched.
+
+Baseline: `live` is computed by the live model's own code in the same run, so the candidate always meets the current model.
+Each file records that model's name and a fingerprint of its code; results are kept apart by fingerprint. The job refuses to
+store when the live model has no schedule for a team that still has games: until Dec 23 that was the Rams (LA in games.csv,
+LAR in the stats). The Week 16 forecast made with that bug is in 2026/shadow/archive/ and is not scored.
 """
-import datetime, glob, json, os, sys
+import datetime, glob, hashlib, json, os, shutil, sys
 import numpy as np, pandas as pd
-import ros_model as m, team_ratings as tr
+import project_players as pp, ros_model as m, team_ratings as tr
 from snapshot_projections import week_state
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-STATS = os.path.join(HERE, "..", "data", "stats", "2026.json")
 OUT = os.path.join(HERE, "..", "data", "projections")
 POOL = {"QB": 32, "RB": 50, "WR": 70, "TE": 24}   # ranked by points per healthy game so far, never by what happens later
 VARIANTS = {"live": {}, "eff0": dict(EFF_W=0.), "now": dict(K_PRIOR=.5), "hl4": dict(HALF_LIFE=4.)}
@@ -35,6 +47,42 @@ MIN_GAMES = {"weekly": 1, "next4": 3, "ros": 4, "avail": 0}
 
 def model():
     return json.load(open(os.path.join(HERE, "shadow_model.json")))
+
+def fail(why):
+    """Fail closed: nothing is written, and the weekly job turns the exit code into a warning on the run."""
+    sys.exit(f"SHADOW FORECASTS STOPPED: {why}")
+
+def baseline():
+    """The live model this run compares with: its name and a fingerprint of the code and scoring behind its numbers."""
+    h = hashlib.sha256(json.dumps(m.scoring(), sort_keys=True).encode())
+    for f in ("ros_model.py", "team_ratings.py"): h.update(open(os.path.join(HERE, f), "rb").read())
+    return dict(name="ros-v4", code=h.hexdigest()[:12])
+
+def nfl_season(now):
+    """The NFL season a date belongs to: September starts a new one."""
+    return now.year if now.month >= 9 else now.year - 1
+
+def load_season(now, stats_dir=None):
+    """(this season's stats, last season's, the one before), or stop when the season rollover is missing or half done."""
+    y = pp.SEASON
+    if nfl_season(now) > y: fail(f"it is the {nfl_season(now)} NFL season but project_players.SEASON is still {y}; do the season rollover (docs/claude/08-scheduled-jobs.md)")
+    if pp.HIST_SEASONS[-2:] != [y - 2, y - 1]: fail(f"project_players.HIST_SEASONS is {pp.HIST_SEASONS}, not the two seasons before {y}")
+    out = []
+    for s in (y, y - 1, y - 2):
+        path = os.path.join(stats_dir, f"{s}.json") if stats_dir else pp.stats_path(s)
+        if not os.path.exists(path): fail(f"{os.path.basename(path)} is missing from data/stats")
+        d = m.load_stats(path)
+        if d.get("season") != s: fail(f"data/stats/{s}.json holds season {d.get('season')}")
+        if s != y and d["through_week"] < m.LAST_WEEK: fail(f"data/stats/{s}.json stops at week {d['through_week']}; a prior season must be complete")
+        out.append(d)
+    return out
+
+def check_baseline(groups, stats, week):
+    """Stop when the live model is missing scheduled games for a team (a team code that doesn't match between files)."""
+    want, got = team_games(stats, week, m.LAST_WEEK), {}
+    for g in groups: got[g["team"]] = max(got.get(g["team"], 0), len(g["fut_imp"]))
+    bad = sorted(t for t, n in got.items() if n < want.get(t, 0))
+    if bad: fail(f"the live model finds no market or matchup data for some games of {', '.join(bad)}, so its forecast isn't a fair baseline")
 
 def starts(d):
     """Healthy games: not cut short by injury and, for a quarterback, not a relief appearance."""
@@ -50,6 +98,7 @@ def inputs(stats, prior, prior2, games):
     c, sc = stats["through_week"], m.scoring()
     fp, fp2 = m.frame(prior, sc), m.frame(prior2, sc)
     ctx = m.prepare(stats, games, c, prior_stats=prior, rates=m.league_rates([fp2, fp]), use_future_lines=True, sc=sc, kw=m.prior_weights(fp2, fp))
+    check_baseline(ctx["groups"], stats, c + 1)
     o = {k: m.project_from(ctx, dict(m.PARAMS, **v)).set_index("sleeper_id") for k, v in VARIANTS.items()}
     x = o["live"][["pos", "team", "games", "moved", "env1", "sched1", "sched"]].copy()
     for k in VARIANTS:
@@ -103,15 +152,34 @@ def forecast(x, task, mdl):
     z = (f - np.array([t["mean"][p] for p in x.pos])) / np.array([t["sd"][p] for p in x.pos])
     return live, blend, live + z.clip(-4, 4).to_numpy() @ np.array(t["coef"]) + x.pos.map(t["offset"])
 
-def store(games_path=tr.GAMES_URL, stats_path=STATS, out_dir=OUT, now=None):
-    stats = m.load_stats(stats_path); season, week = stats["season"], stats["through_week"] + 1
-    now = now or datetime.datetime.now(datetime.timezone.utc)
+def archive(path, why):
+    """Copy a stored forecast, byte for byte, to archive/ before it is replaced; index.json says what it was."""
+    raw = open(path, "rb").read(); d = json.loads(raw); folder = os.path.join(os.path.dirname(path), "archive"); os.makedirs(folder, exist_ok=True)
+    name = f"wk{d['week']:02d}.{d['made'].replace(':', '')}.json"; dest = os.path.join(folder, name); ix = os.path.join(folder, "index.json")
+    if os.path.exists(dest):
+        if open(dest, "rb").read() == raw: return
+        fail(f"{name} is already archived with different content")
+    shutil.copyfile(path, dest)
+    rows = json.load(open(ix)) if os.path.exists(ix) else []
+    rows.append(dict(file=name, sha256=hashlib.sha256(raw).hexdigest(), week=d["week"], made=d["made"], kickoff=d["kickoff"], model=d["model"], baseline=d["baseline"], scored=False, why=why))
+    write(ix, rows, indent=1)
+
+def write(path, data, **kw):
+    """All or nothing: a run that dies half way leaves the old file."""
+    with open(path + ".tmp", "w") as f: json.dump(data, f, **(kw or dict(separators=(",", ":")))); f.write("\n")
+    os.replace(path + ".tmp", path)
+
+def store(games_path=tr.GAMES_URL, out_dir=OUT, stats_dir=None, clock=lambda: datetime.datetime.now(datetime.timezone.utc)):
+    stats, prior, prior2 = load_season(clock(), stats_dir); season, week = stats["season"], stats["through_week"] + 1
+    if week < 2: print("no game has been played yet; the first shadow forecast is for Week 2"); return
     if week > m.LAST_WEEK: print("the fantasy season is over; no shadow forecast"); return
     if not week_state(stats, week - 1)[0]: print(f"Week {week - 1} still has games to play; no shadow forecast stored"); return
     kick = week_state(stats, week)[1]
-    if kick is None or now >= kick: print(f"Week {week} has started (or has no kickoff time); no shadow forecast stored"); return
-    d = os.path.dirname(stats_path); mdl = model()
-    x = inputs(stats, *(m.load_stats(os.path.join(d, f"{season - i}.json")) for i in (1, 2)), pd.read_csv(games_path))
+    if kick is None: fail(f"the {season} schedule has no kickoff times for Week {week}")
+    late = f"Week {week} has started; its shadow forecast is left as it was"
+    if clock() >= kick: print(late); return
+    mdl, base = model(), baseline()
+    x = inputs(stats, prior, prior2, pd.read_csv(games_path))
     recs = {s: dict(pos=r.pos, team=r.team) for s, r in x.iterrows()}
     for task in FORECAST:
         live, blend, shared = forecast(x, task, mdl)
@@ -120,9 +188,11 @@ def store(games_path=tr.GAMES_URL, stats_path=STATS, out_dir=OUT, now=None):
             if task != "avail": v["half"] = (live[s] + shared[s]) / 2
             recs[s][task] = {k: round(float(n), 2) for k, n in v.items()}
     fmt = "%Y-%m-%dT%H:%MZ"; folder = os.path.join(out_dir, str(season), "shadow"); os.makedirs(folder, exist_ok=True)
-    out = os.path.join(folder, f"wk{week:02d}.json")
-    json.dump(dict(season=season, week=week, made=now.strftime(fmt), kickoff=kick.strftime(fmt), model=mdl["name"], trained=mdl["trained"], scoring="base", players=recs), open(out, "w"), separators=(",", ":"))
-    print(f"stored {len(recs)} shadow forecasts for week {week} in {out} (first kickoff {kick})"); return out
+    out = os.path.join(folder, f"wk{week:02d}.json"); now = clock()
+    if now >= kick: print(late); return   # the download and the fit took it past kickoff
+    if os.path.exists(out): archive(out, "replaced by a later run before kickoff")
+    write(out, dict(season=season, week=week, made=now.strftime(fmt), kickoff=kick.strftime(fmt), model=mdl["name"], trained=mdl["trained"], baseline=base, scoring="base", players=recs))
+    print(f"stored {len(recs)} shadow forecasts for {season} week {week} in {out} (first kickoff {kick})"); return out
 
 def outcomes(stats, fr, week):
     """task -> {sleeper_id: (points, games)} for a forecast made before `week`; only tasks whose window is over."""
@@ -137,8 +207,8 @@ def outcomes(stats, fr, week):
         out["avail"] = {s: (v, None) for s, v in fr[(fr.week >= week) & (fr.week <= last)].groupby("id").pts.sum().items()}
     return out
 
-def score(stats_path=STATS, out_dir=OUT):
-    stats = m.load_stats(stats_path); fr = m.frame(stats, m.scoring()); folder = os.path.join(out_dir, str(stats["season"]), "shadow")
+def score(out_dir=OUT, stats_dir=None, clock=lambda: datetime.datetime.now(datetime.timezone.utc)):
+    stats = load_season(clock(), stats_dir)[0]; fr = m.frame(stats, m.scoring()); folder = os.path.join(out_dir, str(stats["season"]), "shadow")
     rows, kept = [], {}
     for fn in sorted(glob.glob(os.path.join(folder, "wk*.json"))):
         snap = json.load(open(fn)); wk = snap["week"]
@@ -153,25 +223,28 @@ def score(stats_path=STATS, out_dir=OUT):
                     y, n = res.get(s, (None, 0))
                     if n < MIN_GAMES[task]: continue
                 kept.setdefault(str(wk), {}).setdefault(task, {})[s] = [round(float(y), 2), n]
-                rows.append(dict(model=snap["model"], task=task, week=wk, pos=p["pos"], y=float(y), **p[task]))
+                rows.append(dict(model=snap["model"], baseline="{name}@{code}".format(**snap["baseline"]), task=task, week=wk, pos=p["pos"], y=float(y), **p[task]))
     if not rows: print("no shadow forecast has a final result yet"); return
     d = pd.DataFrame(rows); summary = []
     print("Shadow forecasts vs results (RMSE primary; MAE, bias and rank correlation are guardrails). Report only.")
-    for (name, task), s in d.groupby(["model", "task"], sort=False):
+    for (name, base, task), s in d.groupby(["model", "baseline", "task"], sort=False):   # never pooled across live-model versions
         for pos, q in [("all", s)] + list(s.groupby("pos")):
             for k in ("live", "blend", "shared", "half"):
                 if k not in q or q[k].isna().all(): continue
                 e = q[k] - q.y
                 rho = [w[k].rank().corr(w.y.rank()) for _, w in q.groupby(["week", "pos"]) if len(w) > 5]
-                r = dict(model=name, task=task, pos=pos, forecast=k, n=len(q), rmse=round(float((e ** 2).mean() ** .5), 3), mae=round(float(e.abs().mean()), 3),
+                r = dict(model=name, baseline=base, task=task, pos=pos, forecast=k, n=len(q), rmse=round(float((e ** 2).mean() ** .5), 3), mae=round(float(e.abs().mean()), 3),
                          bias=round(float(e.mean()), 3), rho=round(float(np.mean(rho)), 3) if rho else None)
                 summary.append(r)
-                if pos == "all": print(f"  {task:7s} {k:7s} RMSE {r['rmse']:.3f}  MAE {r['mae']:.3f}  bias {r['bias']:+.2f}  rho {r['rho']}  n {r['n']}  weeks {sorted(int(w) for w in q.week.unique())}")
+                if pos == "all": print(f"  {base} {task:7s} {k:7s} RMSE {r['rmse']:.3f}  MAE {r['mae']:.3f}  bias {r['bias']:+.2f}  rho {r['rho']}  n {r['n']}  weeks {sorted(int(w) for w in q.week.unique())}")
     out = os.path.join(folder, "results.json")
-    json.dump(dict(season=stats["season"], through_week=stats["through_week"], stats_updated=stats.get("updated"), summary=summary, outcomes=kept), open(out, "w"), separators=(",", ":"))
+    old = json.load(open(out))["outcomes"] if os.path.exists(out) else {}
+    gone = [f"week {w} {t}" for w, v in old.items() for t in v if t not in kept.get(w, {})]
+    if gone: fail(f"results already archived would be lost ({', '.join(gone)}); results.json left as it was")
+    write(out, dict(season=stats["season"], through_week=stats["through_week"], stats_updated=stats.get("updated"), summary=summary, outcomes=kept))
     return d
 
 if __name__ == "__main__":
     a = sys.argv[1:]
-    if a[:1] == ["--score"]: score(*a[1:])
+    if a[:1] == ["--score"]: score()
     else: store(*a)

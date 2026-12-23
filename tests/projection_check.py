@@ -16,15 +16,18 @@ project files). No browser: synthetic seasons and files, plus a projection run t
   F. Shadow forecasts (shadow_forecasts.py): stored under the same pregame rules; nothing after the cutoff changes them;
      the live forecasts and projections.json aren't written; outcomes are archived once final, with quarterback relief
      games and short windows left out, missed games counted 0 in the availability forecast, and late forecasts refused.
+     Every season constant rolls over together; a missing or half-done rollover stops the job with nothing written, and a
+     new season never touches the last one's files. A replaced forecast is archived byte for byte, the original Week 16
+     one is pinned, a live model that misses a team's games is refused, and results never mix live-model versions.
 
     python3 tests/projection_check.py
 """
-import csv, datetime, hashlib, json, os, sys, tempfile
+import csv, datetime, hashlib, json, os, re, sys, tempfile
 import numpy as np, pandas as pd
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "pipeline"))
-import ros_model as m, roles, snapshot_projections as snapmod, merge_projections as mp, shadow_forecasts as shadow
+import ros_model as m, roles, snapshot_projections as snapmod, merge_projections as mp, shadow_forecasts as shadow, project_players as pp, team_ratings as tr, eval_projections as evalmod
 
 failures = []
 def ok(cond, msg):
@@ -134,25 +137,6 @@ with tempfile.TemporaryDirectory() as d:
     snapmod.main(proj_file(d, ros=16.0), sp, out, now=datetime.datetime(2026, 10, 23, 1, tzinfo=UTC))
     ok(json.load(open(wk7))["players"]["w1"]["ros"] == 15.0, "From the first kickoff on, the stored forecast is never rewritten")
 
-# ---------------------------------------------------------------- E. data/projections.json
-with tempfile.TemporaryDirectory() as d:
-    site = os.path.join(d, "index.html")
-    open(site, "w").write("const RANKINGS_CSV = `\nplayer,pos,team,rank,pos_rank,tier,value,proj_ppg,games,proj_score,sleeper_id,source\n"
-                          "W One,WR,AAA,1,WR1,1,5000,,,,b1,manual\nNobody Projected,TE,BBB,2,TE1,1,4000,,,,b2,manual\n`;\n")
-    pp = proj_file(d)
-    df = pd.read_csv(pp, dtype={"sleeper_id": str})
-    extra = df.iloc[0].copy(); extra["sleeper_id"], extra["player"], extra["pos"] = "q9", "Backup Quarterback", "QB"
-    hot = df.iloc[0].copy(); hot["sleeper_id"], hot["player"], hot["role_change"], hot["line4_json"] = "h7", "Hot Receiver", True, json.dumps({"rec_tgt": 9.5, "rec": 6.2})
-    pd.concat([df, extra.to_frame().T, hot.to_frame().T]).to_csv(pp, index=False)
-    js = os.path.join(d, "projections.json")
-    missing = mp.write_json(site, js, pp)
-    o = json.load(open(js))
-    ok("b1" in o["ppg"] and "w1" not in o["ppg"], "A board player matched by name is written under the board's Sleeper ID")
-    ok("q9" in o["ppg"] and "h7" in o["ppg"], "Projected players who aren't on the board are written too (a backup QB keeps his own line)")
-    ok(missing == ["TE Nobody Projected"], "Board players without a projection are still reported")
-    ok(len(o["f"]["b1"]) == 14 and o["f"]["b1"][11:] == [1.04, 0.98, 7], "f ends with the next game's market factor, matchup factor and week")
-    ok(list(o["line4"]) == ["h7"] and o["line4"]["h7"]["rec_tgt"] == 9.5, "line4 only for the player with a role change")
-
 # ---------------------------------------------------------------- F. shadow forecasts
 def shadow_season(year, through, qb_relief_week=None, absent=None):
     """Two teams playing each other every week, 12 players each; `absent` = (player, first week he misses)."""
@@ -172,17 +156,39 @@ def shadow_season(year, through, qb_relief_week=None, absent=None):
                           for w in range(1, 19)] for tm, op in (("AAA", "BBB"), ("BBB", "AAA"))}
     return s
 
+def tree(path):
+    return {os.path.relpath(os.path.join(b, f), path): hashlib.sha256(open(os.path.join(b, f), "rb").read()).hexdigest() for b, _, fs in os.walk(path) for f in fs}
+def stopped(fn, *a, **k):
+    """The error a refused run exits with, or None when it ran."""
+    try: fn(*a, **k)
+    except SystemExit as e: return str(e.code)
+def games_csv(d, year, home="AAA"):
+    p = os.path.join(d, f"games{year}{home}.csv")
+    pd.DataFrame([dict(season=year, game_type="REG", week=w, home_team=home, away_team="BBB", home_score=24, away_score=20, spread_line=3.0, total_line=44.0) for w in range(1, 19)]).to_csv(p, index=False); return p
+
+# the rollover is one change: every year the weekly job and the page run on agrees with project_players.SEASON
+Y = pp.SEASON; wf = open(os.path.join(ROOT, ".github/workflows/site.yml")).read()
+years = {int(y) for y in re.findall(r"build_(?:stats|opportunity|roles)\.py (\d{4})|data/stats/(\d{4})\.json|injuries_(\d{4})\.csv", wf) for y in y if y}
+defaults = {int(re.search(r"(\d{4})\.json", str(v)).group(1)) for f in (snapmod.main, evalmod.main) for v in f.__defaults__ if v and re.search(r"\d{4}\.json", str(v))}
+page = int(re.search(r"const STATS_SEASONS = \[(\d+)", open(os.path.join(ROOT, "index.html")).read()).group(1))
+ok(years == defaults == {Y} and tr.SEASON == page == Y and pp.HIST_SEASONS[-2:] == [Y - 2, Y - 1],
+   f"Season rollover: the workflow {years}, the scripts {defaults | {tr.SEASON}} and the page {page} all run on project_players.SEASON {Y}, with the two seasons before it as history")
+ok(not re.search(r"\b20[23]\d\b", "".join(l for l in open(os.path.join(ROOT, "pipeline/shadow_forecasts.py")).read().split('"""')[2::2])), "Shadow: its code names no year of its own")
+
 with tempfile.TemporaryDirectory() as d:
-    out, sp = os.path.join(d, "out"), os.path.join(d, "2026.json"); wk = lambda n: os.path.join(out, "2026", "shadow", f"wk{n:02d}.json")
+    out, sp = os.path.join(d, "out"), os.path.join(d, "2026.json"); fold = lambda y=2026: os.path.join(out, str(y), "shadow"); wk = lambda n, y=2026: os.path.join(fold(y), f"wk{n:02d}.json")
     for y in (2024, 2025): json.dump(shadow_season(y, 17), open(os.path.join(d, f"{y}.json"), "w"))
-    gp = os.path.join(d, "games.csv")
-    pd.DataFrame([dict(season=2026, game_type="REG", week=w, home_team="AAA", away_team="BBB", home_score=24, away_score=20, spread_line=3.0, total_line=44.0) for w in range(1, 19)]).to_csv(gp, index=False)
-    at = lambda *a: datetime.datetime(2026, *a, tzinfo=UTC)
-    write = lambda s: json.dump(s, open(sp, "w"))
+    gp = games_csv(d, 2026); at = lambda *a, y=2026: datetime.datetime(y, *a, tzinfo=UTC)
+    write = lambda s: json.dump(s, open(os.path.join(d, f"{s['season']}.json"), "w"))
+    keep = pp.SEASON, pp.HIST_SEASONS; pp.SEASON, pp.HIST_SEASONS = 2026, [2024, 2025]
+    store = lambda now, games=gp: shadow.store(games, out, d, clock=now if callable(now) else lambda: now)
+    score = lambda now=at(12, 1): shadow.score(out, d, clock=lambda: now)
+    results = lambda: json.load(open(os.path.join(fold(), "results.json")))
     s8 = shadow_season(2026, 8); unfinished = json.loads(json.dumps(s8)); unfinished["schedule"]["AAA"][7][4] = None
-    write(unfinished); shadow.store(gp, sp, out, now=at(11, 3, 15)); ok(not os.path.exists(wk(9)), "Shadow: nothing stored while a game of the last week is unplayed")
-    write(s8); shadow.store(gp, sp, out, now=at(11, 3, 15)); r = json.load(open(wk(9)))
-    ok(r["made"] < r["kickoff"] == "2026-11-05T18:00Z" and r["model"] == shadow.model()["name"] and len(r["players"]) == 24, "Shadow: Week 9 stored with its time, first kickoff and model name")
+    write(unfinished); store(at(11, 3, 15)); ok(not os.path.exists(wk(9)), "Shadow: nothing stored while a game of the last week is unplayed")
+    write(s8); store(at(11, 3, 15)); r = json.load(open(wk(9)))
+    ok(r["made"] < r["kickoff"] == "2026-11-05T18:00Z" and r["model"] == shadow.model()["name"] and r["baseline"] == shadow.baseline() and len(r["players"]) == 24,
+       "Shadow: Week 9 stored with its time, first kickoff, candidate name and live-model fingerprint")
     p = r["players"]["AAA4"]
     ok(set(p["weekly"]) == {"live", "blend", "shared", "half"} and abs(p["ros"]["half"] - (p["ros"]["live"] + p["ros"]["shared"]) / 2) < 0.011 and p["avail"]["live"] < p["ros"]["live"],
        "Shadow: live, blend, candidate and their average for every horizon; availability sits below the healthy forecast")
@@ -192,16 +198,66 @@ with tempfile.TemporaryDirectory() as d:
     leak = shadow_season(2026, 12); leak["through_week"] = 8
     x1, x2 = (shadow.inputs(s, st25, st24, pd.read_csv(gp)) for s in (s8, leak))
     ok(all(np.allclose(shadow.forecast(x1, t, shadow.model())[2], shadow.forecast(x2, t, shadow.model())[2]) for t in shadow.FORECAST), "Shadow: games after the cutoff change no forecast")
-    before = open(wk(9)).read(); shadow.store(gp, sp, out, now=at(11, 5, 19)); ok(open(wk(9)).read() == before, "Shadow: from the first kickoff on, a stored week is never rewritten")
-    late = json.loads(before); late.update(week=10, made="2026-11-13T00:00Z", kickoff="2026-11-12T18:00Z"); json.dump(late, open(wk(10), "w"))
-    write(shadow_season(2026, 12, qb_relief_week=9, absent=("AAA4", 11))); shadow.score(sp, out); res = json.load(open(os.path.join(out, "2026", "shadow", "results.json")))
+
+    # replaced before kickoff: the old bytes stay in archive/; late, slow and missed runs change nothing
+    first = open(wk(9), "rb").read(); store(at(11, 4, 15)); ix = json.load(open(os.path.join(fold(), "archive", "index.json")))
+    ok(json.load(open(wk(9)))["made"] == "2026-11-04T15:00Z" and open(os.path.join(fold(), "archive", ix[0]["file"]), "rb").read() == first and ix[0]["sha256"] == hashlib.sha256(first).hexdigest() and not ix[0]["scored"],
+       "Shadow: a later run before kickoff replaces the forecast and archives the old one byte for byte")
+    before = tree(out); store(at(11, 5, 18)); store(at(11, 6, 3)); ok(tree(out) == before, "Shadow: from the first kickoff on, a late run changes no file")
+    ticks = iter([at(11, 5, 17, 59), at(11, 5, 17, 59), at(11, 5, 18, 1)]); store(lambda: next(ticks)); ok(tree(out) == before, "Shadow: a run that starts before kickoff and finishes after it writes nothing")
+    write(shadow_season(2026, 9)); store(at(11, 13, 3)); ok(tree(out) == before, "Shadow: a week whose job was missed is never filled in after its kickoff")
+    write(s8); e = stopped(store, at(11, 3, 15), games_csv(d, 2026, "AAX")); ok(e and "AAA" in e and tree(out) == before, "Shadow: a team code the live model can't match (the Rams bug) stops the job instead of storing an unfair baseline")
+
+    late = json.loads(first); late.update(week=10, made="2026-11-13T00:00Z", kickoff="2026-11-12T18:00Z"); json.dump(late, open(wk(10), "w"))
+    write(shadow_season(2026, 12, qb_relief_week=9, absent=("AAA4", 11))); score(); res = results()
     ok(list(res["outcomes"]) == ["9"] and set(res["outcomes"]["9"]) == {"weekly", "next4"}, "Shadow: a forecast made after kickoff is never scored; ROS and availability wait for Week 17")
     ok("AAA0" not in res["outcomes"]["9"]["weekly"] and res["outcomes"]["9"]["next4"]["AAA0"][1] == 3 and "AAA4" not in res["outcomes"]["9"]["next4"],
        "Shadow: a quarterback's relief game isn't a start, and two games are too few for Next 4")
-    fin = shadow_season(2026, 17, absent=("AAA4", 11)); write(fin); shadow.score(sp, out); res = json.load(open(os.path.join(out, "2026", "shadow", "results.json")))
+    other = json.loads(open(wk(9)).read()); other.update(week=8, made="2026-10-27T15:00Z", kickoff="2026-10-29T18:00Z", baseline=dict(name="ros-v4", code="older")); json.dump(other, open(wk(8), "w"))
+    score(); res = results(); ok({q["baseline"] for q in res["summary"]} == {"ros-v4@older", "ros-v4@" + shadow.baseline()["code"]} and all(q["n"] <= 24 for q in res["summary"]), "Shadow: results against different live-model versions are never pooled")
+    fin = shadow_season(2026, 17, absent=("AAA4", 11)); write(fin); score(at(1, 5, y=2027)); res = results()
     fr = m.frame(fin, sc); pts = fr[(fr.id == "AAA4") & (fr.week >= 9)].pts.sum()
     ok(res["outcomes"]["9"]["avail"]["AAA4"] == [round(float(pts / 9), 2), 9] and "AAA4" not in res["outcomes"]["9"]["ros"], "Shadow: missed games count 0 in the availability result and never in the healthy one")
     ok(sorted(os.listdir(os.path.join(out, "2026"))) == ["shadow"], "Shadow: the live forecast files are never written")
+    was = tree(out); os.rename(wk(8), wk(8) + ".gone"); e = stopped(score, at(1, 5, y=2027)); os.rename(wk(8) + ".gone", wk(8)); ok(e and "would be lost" in e and tree(out) == was, "Shadow: scoring stops rather than drop results it has archived")
+
+    # 2027: nothing runs until the rollover is complete, then the new season has its own folder
+    now27 = at(11, 2, 15, y=2027); g27 = games_csv(d, 2027)
+    errs = [stopped(store, now27, g27), stopped(score, now27)]
+    pp.SEASON = 2027; errs.append(stopped(store, now27, g27))                       # history not moved on
+    pp.HIST_SEASONS = [2025, 2026]; errs.append(stopped(store, now27, g27))         # no 2027 stats file
+    json.dump(shadow_season(2026, 8), open(os.path.join(d, "2027.json"), "w")); errs.append(stopped(store, now27, g27))   # last season's stats under the new name
+    write(shadow_season(2027, 8)); write(shadow_season(2026, 12)); errs.append(stopped(store, now27, g27))                # last season's file is incomplete
+    want = ["season rollover", "season rollover", "HIST_SEASONS", "2027.json is missing", "holds season 2026", "must be complete"]
+    ok(all(e and w in e for e, w in zip(errs, want)) and tree(out) == was, "2027 fails closed: no rollover, or a half-done one, stops the job by name with nothing written")
+    write(shadow_season(2026, 17)); store(now27, g27); r = json.load(open(wk(9, 2027))); got = tree(out)
+    ok(r["season"] == 2027 and r["made"] < r["kickoff"] and {k: v for k, v in got.items() if k.startswith("2026")} == was, "2027 after the rollover: stored in its own folder; every 2026 forecast, archive and result is untouched")
+    write(shadow_season(2027, 12)); score(at(12, 1, y=2027))
+    ok(json.load(open(os.path.join(fold(2027), "results.json")))["season"] == 2027 and {k: v for k, v in tree(out).items() if k.startswith("2026")} == was, "2027 results are scored on their own; the 2026 evaluation history stays byte for byte")
+    pp.SEASON, pp.HIST_SEASONS = keep
+
+arch = os.path.join(ROOT, "data/projections/2026/shadow/archive"); ix = json.load(open(os.path.join(arch, "index.json")))
+ok(ix[0]["sha256"] == "e345347509ef9bee1759302f7a1a855ccc00ed6d8b9d4844aafc2735077cfa29" and ix[0]["made"] == "2026-12-23T12:22Z" and not ix[0]["scored"]
+   and all(hashlib.sha256(open(os.path.join(arch, q["file"]), "rb").read()).hexdigest() == q["sha256"] for q in ix), "The original Week 16 shadow forecast is kept unchanged, with its time and live-model version, and is not scored")
+
+# ---------------------------------------------------------------- E. data/projections.json
+with tempfile.TemporaryDirectory() as d:
+    site = os.path.join(d, "index.html")
+    open(site, "w").write("const RANKINGS_CSV = `\nplayer,pos,team,rank,pos_rank,tier,value,proj_ppg,games,proj_score,sleeper_id,source\n"
+                          "W One,WR,AAA,1,WR1,1,5000,,,,b1,manual\nNobody Projected,TE,BBB,2,TE1,1,4000,,,,b2,manual\n`;\n")
+    pp = proj_file(d)
+    df = pd.read_csv(pp, dtype={"sleeper_id": str})
+    extra = df.iloc[0].copy(); extra["sleeper_id"], extra["player"], extra["pos"] = "q9", "Backup Quarterback", "QB"
+    hot = df.iloc[0].copy(); hot["sleeper_id"], hot["player"], hot["role_change"], hot["line4_json"] = "h7", "Hot Receiver", True, json.dumps({"rec_tgt": 9.5, "rec": 6.2})
+    pd.concat([df, extra.to_frame().T, hot.to_frame().T]).to_csv(pp, index=False)
+    js = os.path.join(d, "projections.json")
+    missing = mp.write_json(site, js, pp)
+    o = json.load(open(js))
+    ok("b1" in o["ppg"] and "w1" not in o["ppg"], "A board player matched by name is written under the board's Sleeper ID")
+    ok("q9" in o["ppg"] and "h7" in o["ppg"], "Projected players who aren't on the board are written too (a backup QB keeps his own line)")
+    ok(missing == ["TE Nobody Projected"], "Board players without a projection are still reported")
+    ok(len(o["f"]["b1"]) == 14 and o["f"]["b1"][11:] == [1.04, 0.98, 7], "f ends with the next game's market factor, matchup factor and week")
+    ok(list(o["line4"]) == ["h7"] and o["line4"]["h7"]["rec_tgt"] == 9.5, "line4 only for the player with a role change")
 
 idx = os.path.join(ROOT, "index.html")
 h0 = hashlib.sha256(open(idx, "rb").read()).hexdigest()

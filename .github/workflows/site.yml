@@ -166,8 +166,8 @@ jobs:
           C5=""; curl -sfL -o /tmp/injuries.csv https://github.com/nflverse/nflverse-data/releases/download/injuries/injuries_2026.csv && C5="--c5 /tmp/injuries.csv"
           { echo "### Projection accuracy (stored pregame forecasts)"; echo '```'; python eval_projections.py ../data/stats/2026.json ../data/projections $C5; echo '```'; } >> "$GITHUB_STEP_SUMMARY" || echo "Projection accuracy report not produced"
           # shadow forecasts (Dec 23): a candidate model stored before the games and scored after them. Nothing on the site
-          # reads them; a failure never blocks the refresh.
-          python shadow_forecasts.py || echo "Shadow forecasts not stored"
+          # reads them; a failure never blocks the refresh, it warns here and data_freshness.py fails its own job.
+          python shadow_forecasts.py || echo "::warning title=Shadow forecasts::Not stored; the step log says why"
           { echo "### Shadow forecasts (candidate model vs live)"; echo '```'; python shadow_forecasts.py --score; echo '```'; } >> "$GITHUB_STEP_SUMMARY" || echo "Shadow forecasts not scored"
           python build_opportunity.py 2026 || echo "Expected points not refreshed (kept the last file)"
           python build_market.py || echo "Market values not refreshed (kept the last file)"
