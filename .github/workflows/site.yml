@@ -56,6 +56,10 @@ on:
         description: "Only refresh player stats (game logs), not projections or ranking history"
         type: boolean
         default: false
+      pregame:
+        description: "Pregame refresh: depth charts, injuries and this week's roles only (started by pregame.yml before kickoffs)"
+        type: boolean
+        default: false
       full_ci:
         description: "Run full CI: the whole regression suite on this branch, no data refresh, no deploy"
         type: boolean
@@ -123,7 +127,7 @@ jobs:
           due=$(grep -c '^state=due$' "$GITHUB_OUTPUT" || true)
           cron="${{ github.event.schedule }}"
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            if [ "${{ inputs.stats_only }}" = "true" ]; then echo "stats=true" >> "$GITHUB_OUTPUT"; else echo "stats=false" >> "$GITHUB_OUTPUT"; fi
+            if [ "${{ inputs.pregame }}" = "true" ]; then echo "stats=pregame" >> "$GITHUB_OUTPUT"; elif [ "${{ inputs.stats_only }}" = "true" ]; then echo "stats=true" >> "$GITHUB_OUTPUT"; else echo "stats=false" >> "$GITHUB_OUTPUT"; fi
           elif [ "$due" -gt 0 ]; then
             echo "stats=false" >> "$GITHUB_OUTPUT"
             [ "$cron" = "0 14 * * 2" ] || echo "catchup=true" >> "$GITHUB_OUTPUT"
@@ -141,7 +145,19 @@ jobs:
           python build_opportunity.py 2026 || echo "Expected points not refreshed (kept the last file)"
           python build_depth_charts.py --board ../index.html || echo "Depth charts not refreshed (kept the last file)"
           python build_roles.py 2026 || echo "Roles not refreshed (kept the last file)"
+          python current_week.py 2026 || echo "::warning title=This week's roles::Not refreshed (kept the last file); the step log says why"
           python build_market.py || echo "Market values not refreshed (kept the last file)"
+
+      # Shortly before kickoff (pregame.yml): who is playing and who gets the work. A failure stops the run, so nothing
+      # half-refreshed is committed and the red run says the last pregame data is what the site still shows.
+      - name: Pregame refresh (depth charts, injuries, this week's roles)
+        if: steps.mode.outputs.stats == 'pregame'
+        working-directory: pipeline
+        run: |
+          pip install pandas numpy
+          python build_depth_charts.py --board ../index.html
+          python build_roles.py 2026
+          python current_week.py 2026
 
       - name: Refresh FantasyCalc market values only (every 8 hours)
         if: steps.mode.outputs.stats == 'market'
@@ -160,6 +176,7 @@ jobs:
           python merge_projections.py ../index.html
           python build_depth_charts.py --board ../index.html || echo "Depth charts not refreshed (kept the last file)"
           python build_roles.py 2026 || echo "Roles not refreshed (kept the last file)"
+          python current_week.py 2026 || echo "::warning title=This week's roles::Not refreshed (kept the last file); the step log says why"
           python snapshot_projections.py
           # projection accuracy (Oct 21 audit): stored pregame forecasts vs results, RMSE first, beside the old baselines;
           # the C5 prospective test reads nflverse's injury reports. Report only: it never blocks or changes anything.
@@ -210,11 +227,12 @@ jobs:
           if [ -d data/boards ]; then git add data/boards; fi
           if [ -f data/depth_charts.json ]; then git add data/depth_charts.json; fi
           if [ -f data/roles.json ]; then git add data/roles.json; fi
+          if [ -f data/current_week.json ]; then git add data/current_week.json; fi
           if [ -f data/projections.json ]; then git add data/projections.json; fi
           if [ -d data/projections ]; then git add data/projections; fi
           if [ -f data/market/redraft.json ]; then git add data/market/redraft.json; fi
           if [ -d data/opportunity ]; then git add data/opportunity; fi
-          git diff --cached --quiet || git commit -m "${{ steps.mode.outputs.stats == 'market' && 'Market values refresh' || steps.mode.outputs.stats == 'true' && 'Player stats refresh' || steps.mode.outputs.catchup == 'true' && 'Weekly projections and stats refresh (catch-up: the scheduled run was missed)' || 'Weekly projections and stats refresh' }}"
+          git diff --cached --quiet || git commit -m "${{ steps.mode.outputs.stats == 'market' && 'Market values refresh' || steps.mode.outputs.stats == 'pregame' && 'Pregame roles refresh' || steps.mode.outputs.stats == 'true' && 'Player stats refresh' || steps.mode.outputs.catchup == 'true' && 'Weekly projections and stats refresh (catch-up: the scheduled run was missed)' || 'Weekly projections and stats refresh' }}"
           git pull --rebase origin main && git push
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 

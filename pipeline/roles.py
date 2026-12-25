@@ -26,6 +26,12 @@ chance (CARRY: Questionable 0.85, Doubtful 0.5, Out 0.3; IR 0): the starting job
 report says otherwise. Wednesday and Thursday's practice-only reports (no designations yet) don't decide: a player on
 them keeps that pre-report rule, a player not on them is healthy (Oct 21).
 
+Close to kickoff Sleeper's designation is this game's, not last week's (Dec 25, Sean Tucker / Bucky Irving; the depth-chart
+files committed before each game, Weeks 6-15 2026): of 187 players listed Out or Doubtful two to four days before kickoff
+4% played, all but one of them after practicing, and of 517 listed less than two days before nobody did, whatever the
+report said. So with `now` given (build_roles.py) such a designation decides inside those windows (`late_word`) instead of
+counting as last week's (30% / 50%) or being ignored once the final report is in (a late scratch).
+
 Later weeks: a short-term designation (Questionable / Doubtful / Out) is assumed to clear (LATER_AVAIL) and IR stays out.
 Sleeper drops an injured quarterback down the depth chart (Chicago, Oct 12: Bagent, Keenum, Williams-Out), so a
 short-term-injured quarterback goes back to QB1 when he is the team's established starter (more starts than the listed
@@ -37,6 +43,10 @@ Nothing here touches rankings, values, tiers or history; ROS PPG keeps its condi
 data/roles.json for the browser; snapshot_projections.py stores the multipliers with each pre-game forecast.
 """
 import re
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
+
+ET = ZoneInfo("America/New_York")
 
 QB_SLOTS = {"QB": ["QB"]}
 SLOTS = {"QB": ["QB"], "RB": ["RB"], "WR": ["LWR", "RWR", "SWR", "WR"], "TE": ["TE"]}
@@ -83,6 +93,18 @@ AVAIL_DOUBTFUL = 0.04
 CARRY = {"Questionable": 0.85, "Doubtful": 0.5, "Out": 0.3, "IR": 0.0}
 
 
+# Sleeper's Out / Doubtful counts as this game's this long before kickoff; a player who practiced needs the shorter window
+WORD_DAYS, WORD_DAYS_PRACTICED = 4.0, 2.0
+
+
+def late_word(status, practice, days):
+    """His chance to play from Sleeper's Out / Doubtful `days` before kickoff, or None when it may still be last week's."""
+    if status not in ("Out", "Doubtful") or days is None or days <= 0 or days > WORD_DAYS: return None
+    if days > WORD_DAYS_PRACTICED:
+        return None if practice in ("FP", "LP") else AVAIL_DOUBTFUL
+    return 0.0 if status == "Out" else AVAIL_DOUBTFUL
+
+
 def latest_practice(row, ci):
     # the newest report's status (the same as its day column when the day is known; Oct 22: a report whose day
     # isn't confirmed has no day column), else the newest day recorded
@@ -103,6 +125,20 @@ def next_weeks(stats):
     return out
 
 
+def kickoffs(stats):
+    """Team -> (week, kickoff as an aware UTC datetime or None) of its next unplayed regular-season game."""
+    ci = {c: i for i, c in enumerate(stats.get("schedule_cols") or [])}
+    out = {}
+    for tm, rows in (stats.get("schedule") or {}).items():
+        nxt = [r for r in rows if r[ci.get("pf", 4)] is None]
+        if not nxt: continue
+        r = min(nxt, key=lambda x: x[ci.get("w", 0)])
+        d, t = r[ci["date"]] if "date" in ci else None, r[ci["time"]] if "time" in ci else None
+        k = datetime.fromisoformat(f"{d}T{t or '13:00'}").replace(tzinfo=ET).astimezone(timezone.utc) if d else None
+        out[tm] = (r[ci.get("w", 0)], k)
+    return out
+
+
 def starts(stats_list):
     """Sleeper ID → established-starter score: starts this season + PRIOR_START_W × starts last season."""
     out = {}
@@ -116,14 +152,17 @@ def starts(stats_list):
     return out
 
 
-def team_roles(stats, depth, prior_stats=None):
+def team_roles(stats, depth, prior_stats=None, now=None):
     """Sleeper ID → dict(pos, team, week, depth, status, fresh, avail, n, l, s, sl) (fresh: this game's report is out):
-    n / l = expected-points multiplier for the next game / later weeks, s / sl = chance to start (quarterbacks)."""
+    n / l = expected-points multiplier for the next game / later weeks, s / sl = chance to start (quarterbacks).
+    now (aware datetime): lets Sleeper's Out / Doubtful close to kickoff decide (late_word); without it only the report does."""
+    kicks = kickoffs(stats) if now else {}
     teams = (depth or {}).get("teams") or {}
     nxt = next_weeks(stats)
     inj = stats.get("injuries") or {}
     ici = {c: i for i, c in enumerate(inj.get("cols") or [])}
     report, fresh = {}, set()   # sid -> (status, practice) from this game's injury report; teams with this week's final report
+    worked = {}                 # sid -> his latest practice on any report for this game
     interim = set()             # players on this week's practice-only report (Wed / Thu, before game designations)
     for tm, rows in (inj.get("teams") or {}).items():
         if inj.get("week") != nxt.get(tm): continue   # a report for an earlier week says nothing about this game
@@ -135,6 +174,7 @@ def team_roles(stats, depth, prior_stats=None):
         if final: fresh.add(tm)
         for r in rows:
             if not r[ici["sid"]]: continue
+            worked[str(r[ici["sid"]])] = latest_practice(r, ici)
             if final: report[str(r[ici["sid"]])] = (r[ici["status"]], latest_practice(r, ici))
             else: interim.add(str(r[ici["sid"]]))
     early = {tm for tm, rows in (inj.get("teams") or {}).items() if inj.get("week") == nxt.get(tm)} - fresh
@@ -142,6 +182,8 @@ def team_roles(stats, depth, prior_stats=None):
     out = {}
     for tm, chart in teams.items():
         wk = nxt.get(tm)
+        kick = kicks.get(tm, (None, None))[1]
+        days = (kick - now).total_seconds() / 86400 if kick else None
         for pos, slots in SLOTS.items():
             seen, order = set(), []
             # one ordered list per position: depth order across the position's slots (WR: LWR1, RWR1, SWR1, LWR2, …)
@@ -162,8 +204,10 @@ def team_roles(stats, depth, prior_stats=None):
                 else:             # only last week's designation so far: lower his chance, don't rule him out
                     status = sleeper
                     a = CARRY.get(status, 1.0)
+                word, known = late_word(sleeper, worked.get(sid), days), tm in fresh
+                if word is not None and word < a: status, a, known = sleeper, word, True
                 al = 0.0 if status == "IR" else LATER_AVAIL if status in SHORT_TERM else 1.0
-                rows.append(dict(sid=sid, name=name, pos=pos, team=tm, week=wk, depth=k + 1, status=status, avail=a, avail_l=al, fresh=tm in fresh))
+                rows.append(dict(sid=sid, name=name, pos=pos, team=tm, week=wk, depth=k + 1, status=status, avail=a, avail_l=al, fresh=known))
             if pos == "QB":
                 # Sleeper drops a hurt quarterback down the chart; the team's established starter goes back on top and his
                 # availability decides (ruled Out this week: 0, so QB2 starts; last week's Out: 30%; later weeks: 85%)

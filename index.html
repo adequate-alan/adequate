@@ -7423,6 +7423,33 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     ROLE_STATE = { file: !shape ? "invalid" : !Object.keys(ok).length ? (dropped ? "invalid" : "missing") : dropped ? "partial" : "ok", dropped };
     ROLE_QB_TEAMS = new Set(Object.values(ROLES).filter(r => r[2] != null).map(r => r[6]));
   }
+  /* This week's work (Alan, Dec 25; pipeline/current_week.py → data/current_week.json, refreshed with every stats and pregame
+     run): his projected line is his own usage, so when the players ahead of him are out the file adds his share of their
+     carries / targets, for that one game only. `add` is the extra stat line, scored in this league's scoring like the rest
+     of his line. Used only with the projections it was built from (`proj`) and never more than WORK_STALE_DAYS old; a missing,
+     broken or outdated file leaves the line alone. Never part of ROS, Next 4, rankings, tiers or values. */
+  const WORK_STALE_DAYS = 4, WORK_WARN_HOURS = 30;
+  let WORK = null, WORK_AT = "";   // sid → { week, conf, out, car, tgt, add }
+  function setWork(d) {
+    WORK = {}; WORK_AT = "";
+    if (!d || typeof d !== "object" || !d.teams || typeof d.teams !== "object" || !Number.isFinite(Date.parse(d.updated)) || !d.proj || d.proj !== PROJ_AT) return;
+    WORK_AT = d.updated;
+    Object.values(d.teams).forEach(t => Object.entries((t && t.players) || {}).forEach(([sid, x]) => {
+      const add = x && x.add;
+      if (!Number.isFinite(t.week) || !add || !Object.values(add).every(v => Number.isFinite(v) && v >= 0)) return;
+      WORK[sid] = { week: t.week, conf: t.conf, out: Object.values(t.out || {}), car: x.car, tgt: x.tgt, add };
+    }));
+  }
+  function workFor(sid, week) {
+    const w = WORK && sid && WORK[sid];
+    return w && w.week === week && Date.now() - Date.parse(WORK_AT) < WORK_STALE_DAYS * 864e5 ? w : null;
+  }
+  function workText(w, pos) {
+    const n = v => v.toFixed(1), who = w.out.filter(o => o[1] === pos).sort((a, b) => a[3] - b[3]).slice(0, 3).map(o => `${o[0]} ${o[2] === "Not on the depth chart" ? "off the depth chart" : o[2]}`);
+    const what = [w.car && `${n(w.car[0])} → ${n(w.car[1])} carries`, w.tgt && `${n(w.tgt[0])} → ${n(w.tgt[1])} targets`].filter(Boolean).join(", ");
+    const at = new Date(WORK_AT), old = Date.now() - at > WORK_WARN_HOURS * 36e5;
+    return `Bigger role this week: ${what}${who.length ? ` (${who.join(", ")})` : ""} · ${w.conf} confidence · ${old ? "may be out of date, " : ""}depth chart and injuries as of ${at.toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}`;
+  }
   // Stale: older than ROLE_STALE_DAYS, or most teams' next game in the file is already behind the week being played
   function rolesStale() {
     if (ROLE_STATE.file === "missing" || ROLE_STATE.file === "invalid") return false;
@@ -14471,6 +14498,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     if (!comps) { comps = await get("data/curve_components.json"); if (comps && ACTIVE_BOARD.model) nativeRaw(players, ACTIVE_BOARD); }
     if (!PROJ_WEEKLY) await loadProjFile();
     if (!ROLES) await loadRolesFile();
+    if (!WORK) await loadWorkFile();
   }
   /* The projections and depth-chart roles, each fetched once and shared: loadStatic above, and the Rankings board's
      ROS PPG column, which needs these two files but not the league files (Dec 8). */
@@ -14480,6 +14508,8 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     PROJ_WEEKLY = pj.ppg || {}; PROJ_ROS = pj.f || {}; PROJ_LINE = pj.line || {}; PROJ_LINE4 = pj.line4 || {}; PROJ_AT = pj.updated || ""; }));
   const loadRolesFile = () => rolesLoad || (rolesLoad = getJson("data/roles.json").then(rj => { if (ROLES) return;
     setRoles(rj ? rj.players : {}, rj ? rj.updated || "" : ""); if (rolesNote()) console.warn("Adequate: " + rolesNote()); }));
+  let workLoad = null;   // after the projections: the file only counts for the ones it was built from
+  const loadWorkFile = () => workLoad || (workLoad = Promise.all([getJson("data/current_week.json"), loadProjFile()]).then(([d]) => { if (!WORK) setWork(d); }));
 
   /* League summaries */
   function lineupOf(league) {
@@ -16524,7 +16554,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   function pwrSetup(league) {
     const sc = scoringNow(), vals = players.map(dv), d = statsCache[STATS_SEASONS[0]];
     const key = [league && league.league_id, JSON.stringify(sc), leagueSlots(league).join(","), players.length, vals.reduce((a, v) => a + (v || 0), 0),
-      PROJ_AT, ROLES_AT, ROLE_STATE.file, d ? d.updated || "1" : "0", pwrWeeks(league).join(","), PWR.haz, PWR.draws].join("|");
+      PROJ_AT, ROLES_AT, WORK_AT, ROLE_STATE.file, d ? d.updated || "1" : "0", pwrWeeks(league).join(","), PWR.haz, PWR.draws].join("|");
     if (PWR.key === key) return;
     PWR.key = key; PWR.memo = new Map(); PWR.start = new Map(); PWR.curves = {};
     const cond = new Map();
@@ -19374,9 +19404,9 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
      without touching any page. Season PPG is not a provider: it's a flagged fallback when no provider has him.
      Weekly projections never touch rankings, values, tiers or history. */
   const PROJ_PROVIDERS = [
-    { id: "spam", label: "AM", get: (e, week, legacy) => {
+    { id: "spam", label: "AM", get: (e, week, legacy, work) => {
       if (e.p && outForSeason(e.p)) return { basePts: 0 };
-      const m = !legacy && modelWeekly(e, week); if (m) return m;
+      const m = !legacy && modelWeekly(e, week, work); if (m) return m;
       const v = projPPGOf(e.p); return v != null ? { basePts: v, legacy: true } : null; } },
     // Kickers and team defenses (Oct 4): AM doesn't rank or project them, so Matchups use Sleeper's own
     // weekly projection, scored with this league's K/DEF settings (sleeperPoints). See SLPROJ below.
@@ -19428,11 +19458,13 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     lineExtraCache.map.set(ck, x);
     return pts + x;
   }
-  function modelWeekly(e, week) {
+  function modelWeekly(e, week, work = true) {
     const f = e.sid && PROJ_ROS && PROJ_ROS[e.sid], l = e.sid && PROJ_LINE && PROJ_LINE[e.sid];
     if (!f || !l || f.length < 14) return null;
     const next = f[13] != null && week === f[13];
-    return { stats: l, mult: next ? f[11] * f[12] : 1, model: true, next, env: next ? f[11] : 1, mx: next ? f[12] : 1 };
+    const w = work && next ? workFor(e.sid, week) : null, line = w ? { ...l } : l;
+    if (w) Object.entries(w.add).forEach(([k, v]) => { line[k] = (line[k] || 0) + v; });
+    return { stats: line, work: w, mult: next ? f[11] * f[12] : 1, model: true, next, env: next ? f[11] : 1, mx: next ? f[12] : 1 };
   }
   const leagueScoring = () => scoringNow();
   let projRatioCache = { key: "", map: null };
@@ -19464,12 +19496,12 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   // Per-game projection for one player in a scoring system: { pts, source, fallback } or null (can't be projected)
   // legacy = the weekly path before Oct 21 (ROS PPG rescored by ratio; contextProjection adds its own Vegas / matchup),
   // kept for comparison (SPM.projectionCheck, tests)
-  function weeklyProjection(e, sc = leagueScoring(), week, legacy = false) {
+  function weeklyProjection(e, sc = leagueScoring(), week, legacy = false, work = true) {
     for (const prov of PROJ_PROVIDERS) {
-      const r = prov.get(e, week, legacy);
+      const r = prov.get(e, week, legacy, work);
       if (!r) continue;
       if (r.raw) return { pts: sleeperPoints(r.raw, sc), source: prov.id, fallback: false };
-      if (r.stats) return { pts: (r.model ? linePoints(r.stats, e.sid, e.pos, sc) : gamePoints(r.stats, e.pos, sc)) * (r.mult ?? 1), source: prov.id, fallback: false, model: !!r.model, next: !!r.next, env: r.env, mx: r.mx };
+      if (r.stats) return { pts: (r.model ? linePoints(r.stats, e.sid, e.pos, sc) : gamePoints(r.stats, e.pos, sc)) * (r.mult ?? 1), source: prov.id, fallback: false, model: !!r.model, next: !!r.next, env: r.env, mx: r.mx, work: r.work };
       if (r.basePts != null) { const R = projRatios(sc); return { pts: r.basePts * ((e.p && R.get(e.p.id)) ?? R.get("pos:" + e.pos) ?? 1), source: prov.id, fallback: false, legacy: !!r.legacy }; }
     }
     // the season-PPG stand-in never goes below zero (Oct 10: a newly added QB with one bad snap projected −1.0 and pulled
@@ -19811,13 +19843,13 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   // props when available, then × the chance he plays his role. opts.props / opts.ctx / opts.legacy override the inputs
   // (tests); returns { pts, source, fallback, inputs } or null.
   function contextProjection(e, g, sc, opts = {}) {
-    const P = weeklyProjection(e, sc, g && g.week, !!opts.legacy);
+    const P = weeklyProjection(e, sc, g && g.week, !!opts.legacy, opts.work !== null);
     if (!P) return null;
     // Sleeper's K/DEF projection is already a weekly, matchup-aware number: no Vegas / matchup / props layer on top
     if (P.source === "sleeper") return { pts: P.pts, source: P.source, fallback: false, inputs: [`Sleeper's weekly ${e.pos === "DEF" ? "defense" : "kicker"} projection, scored with this league's settings`] };
     const pctF = x => `${x >= 1 ? "+" : "−"}${Math.abs(100 * (x - 1)).toFixed(0)}%`;
     const ctx = P.model ? { env: 1, mx: 1, inputs: P.next ? [`Team market ${pctF(P.env)} · matchup ${pctF(P.mx)} (this game)`] : [] } : opts.ctx || gameContext(e, g);
-    const inputs = [P.fallback ? `Season PPG (no AM projection)` : P.model ? "AM projection: his projected stat line in this league's scoring" : "AM projection: usage, results, team outlook", ...ctx.inputs];
+    const inputs = [P.fallback ? `Season PPG (no AM projection)` : P.model ? "AM projection: his projected stat line in this league's scoring" : "AM projection: usage, results, team outlook", ...(P.work ? [workText(P.work, e.pos)] : []), ...ctx.inputs];
     let pts = P.pts * ctx.env * ctx.mx;
     const pr = propsProjection(e, sc, opts.props !== undefined ? opts.props : (g && g.week ? propsFor(e.sid, g.week) : null));
     if (pr) { const w = Math.min(0.6, 0.15 + 0.15 * pr.markets); pts = w * pr.pts + (1 - w) * pts; inputs.push(`Player props: ${pr.markets} market${pr.markets === 1 ? "" : "s"}${PROPS.data && PROPS.data.books ? ` (consensus of ${PROPS.data.books.length} books)` : ""}`); }
@@ -19922,7 +19954,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     check(`${wr.name}: a 100-yard receiving bonus never lowers his projection`, [b0, b1], b1 >= b0);
     // calibration layer: Vegas, matchup and props move the weekly projection; missing props change nothing
     const g0 = { oppTeam: "KC", week: 99, total: 47, spread: 0 }, sc0 = scOf({}), we = entry(wr), te0 = entry(te);
-    const cp = (e, g, o = {}) => Math.round(10 * contextProjection(e, g, o.sc || sc0, { props: o.props === undefined ? null : o.props, ctx: o.ctx, role: null, legacy: o.legacy }).pts) / 10;
+    const cp = (e, g, o = {}) => Math.round(10 * contextProjection(e, g, o.sc || sc0, { props: o.props === undefined ? null : o.props, ctx: o.ctx, role: null, work: null, legacy: o.legacy }).pts) / 10;
     // the model's weekly forecast (Oct 21): the projected line in the league's scoring × its own next-game market and
     // matchup factors; the browser's Vegas / matchup layer stays only on the old path (kept for comparison)
     const mf = p => { const f = PROJ_ROS && PROJ_ROS[p.sleeperId]; return f && f.length >= 14 && f[13] != null && PROJ_LINE[p.sleeperId] ? f : null; };

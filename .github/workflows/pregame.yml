@@ -1,0 +1,33 @@
+name: Pregame refresh
+
+# Starts the site's pregame refresh (site.yml, input `pregame`) before every kickoff: 80 minutes ahead, once clubs have
+# named their inactives (due 90 minutes ahead), and again 30 minutes ahead. GitHub starts scheduled runs up to hours late,
+# so nothing here depends on a cron line firing on time: each run starts well ahead, reads the kickoffs from the stats file
+# and waits for the next refresh time itself (pipeline/pregame_watch.py). Runs overlap in reach, so one dropped run is
+# covered by the next. A run with no kickoff in reach ends in seconds.
+on:
+  schedule:
+    - cron: "11 */3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write   # starts site.yml; it never pushes or deploys itself
+
+concurrency:
+  group: pregame-watch
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Wait for the next kickoffs and start the refreshes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: python3 pipeline/pregame_watch.py

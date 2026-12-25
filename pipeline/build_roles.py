@@ -8,6 +8,8 @@ build_depth_charts.py in every stats refresh. Output, keyed by Sleeper ID:
 n / l = expected-points multiplier for his team's next game / later weeks; s / sl = chance to start (quarterbacks,
 null otherwise); depth = place on his team's depth chart at his position; status = designation used (or null);
 week = his team's next game; fresh = 1 when that game's injury report is out (else the status is last week's).
+A team whose game has kicked off keeps the entries it had at kickoff until the game is final (`locked`), so an in-game
+injury or a late chart change never rewrites a projection for a game being played.
 The browser multiplies the conditional projection by n or l (contextProjection).
 
     python3 build_roles.py [season]
@@ -27,16 +29,26 @@ def load(path):
         return None
 
 
-def build(season):
+def locked(players, old, kicks, now):
+    """`players` with every team that is playing right now put back to its entries from before kickoff."""
+    live = {tm: wk for tm, (wk, k) in kicks.items() if k and k <= now}
+    keep = {sid: r for sid, r in (old or {}).items() if r[6] in live and r[7] == live[r[6]]}
+    held = {r[6] for r in keep.values()}
+    return dict(sorted({**{sid: r for sid, r in players.items() if r[6] not in held}, **keep}.items()))
+
+
+def build(season, now=None):
+    now = now or datetime.now(timezone.utc)
     stats = load(os.path.join(DATA, "stats", f"{season}.json"))
     depth = load(os.path.join(DATA, "depth_charts.json"))
     prior = load(os.path.join(DATA, "stats", f"{season - 1}.json"))
     if not stats or not depth or len(depth.get("teams") or {}) < 30:
         sys.exit("Stats or depth charts missing; data/roles.json not written (the site falls back to no role adjustment)")
-    R = roles.team_roles(stats, depth, prior)
+    R = roles.team_roles(stats, depth, prior, now)
     r3 = lambda v: None if v is None else round(v, 3)
     players = {sid: [r3(r["n"]), r3(r["l"]), r3(r["s"]), r3(r["sl"]), r["depth"], r["status"], r["team"], r["week"], int(r["fresh"])] for sid, r in sorted(R.items())}
-    return {"updated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%MZ"), "season": season,
+    players = locked(players, (load(os.path.join(DATA, "roles.json")) or {}).get("players"), roles.kickoffs(stats), now)
+    return {"updated": now.strftime("%Y-%m-%dT%H:%MZ"), "season": season,
             "source": f"Sleeper depth charts ({depth.get('updated')}) + injury report (week {(stats.get('injuries') or {}).get('week')})",
             "note": "Expected-points multipliers: n = next game, l = later weeks; s / sl = chance to start (QB). See pipeline/roles.py.",
             "players": players}

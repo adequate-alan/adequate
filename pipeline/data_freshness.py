@@ -13,6 +13,9 @@ false alarms while a provider simply hasn't published yet:
   roles        data/roles.json, rewritten by every stats run
   depth        data/depth_charts.json, rewritten by every stats run
   market       data/market/redraft.json: the last successful FantasyCalc sync (market-only and stats runs)
+  this week    data/current_week.json, rewritten by every stats run and built from the projections the site is showing
+  pregame      the same file's `checked`: every kickoff had a refresh in its last PREGAME_OK (pregame.yml starts one 80 and
+               one 30 minutes ahead); one 12 h old or less is a warning, an older one or none fails the run for a day
   shadow       data/projections/<season>/shadow/wk<N>.json: the coming week's candidate forecast is stored before its first
                kickoff, and the season rollover is done once a new NFL season starts (from September 1)
 
@@ -276,6 +279,31 @@ def check_projections(path, now):
                                                                "overdue": "was missed: run the workflow manually with stats_only off"}[st])
 
 
+PREGAME_OK, PREGAME_LATE = dt.timedelta(minutes=100), dt.timedelta(hours=12)
+
+
+def check_this_week(cur, proj_updated, now, sched):
+    r = check_rewritten("this week", "data/current_week.json", cur.get("updated"), now, sched, "stats")
+    if r["state"] == "current" and cur.get("proj") != proj_updated:
+        r = result("this week", "overdue", ts(cur.get("updated")), f"built from the projections of {cur.get('proj')}, the site has {proj_updated}: "
+                   "the page ignores it; see the last refresh's log for current_week.py")
+    return r
+
+
+def check_pregame(cur, stats, now):
+    since, seen = ts(cur.get("since")), cur.get("checked") or {}
+    kicks = sorted({kickoff(r[3], r[6]) for rows in stats.get("schedule", {}).values() for r in rows if r[3]})
+    kicks = [k for k in kicks if since and since < k <= now and now - k < dt.timedelta(days=1)]
+    if not kicks: return result("pregame", "off", ts(cur.get("updated")), "no kickoff in the last day")
+    bad = [(k, ts(seen.get(k.strftime("%Y-%m-%dT%H:%MZ")))) for k in kicks]
+    bad = [(k, at) for k, at in bad if at is None or k - at > PREGAME_OK]
+    if not bad: return result("pregame", "current", ts(cur.get("updated")), f"{len(kicks)} kickoff(s) in the last day, each refreshed shortly before")
+    k, at = max(bad, key=lambda x: (x[1] is None, x[0] - (x[1] or x[0])))
+    late_ = at is None or k - at > PREGAME_LATE
+    return result("pregame", "overdue" if late_ else "behind", ts(cur.get("updated")),
+                  f"the {fmt(k)} kickoff's last injury and depth chart refresh was {'missing' if at is None else fmt(at)}; see the Pregame refresh workflow's runs")
+
+
 SHADOW_FROM = (2026, 17)   # the first week the scheduled job stores a shadow forecast for
 
 
@@ -316,6 +344,7 @@ def check_all(root, now, upstream, workflow=None):
     season = seasons[-1] if seasons else now.year
     stats = load(os.path.join(sdir, f"{season}.json"))
     up = lambda key: upstream(key, season)
+    cur = load(os.path.join(root, "data/current_week.json"))
     roles, depth = load(os.path.join(root, "data/roles.json")), load(os.path.join(root, "data/depth_charts.json"))
     return [
         check_stats(stats, now, sched, up) if stats else result("stats", "overdue", None, f"data/stats/{season}.json missing or unreadable"),
@@ -324,6 +353,8 @@ def check_all(root, now, upstream, workflow=None):
         check_rewritten("roles", "data/roles.json", roles.get("updated"), now, sched, "stats"),
         check_rewritten("depth charts", "data/depth_charts.json", depth.get("updated"), now, sched, "stats"),
         check_market(load(os.path.join(root, "data/market/redraft.json")), now, sched),
+        check_this_week(cur, load(os.path.join(root, "data/projections.json")).get("updated"), now, sched),
+        check_pregame(cur, stats, now),
         check_shadow(root, stats, now),
     ]
 
