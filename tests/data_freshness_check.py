@@ -64,7 +64,7 @@ def stats_file(lines=(), scores=(), inj=None, updated="2026-10-31T17:46Z"):
             "injuries": inj if inj is not None else {"week": 8, "day": "fri", "source_updated": "2026-10-31T13:34Z", "teams": {}, "undated": []}}
 
 TMP = tempfile.mkdtemp()
-def root(stats=None, roles="2026-10-31T23:26Z", depth="2026-10-31T23:26Z", market=None, proj="2026-10-27T14:40Z", name="r"):
+def root(stats=None, roles="2026-10-31T23:26Z", depth="2026-10-31T23:26Z", market=None, proj="2026-10-27T14:40Z", name="r", cur=None):
     root.n = getattr(root, "n", 0) + 1
     d = os.path.join(TMP, f"{name}{root.n}")
     os.makedirs(os.path.join(d, "data/stats")); os.makedirs(os.path.join(d, "data/market")); os.makedirs(os.path.join(d, ".github/workflows"))
@@ -72,6 +72,7 @@ def root(stats=None, roles="2026-10-31T23:26Z", depth="2026-10-31T23:26Z", marke
     w = lambda p, o: json.dump(o, open(os.path.join(d, p), "w"))
     w("data/stats/2026.json", stats if stats is not None else stats_file(lines=[("SEA", 8), ("LA", 8)], scores=[("SEA", 8), ("LA", 8)]))
     w("data/roles.json", {"updated": roles}); w("data/depth_charts.json", {"updated": depth}); w("data/projections.json", {"updated": proj})
+    w("data/current_week.json", cur if cur is not None else {"updated": roles, "proj": proj})
     w("data/market/redraft.json", market or {"updated": "2026-11-01T06:25Z", "sync": {"attempted": "2026-11-01T06:25Z", "ok": True}})
     return d
 def run(d, now, up=None):
@@ -108,7 +109,7 @@ ok(r2["roles"]["state"] == "current" and r3["roles"]["state"] == "current",
 # Alan, Nov 1: a run that succeeded with nothing new must never read as a missed refresh. Both builders stamp
 # `updated` with the run's own time on every successful write, whatever the content, and the check reads only that.
 src = {f: open(os.path.join(ROOT, "pipeline", f)).read() for f in ("build_roles.py", "build_depth_charts.py")}
-ok(all('"updated": datetime.now(timezone.utc)' in t for t in src.values()),
+ok(all('"updated": datetime.now(timezone.utc)' in t or ('now = now or datetime.now(timezone.utc)' in t and '"updated": now.strftime' in t) for t in src.values()),
    "C. build_roles.py and build_depth_charts.py stamp `updated` = now on every run, unchanged content included")
 same = run(root(roles="2026-11-02T06:10Z", depth="2026-11-02T06:10Z", name="c"), "2026-11-02T17:00")
 ok(same["roles"]["state"] == same["depth charts"]["state"] == "current",
@@ -206,6 +207,18 @@ pj = lambda u, now: run(root(proj=u, name="g"), now)["projections"]["state"]
 ok(pj("2026-10-27T14:40Z", "2026-11-03T13:00") == "current" and pj("2026-10-27T14:40Z", "2026-11-03T15:00") == "pending"
    and pj("2026-10-27T14:40Z", "2026-11-05T01:00") == "overdue" and pj("2026-11-03T14:50Z", "2026-11-05T01:00") == "current",
    "G. Projections: this week's refresh missing = picked up by a catch-up until Thursday 00:00 UTC, then overdue")
+
+# G2. this week's roles: rewritten with the roles, built from the projections on the site, refreshed before each kickoff
+P0 = "2026-10-27T14:40Z"
+ok(run(root(cur={"updated": "2026-10-31T23:26Z", "proj": "2026-10-20T14:40Z"}, name="w"), "2026-11-01T09:00")["this week"]["state"] == "overdue",
+   "G2. This week's roles built from other projections than the site shows: overdue")
+pre = lambda now, **c: run(root(cur={"updated": "2026-11-01T17:30Z", "proj": P0, **c}, name="w"), now)["pregame"]["state"]
+K1, K2, OLD = "2026-11-01T18:00Z", "2026-11-01T21:25Z", "2026-10-28T00:00Z"
+ok(pre("2026-11-01T19:00", since=OLD, checked={K1: "2026-11-01T17:30Z"}) == "current" and pre("2026-11-01T19:00", since=OLD, checked={K1: "2026-11-01T12:00Z"}) == "behind"
+   and pre("2026-11-01T19:00", since=OLD, checked={K1: "2026-10-31T23:00Z"}) == "overdue" and pre("2026-11-01T19:00", since=OLD) == "overdue",
+   "G2. A kickoff refreshed 30 minutes ahead is current, 6 hours ahead a warning, the day before or never fails the run")
+ok(pre("2026-11-01T17:00", since=OLD) == "off" and pre("2026-11-01T19:00", since="2026-11-01T18:30Z") == "off" and pre("2026-11-02T18:30", since=OLD, checked={K1: K1}) != "current",
+   "G2. No kickoff in the last day, or none since the file exists: not checked")
 
 # H. report_day agrees with the pipeline
 try:

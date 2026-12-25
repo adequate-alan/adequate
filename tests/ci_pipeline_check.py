@@ -254,7 +254,8 @@ def pick(event, cron, state, stats_only=False, tmpd=None):
         json.dump({"updated": {"done": "2026-10-13T15:40Z", "due": "2026-10-06T14:20Z"}[state]}, open(os.path.join(wk, "data/projections.json"), "w"))
         g("-c", "user.name=t", "-c", "user.email=t@t", "add", "-A", cwd=wk); g("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x", cwd=wk); g("push", "-q", "origin", "main", cwd=wk)
         sc = (mode.replace("${{ github.event_name }}", event).replace("${{ github.event.schedule }}", cron)
-                  .replace("${{ inputs.stats_only }}", "true" if stats_only else "false"))
+                  .replace("${{ inputs.pregame }}", "true" if stats_only == "pregame" else "false")
+                  .replace("${{ inputs.stats_only }}", "true" if stats_only is True else "false"))
         out, summ = os.path.join(d, "out"), os.path.join(d, "sum")
         subprocess.run(["bash", "-ec", sc], cwd=wk, check=True, capture_output=True,
                        env={**os.environ, "GITHUB_OUTPUT": out, "GITHUB_STEP_SUMMARY": summ, "RUNNER_TEMP": d, "WEEKLY_DUE_NOW": "2026-10-13T20:00Z"})
@@ -266,12 +267,13 @@ picks = {(e, c, st, so): pick(e, c, st, so) for e, c, st, so in [
     ("schedule", "0 14 * * 2", "due", False), ("schedule", "0 14 * * 2", "done", False),
     ("schedule", "20 */8 * * *", "due", False), ("schedule", "20 */8 * * *", "done", False),
     ("schedule", "0 22 * * 3", "due", False), ("schedule", "0 15 * * 1", "done", False),
-    ("workflow_dispatch", "", "done", False), ("workflow_dispatch", "", "due", True)]}
+    ("workflow_dispatch", "", "done", False), ("workflow_dispatch", "", "due", True), ("workflow_dispatch", "", "done", "pregame")]}
 want = {("schedule", "37 15 * * 2", "done", False): ("skip", ""), ("schedule", "37 15 * * 2", "due", False): ("false", "true"),
         ("schedule", "0 14 * * 2", "due", False): ("false", ""), ("schedule", "0 14 * * 2", "done", False): ("true", ""),
         ("schedule", "20 */8 * * *", "due", False): ("false", "true"), ("schedule", "20 */8 * * *", "done", False): ("market", ""),
         ("schedule", "0 22 * * 3", "due", False): ("false", "true"), ("schedule", "0 15 * * 1", "done", False): ("true", ""),
-        ("workflow_dispatch", "", "done", False): ("false", ""), ("workflow_dispatch", "", "due", True): ("true", "")}
+        ("workflow_dispatch", "", "done", False): ("false", ""), ("workflow_dispatch", "", "due", True): ("true", ""),
+        ("workflow_dispatch", "", "done", "pregame"): ("pregame", "")}
 bad = {k: v for k, v in picks.items() if v != want[k]}
 ok(not bad, "Refresh type: missing → the weekly refresh runs from whichever schedule fires (a catch-up when not the Tuesday one); "
    f"already done → a late Tuesday run or another schedule never runs it twice, a catch-up schedule does nothing; manual runs do what was asked {bad}")
