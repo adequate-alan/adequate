@@ -128,6 +128,9 @@ hm = lambda ts_: [t.strftime("%H:%M") for t in ts_]
 ok(hm(pw.times(S, U("2026-10-04T12:11"))) == ["15:40", "16:30"], "D. 1 PM ET kickoff: refreshed at 11:40 AM and 12:30 PM ET")
 ok(hm(pw.times(S, U("2026-10-04T16:00"))) == ["15:40", "16:30"] and hm(pw.times(S, U("2026-10-04T16:50"))) == ["16:30"], "D. A late start refreshes right away, once")
 ok(pw.times(S, U("2026-10-04T17:01")) == [] and pw.times(S, U("2026-10-02T12:00")) == [], "D. Nothing after kickoff or with no kickoff in reach")
+ok(pw.handover(S, U("2026-10-04T05:00")) == U("2026-10-04T10:30") and pw.handover(S, U("2026-10-04T10:30")) == U("2026-10-04T16:00")
+   and pw.handover(S, U("2026-10-04T16:00")) is None and hm(pw.times(S, U("2026-10-04T16:00"))) == ["15:40", "16:30"],
+   "D. Overnight, each run starts the next until one covers the kickoff, so a dropped cron start can't skip it; then the chain ends")
 import yaml
 wf = yaml.safe_load(open(os.path.join(ROOT, ".github/workflows/pregame.yml"))); site = yaml.safe_load(open(os.path.join(ROOT, ".github/workflows/site.yml")))
 steps = {s.get("name"): s for s in site["jobs"]["refresh"]["steps"]}

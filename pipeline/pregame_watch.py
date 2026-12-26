@@ -4,7 +4,8 @@
 
 Kickoffs come from data/stats/<season>.json. Times within MERGE of each other share one refresh. A run handles the times
 in the next REACH hours, sleeping between them; a time already passed by less than LATE (a late start) is refreshed right
-away, unless a pregame refresh has started since. A refresh that can't be started fails the run (GitHub's failure notice).
+away, unless a pregame refresh has started since. When more kickoffs follow within AHEAD, the run starts its own successor
+before it ends, so game days don't depend on GitHub's cron (Dec 26: 3 of 8 daily starts came, up to 9 hours apart). A refresh that can't be started fails the run (GitHub's failure notice).
 """
 import argparse, json, os, re, subprocess, sys, time
 from datetime import datetime, timedelta, timezone
@@ -15,6 +16,7 @@ LEADS = (80, 30)
 REACH = timedelta(hours=5, minutes=30)
 MERGE = timedelta(minutes=20)
 LATE = timedelta(minutes=45)
+AHEAD = timedelta(hours=24)
 
 
 def latest_stats():
@@ -22,16 +24,23 @@ def latest_stats():
     return json.load(open(os.path.join(d, max(f for f in os.listdir(d) if re.fullmatch(r"\d{4}\.json", f)))))
 
 
-def times(stats, now):
-    """The refresh times still worth running in the next REACH, earliest first. Every lead stays ahead of its kickoff."""
+def times(stats, now, reach=REACH):
+    """The refresh times still worth running in the next `reach`, earliest first. Every lead stays ahead of its kickoff."""
     kicks = sorted({k for _, k in roles.kickoffs(stats).values() if k and k > now})
     out = []
     for t in sorted(k - timedelta(minutes=m) for k in kicks for m in LEADS):
-        if t < now - LATE or t > now + REACH: continue
+        if t < now - LATE or t > now + reach: continue
         if out and t - out[-1] < MERGE: continue
         out.append(t)
     past = [t for t in out if t <= now]
     return past[-1:] + [t for t in out if t > now]   # several missed at once need one refresh
+
+
+def handover(stats, now):
+    """When a run that started at `now` should start the next one: at the end of its reach, or half an hour before a
+    refresh it can't cover itself. None when nothing follows within AHEAD."""
+    later = [t for t in times(stats, now, AHEAD) if t > now + REACH]
+    return min(now + REACH, later[0] - timedelta(minutes=30)) if later else None
 
 
 def gh(*a):
@@ -49,8 +58,9 @@ def main():
     ap.add_argument("--plan", action="store_true"); ap.add_argument("--now", default="")
     a = ap.parse_args()
     now = datetime.fromisoformat(a.now.replace("Z", "+00:00")) if a.now else datetime.now(timezone.utc)
-    plan = times(latest_stats(), now)
-    print("Refresh times:", ", ".join(t.strftime("%a %H:%M UTC") for t in plan) or "none in reach")
+    stats = latest_stats()
+    plan, nxt = times(stats, now), handover(stats, now)
+    print("Refresh times:", ", ".join(t.strftime("%a %H:%M UTC") for t in plan) or "none in reach", f"; next run at {nxt:%a %H:%M} UTC" if nxt else "")
     if a.plan: return
     repo = os.environ["REPO"]
     for t in plan:
@@ -60,6 +70,10 @@ def main():
             print(f"{t:%H:%M} UTC: already refreshed"); continue
         gh("-X", "POST", f"repos/{repo}/actions/workflows/site.yml/dispatches", "-f", "ref=main", "-F", "inputs[pregame]=true")
         print(f"{t:%H:%M} UTC: refresh started")
+    if nxt:
+        time.sleep(max(0, (nxt - datetime.now(timezone.utc)).total_seconds()))
+        gh("-X", "POST", f"repos/{repo}/actions/workflows/pregame.yml/dispatches", "-f", "ref=main")
+        print("Next run started")
 
 
 if __name__ == "__main__":
