@@ -108,7 +108,7 @@ The W/L/T strip is the last five available completed head-to-head matchups, olde
 
 ## 14. UI consistency (18-point audit, Dec 22, 2026)
 
-`DESIGN.md` owns the visual rules and wins over this list. For UI work, use the `ui-checklist` skill (`.claude/skills/ui-checklist/SKILL.md`); `/ui-lint` stays the manual, code-only pass.
+`DESIGN.md` owns the visual rules and wins over this list. For UI work, use the `ui-checklist` skill (`.claude/skills/ui-checklist/SKILL.md`); `/ui-lint` stays the manual, code-only pass. The skill's `references/passes.md` adds audit, critique, clarify, adapt and polish passes, stress cases and an evidence format (Alan, Dec 26, 2026); `references/sources.md` pins and credits the three design resources behind it. They are guidance only: nothing is installed, and `DESIGN.md` wins.
 
 - **Reuse the shared tokens** (`DESIGN.md` Layout and Shapes): `--sp-1..6`, `--card-pad`, `--radius`, `--overlay-r`, `--overlay-shadow`. Never re-space tables just to match.
 - **Press:** buttons scale to .97; tabs, chips, rows and names dim to .8 and never move.
