@@ -27,6 +27,15 @@ V = """() => { const bs = [...document.querySelectorAll('#league-body .st-view .
     picks: document.querySelectorAll('.ps-pick').length, picked: document.querySelectorAll('[data-ps-pick][aria-pressed="true"]').length, cards: document.querySelectorAll('.ps-card').length, table: !!document.querySelector('#league-body .st-table'), bracket: !!document.querySelector('#league-body .br-wrap, #league-body .bracket, #league-body [class*="br-round"]'),
     rules: !!document.querySelector('[data-ps-rules]'), refresh: !!document.querySelector('[data-ps-refresh]'), over: document.documentElement.scrollWidth - innerWidth }; }"""
 
+# Loading weeks redraw the table at any time, and an element taken from it before a redraw has no styles or size after it.
+# So a reading that needs them finds its elements and reads them in one step (pg.evaluate), never through a locator's
+# evaluate_all, which finds first and reads later (Dec 26 nightly and #296: every mark's style came back "").
+MARKS = "els => els.map(e => [e.textContent, getComputedStyle(e).backgroundColor, getComputedStyle(e).boxShadow])"
+MARK_SEL = ".st-row[data-standing-team='1'] .st-form-mark"
+read_marks = lambda pg: pg.evaluate(f'() => ({MARKS})([...document.querySelectorAll("{MARK_SEL}")])')
+hollow = lambda marks: (len(marks) == 5 and all(m[0] == "L" and m[1] == "rgba(0, 0, 0, 0)" and m[2] != "none" for m in marks[:4])
+                        and marks[4][0] == "W" and marks[4][1] != "rgba(0, 0, 0, 0)")
+
 PORT = serve()
 with sync_playwright() as pw:
     br = pw.chromium.launch(**({"executable_path": os.environ["CHROMIUM"]} if os.environ.get("CHROMIUM") else {}))
@@ -159,7 +168,7 @@ with sync_playwright() as pw:
             pg.wait_for_selector(".st-move")
         else:
             pg.wait_for_timeout(800)
-        rows = pg.locator(".st-table .st-row").evaluate_all("""rows => rows.map(row => ({
+        rows = pg.evaluate("""() => [...document.querySelectorAll('.st-table .st-row')].map(row => ({
             rid: +row.dataset.standingTeam, official: row.cells[3].firstChild.textContent,
             all: row.querySelector('.st-all-play')?.textContent || '',
             form: row.querySelector('.st-form')?.textContent || '',
@@ -173,9 +182,19 @@ with sync_playwright() as pw:
         ap = {r["rid"]: r["all"] for r in rows}
         rr = {r["rid"]: r for r in rows}
         if mode == "trend":
-            marks = pg.locator(".st-row[data-standing-team='1'] .st-form-mark").evaluate_all("""marks => marks.map(e => [e.textContent, getComputedStyle(e).backgroundColor, getComputedStyle(e).boxShadow])""")
+            marks = read_marks(pg)
             check("Standings trends: loss markers are hollow and retain their letters while the win has a filled background",
-                  len(marks) == 5 and all(m[0] == "L" and m[1] == "rgba(0, 0, 0, 0)" and m[2] != "none" for m in marks[:4]) and marks[4][0] == "W" and marks[4][1] != "rgba(0, 0, 0, 0)", str(marks))
+                  hollow(marks), str(marks))
+            # Negative controls: a redraw between finding and reading is what emptied the styles, and a real style bug still fails
+            early = pg.evaluate_handle(f'() => [...document.querySelectorAll("{MARK_SEL}")]')
+            pg.evaluate("() => { const t = document.querySelector('.st-table'); t.replaceWith(t.cloneNode(true)); }")
+            stale = early.evaluate(MARKS)
+            check("Standings trends: (control) marks found before a redraw read as empty styles, marks read in one step don't",
+                  [m[0] for m in stale] == list("LLLLW") and all(m[1:] == ["", ""] for m in stale) and not hollow(stale) and read_marks(pg) == marks, str(stale))
+            for bug in (".st-form-mark.loss { background: red !important }", ".st-form-mark.loss { box-shadow: none !important }", ".st-form-mark.win { background: transparent !important }"):
+                tag = pg.add_style_tag(content=bug)
+                check(f"Standings trends: (control) the check fails on {bug}", not hollow(read_marks(pg)))
+                tag.evaluate("e => e.remove()")
             check("Standings trends: rank changes compare weeks 12 and 13, not live week 14",
                   rr[1]["move"] == "▲5" and rr[3]["move"] == "▼1" and rr[12]["move"] == "–" and "Week 12 to Week 13" in rr[1]["moveLabel"], str(rr))
             check("Standings trends: latest five actual head-to-head results include score overrides",
