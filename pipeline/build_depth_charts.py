@@ -103,11 +103,10 @@ def main():
     teams = build(players)
     if len(teams) < 30:   # a broken or partial response: keep the last good file
         sys.exit(f"Only {len(teams)} teams with depth charts; not writing {OUT}")
-    now = datetime.now(timezone.utc)
-    try: gone = cleared(players, old, now)
+    data = {"updated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%MZ"), "source": "Sleeper", "teams": teams, "cleared": {}}
+    try: data["cleared"] = cleared(players, old, stamp(data["updated"]))
     except Exception as e:   # an odd old file: no clearances, never a missing depth chart
-        print(f"::warning title=Cleared designations::Not compared with the last file: {e}"); gone = {}
-    data = {"updated": now.strftime("%Y-%m-%dT%H:%MZ"), "source": "Sleeper", "teams": teams, "cleared": gone}
+        print(f"::warning title=Cleared designations::Not compared with the last file: {e}")
     with open(OUT, "w") as f:
         json.dump(data, f, separators=(",", ":"))
     print(f"Wrote {OUT}: {len(teams)} teams, {sum(len(v) for t in teams.values() for v in t.values())} players")
