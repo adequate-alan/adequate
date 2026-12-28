@@ -9,11 +9,15 @@
   D. pregame_watch.py: refresh times before every kickoff, late starts, daylight saving.
   E. The page (frozen test board and Week 4 calendar): the extra work is in that game's projection, in each league's
      scoring, × his chance to play, with its reason; ROS, Next 4, later weeks and board values don't move; an outdated,
-     mismatched or broken file changes nothing.
+     mismatched or broken file changes nothing. On a bye he's projected 0.
+  F. The whole chain on a synthetic league's files (roles.py -> build_roles.py -> current_week.py): in every room and stat,
+     no more work moves than was vacated or than the team is short of (conserved, with a negative control); nothing
+     crosses teams or positions; inactive players take none; a team on its bye waits for its next game; one week's
+     availability never reaches later weeks, the projections or the ROS model.
 
     python3 tests/current_week_check.py [--no-page]     (CHROMIUM=/path for a non-Playwright Chromium)
 """
-import copy, functools, http.server, json, os, re, socketserver, sys, tempfile, threading
+import contextlib, copy, functools, hashlib, http.server, json, os, random, re, socketserver, sys, tempfile, threading
 from datetime import datetime, timedelta, timezone
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -198,6 +202,123 @@ for n in ("Refresh player stats only (after game days / editor refresh)", "Refre
     r_ = steps[n]["run"]
     ok(r_.index("build_roles.py") < r_.index("current_week.py") and "::warning title=This week's roles" in r_ and "data/current_week.json" in steps["Commit refreshed site"]["run"], f"D. {n.split(' (')[0]}: this week's work follows the roles and is committed")
 
+# ---------------------------------------------------------------- F. the whole chain on a synthetic league
+# Week 4: TB hosts ATL, NO is on its bye (next game Week 5). Every room's volume is the same each week, so its usual
+# volume needs no weighting here. {sid: (team, position, carries and targets a game, projected carries and targets)}
+CHART = {"RB": "RB", "WR": "LWR", "TE": "TE"}
+LEAGUE = {"tb1": ("TB", "RB", (18, 4), (15, 3)), "tb2": ("TB", "RB", (6, 2), (5, 1.5)), "tb3": ("TB", "RB", (4, 1), (3, 1)), "tb4": ("TB", "RB", (2, 1), (2, 1)),
+          "tw1": ("TB", "WR", (0, 10), (0, 9)), "tw2": ("TB", "WR", (0, 7), (0, 6)), "tw3": ("TB", "WR", (0, 4), (0, 3)), "tt1": ("TB", "TE", (0, 6), (0, 6)),
+          "at1": ("ATL", "RB", (17, 3), (15, 3)), "at2": ("ATL", "RB", (8, 2), (7, 2)), "aw1": ("ATL", "WR", (0, 9), (0, 8)), "aw2": ("ATL", "WR", (0, 6), (0, 6)),
+          "no1": ("NO", "RB", (18, 4), (16, 3)), "no2": ("NO", "RB", (6, 2), (5, 1.5))}
+NEXT_WEEK = {"TB": 4, "ATL": 4, "NO": 5}
+FILLER = [f"X{i:02d}" for i in range(29)]   # build_roles.py needs 30 teams on the depth charts
+
+def chain(status=(), report=(), now="2026-10-02T20:00", only=None, off_chart=(), played=False, old=None, made=None):
+    """Runs the real jobs on files in a temporary data folder. status: {sid: Sleeper designation}; report: {sid: final
+    designation}, filed for Week 4. -> dict(roles, work, wrote: files created, same: the inputs are byte for byte as they were)"""
+    status, report = dict(status), dict(report)
+    who = {s: v for s, v in LEAGUE.items() if only is None or v[0] in only}
+    weeks = (1, 2, 3, 4) if played else (1, 2, 3)
+    g = lambda w, opp, day, done: [w, opp, 1, day, 20 if done else None, 17 if done else None, "13:00"]
+    past = [g(1, "Y", "2026-09-13", 1), g(2, "Y", "2026-09-20", 1), g(3, "Y", "2026-09-27", 1)]
+    st = {"season": 2026, "updated": "S", "cols": COLS, "schedule_cols": SCH, "through_week": max(weeks),
+          "players": {s: {"n": s, "p": pos, "g": [[w, tm, *use, 0.5] for w in weeks if w < 4 or tm != "NO"]} for s, (tm, pos, use, _) in who.items()},
+          "schedule": {"TB": past + [g(4, "ATL", "2026-10-04", played), g(5, "NO", "2026-10-11", 0)], "ATL": past + [g(4, "TB", "2026-10-04", played), g(5, "Y", "2026-10-11", 0)],
+                       "NO": past + [g(5, "TB", "2026-10-11", 0)]},
+          "injuries": {"week": 4, "cols": ["name", "pos", "sid", "status", "practice", "injury", "wed", "thu", "fri"], "teams": {}}}
+    for s, d_ in report.items(): st["injuries"]["teams"].setdefault(LEAGUE[s][0], []).append([s, LEAGUE[s][1], s, d_, "DNP", "Knee", None, None, None])
+    teams = {t: {"QB": []} for t in FILLER}
+    for s, (tm, pos, *_) in who.items():
+        if s not in off_chart: teams.setdefault(tm, {}).setdefault(CHART[pos], []).append([s, s, pos, status.get(s, "")])
+    made = made or {s: NEXT_WEEK[v[0]] + (played and v[0] != "NO") for s, v in who.items()}
+    files = {"stats/2026.json": st, "depth_charts.json": {"updated": now + "Z", "teams": teams},
+             "projections.json": {"updated": "P", "ppg": {s: 9.0 for s in who}, "line": {s: line(*v[3]) for s, v in who.items()}, "line4": {}, "f": {s: [0] * 13 + [made[s]] for s in who}}}
+    if old: files["current_week.json"] = old
+    saved = cw.DATA, build_roles.DATA
+    with tempfile.TemporaryDirectory() as d:
+        os.makedirs(os.path.join(d, "stats"))
+        for f, o in files.items(): json.dump(o, open(os.path.join(d, f), "w"))
+        chart = os.path.join(d, "second.csv"); open(chart, "w").write("dt,pos_abb,pos_rank,gsis_id\n")   # no second opinion, no download
+        digest = lambda: {os.path.relpath(os.path.join(r, f), d): hashlib.sha256(open(os.path.join(r, f), "rb").read()).hexdigest() for r, _, fs in os.walk(d) for f in fs}
+        before_ = digest()
+        try:
+            cw.DATA = build_roles.DATA = d
+            R = build_roles.build(2026, U(now))
+            json.dump(R, open(os.path.join(d, "roles.json"), "w"))
+            with contextlib.redirect_stdout(None): cw.main(2026, chart, U(now))
+        finally: cw.DATA, build_roles.DATA = saved
+        after = digest(); out = json.load(open(os.path.join(d, "current_week.json")))
+    return dict(roles=R["players"], work=out, wrote=sorted(set(after) - set(before_)), same=all(after[f] == h for f, h in before_.items() if f != "current_week.json"))
+
+def extras(run, tm, stat): return {s: p["add"][stat] for s, p in run["work"]["teams"].get(tm, {}).get("players", {}).items() if p["add"].get(stat)}
+def leaks(run, tm):
+    """Every way a team's moved work breaks conservation, worked out from the league above and roles.json alone."""
+    bad, R = [], run["roles"]
+    for pos in ("RB", "WR", "TE"):
+        room = [s for s, v in LEAGUE.items() if v[:2] == (tm, pos)]
+        for i, stat in enumerate(("rush_att", "rec_tgt")):
+            got = {s: x for s, x in extras(run, tm, stat).items() if LEAGUE[s][1] == pos}
+            vacated = sum((1 - R[s][0]) * LEAGUE[s][3][i] for s in room)
+            short = sum(LEAGUE[s][2][i] - R[s][0] * LEAGUE[s][3][i] for s in room)
+            if sum(got.values()) > min(vacated, max(short, 0)) + 0.01: bad.append(f"{pos} {stat}: {sum(got.values()):.1f} moved, {vacated:.1f} vacated, {short:.1f} short")
+            bad += [f"{pos} {stat}: {s} is unlikely to play ({R[s][0]}) and gets {x:.1f}" for s, x in got.items() if R[s][0] < 0.5]
+    return bad + [f"{s} isn't on {tm}" for s in run["work"]["teams"].get(tm, {}).get("players", {}) if LEAGUE[s][0] != tm]
+total = lambda run, stat, pos: sum(x for s, x in extras(run, "TB", stat).items() if LEAGUE[s][1] == pos)
+tb = lambda run: {k: v for k, v in run["work"]["teams"].get("TB", {}).items() if k != "conf"}
+rb_part = lambda run: {s: v for s, v in tb(run).get("players", {}).items() if LEAGUE[s][1] == "RB"}
+
+OUTS = {"tb1": "Out", "tw1": "Out", "tb4": "Doubtful", "tt1": "Out"}
+hit = chain(OUTS, OUTS)
+ok(total(hit, "rush_att", "RB") > 4 and total(hit, "rec_tgt", "RB") > 1 and total(hit, "rec_tgt", "WR") > 1 and not leaks(hit, "TB"),
+   f"F. Lead back and lead receiver Out: carries ({total(hit, 'rush_att', 'RB'):.1f}) and targets ({total(hit, 'rec_tgt', 'RB'):.1f} RB, {total(hit, 'rec_tgt', 'WR'):.1f} WR) move, never more than was vacated or than the team is short of {leaks(hit, 'TB')}")
+ok(set(tb(hit)["players"]) == {"tb2", "tb3", "tw2", "tw3"}, f"F. Only teammates expected to play take it on: not the players Out, the Doubtful back or a tight end ({', '.join(sorted(tb(hit)['players']))})")
+fake = copy.deepcopy(hit); fake["work"]["teams"]["TB"]["players"]["tb2"]["add"]["rush_att"] += 15
+fake["work"]["teams"]["TB"]["players"].update({"tb4": {"add": {"rec_tgt": 0.2}}, "at1": {"add": {}}})
+ok(len(leaks(fake, "TB")) == 3, f"F. Negative control: work out of nothing, work for a Doubtful back and another team's player are each caught ({'; '.join(leaks(fake, 'TB'))})")
+rng, broken, moved_n = random.Random(26), [], 0
+for _ in range(400):   # any room, not only this one: both limits hold whatever the availability, volume and depth
+    pos, stat = rng.choice(list(cw.PHI)); n_ = rng.randint(2, 6); i = 0 if stat == "rush_att" else 1
+    use_ = [(rng.uniform(0, 20), rng.uniform(0, 10)) for _ in range(n_)]
+    rm = [dict(sid=str(j), a=rng.choice([0, 0.04, 0.3, 0.5, 0.68, 0.98, 1]), line=line(*(v * rng.uniform(0.6, 1.3) for v in use_[j])), order=[j + 1]) for j in range(n_)]
+    got, _t = cw.room_moves(pos, stat, rm, {w: {str(j): use_[j] for j in range(n_)} for w in (1, 2, 3)})
+    vac = sum((1 - r["a"]) * r["line"][stat] for r in rm); short = sum(u_[i] for u_ in use_) - sum(r["a"] * r["line"][stat] for r in rm)
+    moved_n += bool(got)
+    if sum(got.values()) > min(vac, max(short, 0)) + 1e-9 or any(x < 0 or rm[int(s)]["a"] < 0.5 for s, x in got.items()): broken.append((pos, stat, got))
+ok(not broken and moved_n > 100, f"F. 400 random rooms ({moved_n} with moved work): never more than vacated or than the room is short of, none of it to a player unlikely to play {broken[:1]}")
+
+# nothing crosses teams or positions
+ok(tb(chain({**OUTS, "at1": "Out", "aw1": "Out"}, {**OUTS, "at1": "Out", "aw1": "Out"}, off_chart=("at2",))) == tb(hit) == tb(chain(OUTS, OUTS, only=("TB",))),
+   "F. Tampa Bay's moved work is the same whoever is Out in Atlanta, or with no other team in the files")
+backs = {s: v for s, v in OUTS.items() if LEAGUE[s][1] == "RB"}
+ok(rb_part(chain(backs, backs)) == rb_part(hit) and set(tb(chain({"tw1": "Out"}, {"tw1": "Out"}))["players"]) == {"tw2", "tw3"}, "F. A receiver's absence moves nothing to or from the backs")
+
+# byes: Week 4's report and calendar say nothing about a team that doesn't play until Week 5
+bye = chain({"no1": "Out"}, {"no1": "Out"}); r, e = bye["roles"]["no1"], bye["work"]["teams"].get("NO", {})
+ok(r[7] == 5 and r[0] == 0.3 and r[8] == 0, f"F. On a bye, last week's Out only lowers his chance for the next game: Week {r[7]}, {r[0]:.0%}, no report for it yet")
+ok(set(bye["work"]["teams"]) == {"NO"} and e["week"] == 5 and e["kick"] == "2026-10-11T17:00Z" and set(e["players"]) == {"no2"} and not leaks(bye, "NO"), f"F. … and the work he may leave is filed for Week 5, never the bye week {leaks(bye, 'NO')}")
+ok(bye["wrote"] == ["current_week.json", "projections/2026/current/wk05.json", "roles.json"], f"F. … recorded under Week 5 only ({', '.join(bye['wrote'])})")
+ok(not chain({"no1": "Out"}, {"no1": "Out"}, made={s: 4 for s in LEAGUE})["work"]["teams"], "F. A projection dated in the bye week moves nothing")
+
+# this week only: later weeks, the projections and the ROS model
+ir = chain({**OUTS, "tb1": "IR"}, {})["roles"]
+ok(hit["roles"]["tb1"][:2] == [0, 0.85] and hit["roles"]["tb4"][:2] == [0.04, 0.85] and hit["roles"]["tb2"][:2] == [1, 1] and ir["tb1"][:2] == [0, 0],
+   "F. Out and Doubtful this week keep their 85% for later weeks, healthy stays 100%, only IR carries over")
+ok(hit["same"] and hit["wrote"] == ["current_week.json", "projections/2026/current/wk04.json", "roles.json"], f"F. Stats, depth charts and projections (ROS, Next 4) are left byte for byte; only this week's files are written ({', '.join(hit['wrote'])})")
+after = chain(now="2026-10-06T14:00", played=True, old=hit["work"])
+ok(not after["work"]["teams"] and after["roles"]["tb1"][:2] == [1, 1] and after["roles"]["tb1"][7] == 5, "F. The week after, with everyone back: nothing of Week 4's change is left")
+import ros_model
+def ros(report):
+    row = lambda w, c, t: [{"w": w, "tm": "TB", "opp": "Y", "snap": 0.6, "rush_att": c, "rush_yd": 4 * c, "rec_tgt": t, "rec": t, "rec_yd": 6 * t}.get(k, 0) for k in cols]
+    cols = ros_model.STATS + ["w", "tm", "opp", "snap"]
+    S_ = {"season": 2026, "through_week": 3, "cols": cols, "short": {}, "players": {s: {"n": s, "p": "RB", "g": [row(w, *LEAGUE[s][2]) for w in (1, 2, 3)]} for s in ("tb1", "tb2")},
+          "injuries": {"week": 4, "cols": ["sid", "status"], "teams": {"TB": [[s, v] for s, v in report.items()]}}}
+    env, ros_model.team_env = ros_model.team_env, lambda *a, **k: ({}, {"TB": [(5, "Y", 22.0), (6, "Y", 22.0)]})   # on its bye in Week 4
+    try: return ros_model.project_from(ros_model.prepare(S_, None, 3, rates=ros_model.league_rates([ros_model.frame(S_, ros_model.scoring())]))).set_index("sleeper_id")
+    finally: ros_model.team_env = env
+a_, b_ = ros({}), ros({"tb1": "Out"})
+ok(b_.conf["tb1"] < a_.conf["tb1"] and all(a_[c].equals(b_[c]) for c in ("line", "proj_ppg", "n4_ppg", "n1_ppg", "proj_rank")) and list(a_.n1_week) == [5, 5],
+   "F. The ROS model: a player ruled Out only lowers his confidence label; his and his teammate's lines, ROS, Next 4 and ranks are the same, and a bye team's next game is the one after it")
+
 if "--no-page" in sys.argv:
     print(f"\n{len(failures)} failure(s)"); sys.exit(1 if failures else 0)
 
@@ -222,7 +343,13 @@ ROLES = {"updated": "2026-10-02T15:00Z", "players": {LEAD: role(0, 3, "Out"), NE
 CUR = cw.build(2026, ST, PROJ, ROLES, {"updated": "2026-10-02T15:00Z"}, None, U("2026-10-02T15:00"), None, None)
 ok(NEXT in CUR["teams"]["TB"]["players"], "E. The synthetic file moves work in Tampa Bay's room")
 bad = copy.deepcopy(CUR); bad["teams"]["TB"]["players"][NEXT]["add"]["rush_yd"] = "x"
-FILES = {"none": None, "used": CUR, "other projections": {**CUR, "proj": "2026-09-22T14:40Z"}, "old": {**CUR, "updated": "2026-09-27T15:00Z"}, "broken entry": bad, "not an object": [1]}
+# the same team on its bye in Week 4: its next game, its projections and any moved work are Week 5's
+BYE_ST, BYE_PROJ, BYE_ROLES = copy.deepcopy(ST), copy.deepcopy(PROJ), copy.deepcopy(ROLES)
+BYE_ST["schedule"]["TB"] = [r for r in ST["schedule"]["TB"] if r[0] != WK]
+for v in BYE_PROJ["f"].values(): v[13] = WK + 1
+for v in BYE_ROLES["players"].values(): v[7] = WK + 1
+BYE = cw.build(2026, BYE_ST, BYE_PROJ, BYE_ROLES, {"updated": "2026-10-02T15:00Z"}, None, U("2026-10-02T15:00"), None, None)
+FILES = {"bye, none": None, "bye, used": BYE, "none": None, "used": CUR, "other projections": {**CUR, "proj": "2026-09-22T14:40Z"}, "old": {**CUR, "updated": "2026-09-27T15:00Z"}, "broken entry": bad, "not an object": [1]}
 
 class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
@@ -237,12 +364,15 @@ with sync_playwright() as p:
         pg.add_init_script("window.__SPM_TEST_HOOKS = true;"); pg.clock.install(time="2026-10-02T16:00:00Z")
         FB.route(pg, BASE)
         js = lambda o: (lambda r: r.fulfill(status=200, content_type="application/json", body=json.dumps(o)))
-        for f, o in (("stats/2026.json", ST), ("projections.json", PROJ), ("roles.json", ROLES)): pg.route(f"**/data/{f}*", js(o))
+        for f, o in zip(("stats/2026.json", "projections.json", "roles.json"), (BYE_ST, BYE_PROJ, BYE_ROLES) if name.startswith("bye") else (ST, PROJ, ROLES)): pg.route(f"**/data/{f}*", js(o))
         pg.route("**/data/current_week.json*", js(body) if body is not None else (lambda r: r.fulfill(status=404, body="")))
         pg.route(re.compile(r"https://(sleepercdn\.com|a\.espncdn\.com|api\.sleeper\.(app|com)|use\.typekit\.net)/.*"), lambda r: r.abort())
         pg.goto(BASE + "/#rankings"); pg.wait_for_function("() => window.SPM && SPM.weekOutlookOf")
-        got[name] = pg.evaluate("""async ([a, b, w]) => { const o = {}; for (const s of [a, b]) o[s] = [await SPM.weekOutlookOf(s, w), await SPM.weekOutlookOf(s, w + 1)];
-          const pc = await SPM.projectionCheck(); o.bad = pc.filter(x => !x.pass).map(x => x.check); o.board = [...document.querySelectorAll('#rank-body tr.player')].map(t => t.textContent.replace(/\\s+/g, ' ')).join('|'); return o; }""", [NEXT, LEAD, WK])
+        got[name] = pg.evaluate("""async ([w, ...ids]) => { const o = {}; for (const s of ids) o[s] = [await SPM.weekOutlookOf(s, w), await SPM.weekOutlookOf(s, w + 1)];
+          const pc = await SPM.projectionCheck(); o.bad = pc.filter(x => !x.pass).map(x => x.check); o.board = [...document.querySelectorAll('#rank-body tr.player')].map(t => t.textContent.replace(/\\s+/g, ' ')).join('|'); return o; }""", [WK, NEXT, LEAD, THIRD])
+        if name in ("none", "used"):   # Next 4 is only shown on his page
+            pg.locator("#rank-body tr.player", has_text=ST["players"][THIRD]["n"]).locator(".pl-name").first.click()
+            got[name]["n4"] = pg.locator("#player-modal .pd-item.n4 b").first.inner_text()
         pg.close()
     br.close()
 n, u = got["none"], got["used"]
@@ -254,7 +384,14 @@ ok(abs(u[NEXT][0]["est"] - 0.98 * u[NEXT][0]["cond"]) < 0.02, "E. … and is sti
 note = next((s for s in u[NEXT][0]["inputs"] if s.startswith("Bigger role this week")), "")
 ok("carries" in note and " Out" in note and "confidence" in note and "as of Oct 2" in note, f"E. The projection inputs say why, how sure and how recent ({note})")
 ok(u[LEAD][0]["est"] == 0 and u[LEAD][0]["kind"] == "out", "E. The player who is out stays Out")
-ok(all(u[s][0][k] == n[s][0][k] for s in (NEXT, LEAD) for k in ("ros", "rosRank")) and u[NEXT][1]["cond"] == n[NEXT][1]["cond"], "E. ROS PPG, its rank and next week's projection don't move")
+# read on THIRD: he takes on work and is on the frozen board (NEXT isn't, so he has no ROS PPG to compare)
+ok(u[THIRD][0]["cond"] > n[THIRD][0]["cond"] + 0.3 and n[THIRD][0]["ros"] > 0 and all(u[s][0][k] == n[s][0][k] for s in (THIRD, LEAD) for k in ("ros", "rosRank"))
+   and all(u[s][1]["cond"] == n[s][1]["cond"] for s in (NEXT, THIRD)), f"E. ROS PPG, its rank and next week's projection don't move for a player whose week does ({n[THIRD][0]['cond']:.1f} → {u[THIRD][0]['cond']:.1f} this week, ROS {n[THIRD][0]['ros']:.1f})")
+ok(u["n4"] == n["n4"] and float(u["n4"]) > 0, f"E. Next 4 on his page doesn't move ({n['n4']})")
+ok(u[LEAD][1]["kind"] == "upcoming" and u[LEAD][1]["est"] > 0, f"E. Out this week only: the week after is projected as usual ({u[LEAD][1]['est']:.1f})")
+bn, bu = got["bye, none"][THIRD], got["bye, used"][THIRD]
+ok(bu[0]["kind"] == bn[0]["kind"] == "bye" and bu[0]["est"] == 0 and bu[1]["cond"] > bn[1]["cond"] + 0.3 and bu[1]["ros"] == bn[1]["ros"] > 0,
+   f"E. On a bye he's projected 0, and the extra work is in the next game only ({bn[1]['cond']:.1f} → {bu[1]['cond']:.1f}), not in ROS PPG")
 ok(u["board"] == n["board"] and len(n["board"]) > 5000, "E. The Rankings board (ranks, tiers, values) is identical")
 for k in ("other projections", "old", "broken entry", "not an object"):
     ok(got[k][NEXT][0]["cond"] == n[NEXT][0]["cond"], f"E. File from {k}: his projection is left as it was" if k == "other projections" else f"E. {k[0].upper() + k[1:]} file: his projection is left as it was")
