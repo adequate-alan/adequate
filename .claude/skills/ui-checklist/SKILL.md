@@ -1,11 +1,13 @@
 ---
 name: ui-checklist
-description: Use before and after changing any Adequate screen, dialog, list, form or shared component, to check the rendered result against the 18 UI rules.
+description: Use before and after changing any Adequate screen, dialog, list, form or shared component, or when asked to audit, critique, clarify, adapt or polish one, to check the rendered result against the 18 UI rules.
 ---
 
 # UI checklist
 
 A check of the rendered page. `ui-lint` reads code and runs only when asked; `motion-patterns` covers motion. Don't repeat them here.
+
+For an audit, critique, copy, phone or polish pass, or when a change touches forms, touch, keyboard use, loading or saved state, also read `references/passes.md`. It holds the stress cases and the evidence format. Credits are in `references/sources.md`.
 
 1. Read `DESIGN.md` (including "UI checklist exceptions") and `docs/claude/design-knowledge.md`. They win over this list.
 2. Scope: only the screens the task touches. This is not a redesign or a site-wide audit.
