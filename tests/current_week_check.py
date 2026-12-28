@@ -128,6 +128,65 @@ hm = lambda ts_: [t.strftime("%H:%M") for t in ts_]
 ok(hm(pw.times(S, U("2026-10-04T12:11"))) == ["15:40", "16:30"], "D. 1 PM ET kickoff: refreshed at 11:40 AM and 12:30 PM ET")
 ok(hm(pw.times(S, U("2026-10-04T16:00"))) == ["15:40", "16:30"] and hm(pw.times(S, U("2026-10-04T16:50"))) == ["16:30"], "D. A late start refreshes right away, once")
 ok(pw.times(S, U("2026-10-04T17:01")) == [] and pw.times(S, U("2026-10-02T12:00")) == [], "D. Nothing after kickoff or with no kickoff in reach")
+ok(pw.handover(S, U("2026-10-04T05:00")) == U("2026-10-04T10:30") and pw.handover(S, U("2026-10-04T10:30")) == U("2026-10-04T16:00")
+   and pw.handover(S, U("2026-10-04T16:00")) is None and hm(pw.times(S, U("2026-10-04T16:00"))) == ["15:40", "16:30"],
+   "D. Overnight, each run starts the next until one covers the kickoff, so a dropped cron start can't skip it; then the chain ends")
+
+class Hub:
+    """GitHub as the watcher sees it: starts take effect at once, a refresh's commit lands 25 seconds later."""
+    def __init__(s, at, fail=()): s.at, s.starts, s.next, s.fail, s.state = at, [], [], list(fail), None
+    def sleep(s, n): s.at += timedelta(seconds=n)
+    def gh(s, *a):
+        path = a[2]
+        if a[1] == "POST":
+            if s.fail and s.at >= s.fail[0]: s.fail.pop(0); raise pw.subprocess.CalledProcessError(1, "gh", stderr="502")
+            (s.starts if "site.yml" in path else s.next).append(s.at); return ""
+        z = lambda t: t.strftime("%Y-%m-%dT%H:%M:%SZ")
+        if "runs" in path: return json.dumps({"workflow_runs": [{"created_at": z(t), "actor": {"login": "github-actions[bot]"}, "conclusion": s.state} for t in s.starts]})
+        since = next(x[6:] for x in a if x.startswith("since="))
+        return json.dumps([{"commit": {"message": "Pregame roles refresh"}} for t in s.starts if since <= z(t + timedelta(seconds=25)) <= z(s.at) and s.state != "failure"])
+def chain(st, at, limit=60, **k):
+    """Runs until no successor is started. -> (hub, start time of every run)"""
+    h, runs, real = Hub(at, **k), [], pw.gh; pw.gh = h.gh
+    try:
+        import contextlib, io
+        while len(runs) < limit:
+            runs.append(h.at); n = len(h.next)
+            with contextlib.redirect_stdout(io.StringIO()): pw.watch("o/r", st, lambda: h.at, h.sleep)
+            if len(h.next) == n: break
+            h.at += timedelta(seconds=9)
+    finally: pw.gh = real
+    return h, runs
+def double(st, at, state=None):
+    """A second watcher nine seconds after the first ends, as on Dec 27. -> refreshes it adds"""
+    h, _ = chain(st, at); n = len(h.starts); h.state, real = state, pw.gh; h.at = h.starts[-1] + timedelta(seconds=9); pw.gh = h.gh
+    try: pw.watch("o/r", st, lambda: h.at, h.sleep)
+    finally: pw.gh = real
+    return len(h.starts) - n
+ok(double(S, U("2026-10-04T15:00")) == 0 and double(S, U("2026-10-04T15:00"), "failure") == 1,
+   "D. A second watcher seconds later never repeats a refresh still under way, but does replace one that failed")
+def week(wk):
+    d = json.loads(json.dumps(REAL)); 
+    for rows in d["schedule"].values():
+        for r in rows: r[4] = r[5] = (20 if r[0] < wk else None)
+    return d
+REAL = json.load(open(os.path.join(ROOT, "data/stats/2026.json"))); bad, longest, total = [], 0, 0
+for wk in range(5, 19):   # every remaining kickoff of a real season calendar, a watcher started a day before the week's first game
+    d = week(wk); kicks = sorted({k for w, k in roles.kickoffs(d).values() if w == wk and k})
+    d["schedule"] = {t: [r for r in rows if r[0] <= wk] for t, rows in d["schedule"].items()}
+    h = Hub(kicks[0] - timedelta(hours=20)); starts, runs, at = [], 0, h.at
+    while at < kicks[-1]:   # the schedule's next start after a chain has ended; chains themselves must stop
+        g, r = chain(d, at); starts += [t for t in g.starts if not starts or t > starts[-1]]; runs += len(r)
+        if len(r) >= 60 or any(b - a < timedelta(hours=5) for a, b in zip(r, r[1:])) or max(g.at, r[-1]) > kicks[-1]: bad.append((wk, "chain", len(r)))
+        at = max(g.at, at) + timedelta(hours=8)
+        longest = max(longest, len(r))
+    for k in kicks:
+        if k - timedelta(hours=1, minutes=20) >= h.at and len([t for t in starts if timedelta(0) < k - t < timedelta(hours=2)]) < 2: bad.append((wk, str(k)))
+    if any(b - a < pw.MERGE for a, b in zip(starts, starts[1:])): bad.append((wk, "overlap"))
+    total += len(kicks)
+ok(not bad, f"D. Weeks 5-18 of the real calendar ({total} kickoff times): two refreshes in the last two hours before each, 20+ minutes apart; every chain ends by the last kickoff (longest {longest} runs, 5+ hours apart) {bad[:4]}")
+h, _ = chain(S, U("2026-10-04T05:00"), fail=[U("2026-10-04T15:40")])
+ok(hm(h.starts) == ["16:00", "16:30"], f"D. A refresh that can't be started is made up by the next run and doesn't stop the later ones {hm(h.starts)}")
 import yaml
 wf = yaml.safe_load(open(os.path.join(ROOT, ".github/workflows/pregame.yml"))); site = yaml.safe_load(open(os.path.join(ROOT, ".github/workflows/site.yml")))
 steps = {s.get("name"): s for s in site["jobs"]["refresh"]["steps"]}
