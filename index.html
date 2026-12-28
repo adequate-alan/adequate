@@ -7416,6 +7416,9 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   let ROLES = null, ROLES_AT = "", ROLE_QB_TEAMS = new Set(), ROLE_STATE = { file: "missing", dropped: 0 };
   const roleOk = r => Array.isArray(r) && r.length >= 8 && [r[0], r[1]].every(v => typeof v === "number" && v >= 0 && v <= 1)
     && typeof r[6] === "string" && r[6] && (r[7] == null || Number.isFinite(r[7]));
+  // Sleeper dropped his Questionable just before kickoff (roles.py `clearance`): what the inputs line explains. Words only,
+  // the chance itself is r[0]; a malformed note is left out.
+  const clearOk = c => c && typeof c === "object" && Number.isFinite(c.base) && [c.seen, c.at].every(t => Number.isFinite(Date.parse(t))) ? c : null;
   function setRoles(map, at) {
     const ok = {}; let dropped = 0, shape = map && typeof map === "object" && !Array.isArray(map);
     if (shape) Object.entries(map).forEach(([sid, r]) => { if (roleOk(r)) ok[sid] = r; else dropped++; });
@@ -7500,7 +7503,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       if (week == null || r[7] == null) return null;
       if (week < r[7]) return null;
       const later = week > r[7];
-      return { m: later ? r[1] : r[0], start: later ? r[3] : r[2], depth: r[4], status: r[5], later, next: r[7], fresh: !!r[8] };
+      return { m: later ? r[1] : r[0], start: later ? r[3] : r[2], depth: r[4], status: r[5], later, next: r[7], fresh: !!r[8], clear: later ? null : clearOk(r[9]) };
     }
     if (!r && e.pos === "QB" && e.team && ROLE_QB_TEAMS.has(e.team) && week != null) return { m: 0, start: 0, depth: null, status: null, later: false, offChart: true };
     if (!r && e.pos === "QB" && e.team && week != null) {   // no roles for his team: never a starter's projection by default
@@ -7519,6 +7522,11 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     if (R.offChart) return `Not on ${e.team}'s depth chart at QB: not expected to play · if he starts: ${fp(cond)}`;
     const st = R.status ? `${R.status}${R.later ? " now" : !R.fresh ? " last week" : ""}` : "";
     if (e.pos === "QB") return `QB${R.depth} on the depth chart${st ? ` (${st})` : ""} · ${R.start < 0.005 ? "not expected to start (relief only)" : `${pctTxt(R.start)} chance to start`}${R.later ? " (later weeks)" : ""} · if he starts: ${fp(cond)}`;
+    if (R.clear) {
+      const c = R.clear, t = s => etStamp(s || ""), pr = { DNP: "did not practice", LP: "limited practice", FP: "full practice" }[c.practice];
+      const rep = [pr, t(c.report) && `report file updated ${t(c.report)}`].filter(Boolean).join(", ");
+      return `Questionable on the Week ${R.next} injury report${rep ? ` (${rep})` : ""} · Sleeper dropped the tag between ${t(c.seen)} and ${t(c.at)}, before kickoff · ${pctTxt(R.m)} chance to play${R.m > c.base ? `, up from ${pctTxt(c.base)} on the report alone` : ""} · that's availability only, his workload could still be limited · if he plays: ${fp(cond)}`;
+    }
     return `${st || "Availability"}: ${pctTxt(R.m)} chance to play · if he plays: ${fp(cond)}`;
   }
   // Out for season (Alan, Oct 15): a player in the Out for season tier projects to 0 everywhere (ROS, Next 4, this week),
@@ -21335,7 +21343,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   // Why this week's projection is below his "if he plays" line, in a few words (the full reason is in the hover card):
   // a designation from last week reads as last week's, never as this week's report
   const roleSub = o => { const R = o && o.role; if (!R || R.m >= 1 || R.depth === undefined || R.later) return "";
-    const st = R.status ? `${R.status}${R.fresh ? "" : " last week"}` : "";
+    const st = R.clear ? "Tag dropped" : R.status ? `${R.status}${R.fresh ? "" : " last week"}` : "";   // his report's Questionable is on the line above
     return R.start != null ? [st, `${pctTxt(R.start)} to start`].filter(Boolean).join(" · ") : st ? `${st} · ${pctTxt(R.m)} to play` : ""; };
   // His own status: the practice-report line, or "not on practice report" once his team's report is out
   // Only this week's report counts (Alan, Oct 21). Before it's out, no practice or game status is shown; an injury from last
