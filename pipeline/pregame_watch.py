@@ -17,6 +17,7 @@ REACH = timedelta(hours=5, minutes=30)
 MERGE = timedelta(minutes=20)
 LATE = timedelta(minutes=45)
 AHEAD = timedelta(hours=24)
+SLACK = timedelta(minutes=2)   # clocks differ; refresh times are at least MERGE apart
 
 
 def latest_stats():
@@ -48,9 +49,31 @@ def gh(*a):
 
 
 def started_since(repo, t):
-    """Has main had a pregame refresh commit since `t`?"""
-    out = json.loads(gh("-X", "GET", f"repos/{repo}/commits", "-f", "sha=main", "-f", f"since={t.strftime('%Y-%m-%dT%H:%M:%SZ')}", "-f", "per_page=50"))
+    """Is the refresh for `t` already done (its commit is on main) or under way? The commit lands about half a minute after
+    the start, so the watcher's own starts count too: only this workflow starts site.yml as github-actions[bot]. A start
+    that failed or was cancelled doesn't count. (Dec 27: a second watcher began 9 seconds after the first and refreshed again.)"""
+    since = (t - SLACK).strftime("%Y-%m-%dT%H:%M:%SZ")
+    runs = json.loads(gh("-X", "GET", f"repos/{repo}/actions/workflows/site.yml/runs", "-f", "event=workflow_dispatch", "-f", "per_page=30"))["workflow_runs"]
+    if any(r["created_at"] >= since and (r.get("actor") or {}).get("login") == "github-actions[bot]" and r["conclusion"] in (None, "success") for r in runs): return True
+    out = json.loads(gh("-X", "GET", f"repos/{repo}/commits", "-f", "sha=main", "-f", f"since={since}", "-f", "per_page=50"))
     return any(c["commit"]["message"].startswith("Pregame roles refresh") for c in out)
+
+
+def watch(repo, stats, clock=lambda: datetime.now(timezone.utc), sleep=time.sleep):
+    """One run: its refreshes, then its successor when more follow. One failed start doesn't stop the rest. -> all started?"""
+    now, ok = clock(), True
+    plan, nxt = times(stats, now), handover(stats, now)
+    print("Refresh times:", ", ".join(t.strftime("%a %H:%M UTC") for t in plan) or "none in reach", f"; next run at {nxt:%a %H:%M} UTC" if nxt else "", flush=True)
+    for t, name in [(t, "site.yml") for t in plan] + ([(nxt, "pregame.yml")] if nxt else []):
+        sleep(max(0, (t - clock()).total_seconds()))
+        try:
+            if name == "site.yml" and started_since(repo, t):
+                print(f"{t:%H:%M} UTC: already refreshed", flush=True); continue
+            gh("-X", "POST", f"repos/{repo}/actions/workflows/{name}/dispatches", "-f", "ref=main", *(("-F", "inputs[pregame]=true") if name == "site.yml" else ()))
+            print(f"{t:%H:%M} UTC: {'refresh' if name == 'site.yml' else 'next run'} started", flush=True)
+        except subprocess.CalledProcessError as e:
+            ok = False; print(f"::error title=Pregame {name} not started::{(e.stderr or '').strip()[:300]}", flush=True)
+    return ok
 
 
 def main():
@@ -59,24 +82,11 @@ def main():
     a = ap.parse_args()
     now = datetime.fromisoformat(a.now.replace("Z", "+00:00")) if a.now else datetime.now(timezone.utc)
     stats = latest_stats()
-    plan, nxt = times(stats, now), handover(stats, now)
-    print("Refresh times:", ", ".join(t.strftime("%a %H:%M UTC") for t in plan) or "none in reach", f"; next run at {nxt:%a %H:%M} UTC" if nxt else "")
-    if a.plan: return
-    repo = os.environ["REPO"]
-    for t in plan:
-        wait = (t - datetime.now(timezone.utc)).total_seconds()
-        if wait > 0: time.sleep(wait)
-        if started_since(repo, t):
-            print(f"{t:%H:%M} UTC: already refreshed"); continue
-        gh("-X", "POST", f"repos/{repo}/actions/workflows/site.yml/dispatches", "-f", "ref=main", "-F", "inputs[pregame]=true")
-        print(f"{t:%H:%M} UTC: refresh started")
-    if nxt:
-        time.sleep(max(0, (nxt - datetime.now(timezone.utc)).total_seconds()))
-        gh("-X", "POST", f"repos/{repo}/actions/workflows/pregame.yml/dispatches", "-f", "ref=main")
-        print("Next run started")
+    if a.plan:
+        nxt = handover(stats, now)
+        print("Refresh times:", ", ".join(t.strftime("%a %H:%M UTC") for t in times(stats, now)) or "none in reach", f"; next run at {nxt:%a %H:%M} UTC" if nxt else "")
+        return
+    if not watch(os.environ["REPO"], stats): sys.exit(1)
 
 
-if __name__ == "__main__":
-    try: main()
-    except subprocess.CalledProcessError as e:
-        print(f"::error title=Pregame refresh not started::{e.stderr.strip()[:300]}"); sys.exit(1)
+if __name__ == "__main__": main()
