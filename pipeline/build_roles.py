@@ -9,7 +9,8 @@ n / l = expected-points multiplier for his team's next game / later weeks; s / s
 null otherwise); depth = place on his team's depth chart at his position; status = designation used (or null);
 week = his team's next game; fresh = 1 when that game's injury report is out (else the status is last week's).
 clear, only for a player whose Questionable Sleeper dropped just before kickoff (roles.clearance): {base: his chance on the
-report alone, practice, report: when that report was published, seen / at / news: when Sleeper's tag went}.
+report alone, practice, report: when the report's file was last rebuilt (it has no time per player), seen / at: the last
+refresh with Sleeper's tag and the first without it}.
 A team whose game has kicked off keeps the entries it had at kickoff until the game is final (`locked`), so an in-game
 injury or a late chart change never rewrites a projection for a game being played.
 The browser multiplies the conditional projection by n or l (contextProjection).

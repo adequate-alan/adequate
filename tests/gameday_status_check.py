@@ -54,8 +54,9 @@ def sleeper(changes):
     return out
 DROP = object()
 Q = lambda st="Questionable", **k: dict(injury_status=st, **k)
-def refresh(steps, report, week=4, final=True, edit=None, proj=None):
-    """Runs the pregame jobs once per (time, Sleeper changes); edit(file) changes the stored depth charts before the last one."""
+def refresh(steps, report, week=4, final=True, edit=None, news=None):
+    """Runs the pregame jobs once per (time, Sleeper changes); edit(file) changes the stored depth charts before the last one;
+    news {step: (report, file time)} is what the injury report says from that refresh on."""
     saved, clock = (dc.OUT, dc.BOARD, dc.fetch, dc.datetime, cw.DATA, build_roles.DATA), {}
     class At(datetime):
         @classmethod
@@ -74,6 +75,8 @@ def refresh(steps, report, week=4, final=True, edit=None, proj=None):
             dc.OUT, dc.BOARD, dc.datetime, cw.DATA, build_roles.DATA = j("depth_charts.json"), None, At, d, d
             for k, (t, changes) in enumerate(steps):
                 clock["now"] = U(t); dc.fetch = lambda url: sleeper(changes)
+                if news and k in news:
+                    s_ = stats(news[k][0], week, final); s_["injuries"]["source_updated"] = news[k][1]; json.dump(s_, open(j("stats/2026.json"), "w"))
                 if edit and k == len(steps) - 1:
                     old = json.load(open(dc.OUT)); old = edit(old) or old; json.dump(old, open(dc.OUT, "w"))
                 with contextlib.redirect_stdout(None):
@@ -99,8 +102,8 @@ still, clr = two(BEFORE), two()
 ok(avail(still) == 0.5 and moved(still) > 0, f"A. Still Questionable at the last refresh: the report's 50% stays and part of his work moves ({moved(still):.2f} targets)")
 ok(avail(clr) == roles.CLEARED == 0.9 and moved(clr) == 0, "A. Sleeper dropped the tag 50 minutes before kickoff: 90%, and his work is no longer handed to teammates")
 ok(clr["roles"]["w1"][5] == "Questionable" and clr["roles"]["w1"][8] == 1, "A. … the report's designation is kept beside it, never rewritten as healthy")
-ok(clr["roles"]["w1"][9] == {"base": 0.5, "practice": "DNP", "seen": "2026-10-04T15:40Z", "at": "2026-10-04T16:30Z", "news": "2026-10-04T16:10Z", "report": "2026-10-04T07:01Z"},
-   "A. … with the report's own chance, practice and time, and when Sleeper's tag went")
+ok(clr["roles"]["w1"][9] == {"base": 0.5, "practice": "DNP", "seen": "2026-10-04T15:40Z", "at": "2026-10-04T16:30Z", "report": "2026-10-04T07:01Z"},
+   "A. … with the report's own chance, practice and time, and the two refreshes around it")
 ok(avail(two(report=LP)) == 0.9 and avail(two(report={"w1": ("Questionable", None)})) == 0.9, "A. Limited practice (68%) and no practice entry (75%) rise to 90% too")
 full = two(report=FP)
 ok(avail(full) == 0.98 and full["roles"]["w1"][9]["base"] == 0.98, "A. Full practice was already 98%: a clearance never lowers it to 90%")
@@ -119,23 +122,49 @@ q_out = two({"q1": Q("Out")}, qb, {"q1": Q()})
 ok(q_out["roles"]["q1"][2] == 0 and q_out["roles"]["q2"][2] == 1, "A. A starter ruled out late still hands the job to the next quarterback")
 
 # ---------------------------------------------------------------- B. capture, and evidence that must change nothing
-ok(clr["depth"]["cleared"] == {"w1": {"team": "TB", "seen": "2026-10-04T15:40Z", "at": "2026-10-04T16:30Z", "news": "2026-10-04T16:10Z"}} and still["depth"]["cleared"] == {}, "B. The depth chart file records who lost the tag, between which refreshes and Sleeper's time for it")
+ok(clr["depth"]["cleared"] == {"w1": {"team": "TB", "seen": "2026-10-04T15:40Z", "at": "2026-10-04T16:30Z", "base": 0.5}} and still["depth"]["cleared"] == {}, "B. The depth chart file records who lost the tag, between which refreshes and what the report said then")
 again = refresh([(EARLY, BEFORE), ("2026-10-04T16:20", CLEAR), ("2026-10-04T16:45", CLEAR)], DNP)
 ok(avail(again) == 0.9 and again["depth"]["cleared"]["w1"]["at"] == "2026-10-04T16:20Z", "B. A later refresh keeps the first record of it")
-ok(avail(two({"w1": Q(None, news_updated=None)})) == 0.9, "B. Without Sleeper's time, a tag still there 80 minutes before kickoff and gone after is close enough")
-ok(avail(two({"w1": Q(None, news_updated=ms("2026-10-02T12:00"))})) == 0.9, "B. … and news from before the tag was last seen isn't taken for the time of the change")
+ok(len({json.dumps(two({"w1": Q(None, news_updated=n)})["roles"]) for n in (None, "noon", ms("2026-10-02T12:00"), ms("2026-10-04T12:00"), ms("2026-10-04T16:10"))} | {json.dumps(clr["roles"])}) == 1,
+   "B. Sleeper's news time is never read: none, unreadable, old or recent, the result is the same")
+ok(avail(two(t0="2026-10-04T15:00")) == 0.9 and avail(two(t0="2026-10-04T14:59")) == 0.5, "B. The tag has to be seen inside the last two hours: exactly two hours before kickoff counts, a minute earlier doesn't")
 SAT = "2026-10-03T21:00"
-ok(avail(two(t0=SAT)) == 0.9, "B. Last seen the evening before: Sleeper's own time puts the change inside the last two hours")
-def drop(**k): return lambda old: old["cleared"].__setitem__("w1", {**{"team": "TB", "seen": "2026-10-04T15:40Z", "at": "2026-10-04T16:20Z", "news": None}, **k})
+soon = lambda k: k["w1"]["base"] is not None and k["w1"]["seen"] == "2026-10-03T21:00Z"
+eve = two(t0=SAT)   # news 50 minutes before kickoff, about anything
+ok(soon(eve["depth"]["cleared"]) and avail(eve) == 0.5 and len(eve["roles"]["w1"]) == 9 and moved(eve) == moved(still), "B. Tag last seen the evening before, recent news about him: when it went is unknown, so the report's 50% stays")
+# newer word on him from the injury report: its file's time says nothing about him, a changed row does
+def reissue(row, stamp_, steps=((EARLY, BEFORE), (LATE, CLEAR)), at=1, report=DNP): return refresh(list(steps), report, news={at: (row, stamp_)})
+same = reissue(DNP, "2026-10-04T16:25Z")
+ok(avail(same) == 0.9 and same["roles"]["w1"][9]["report"] == "2026-10-04T16:25Z", "B. The report's file is rebuilt after the tag was seen with the same word on him: the clearance stands")
+others = reissue({**DNP, "w2": ("Questionable", "LP")}, "2026-10-04T16:25Z")
+ok(avail(others) == 0.9 and avail(others, "w2") == 0.68, "B. … and with news about a teammate only")
+worse = reissue(DNP, "2026-10-04T16:25Z", report=LP)
+ok(avail(worse) == 0.5 and len(worse["roles"]["w1"]) == 9, "B. The report changes its word on him (limited to did not practice) by the time the tag is gone: the newer report decides")
+three = ((EARLY, BEFORE), ("2026-10-04T16:10", CLEAR), ("2026-10-04T16:30", CLEAR), ("2026-10-04T16:45", CLEAR))
+late_q = reissue(DNP, "2026-10-04T16:25Z", three, 2, LP)
+ok(avail(refresh(list(three), LP)) == 0.9 and avail(late_q) == 0.5, "B. … or after he had been cleared, and it still decides at the refresh after that")
+new_q = reissue(DNP, "2026-10-04T16:25Z", report={"w2": ("Questionable", "LP")})
+ok(avail(new_q) == 0.5 and new_q["depth"]["cleared"]["w1"]["base"] is None, "B. A Questionable the report didn't have when the tag was last seen isn't one that was cleared")
+# the report's word at the refresh that saw the tag comes from that refresh's roles.json, or it isn't known
+def word(src="2026-10-04T15:40Z", **k):
+    row = {**dict(zip(("n", "l", "s", "sl", "depth", "status", "team", "week", "fresh"), (0.5, 0.85, None, None, 1, "Questionable", "TB", 4, 1))), **k}
+    old = {"updated": "2026-10-04T15:40Z", "teams": {"TB": {"LWR": [["w1", "w1", "WR", "Questionable"]]}}}
+    return dc.cleared(sleeper(CLEAR), old, U(LATE), {"source": f"Sleeper depth charts ({src}) + injury report (week 4)", "players": {"w1": list(row.values())}})["w1"]["base"]
+ok(word() == 0.5 and [word(src="2026-10-04T13:00Z"), word(status="Out"), word(team="ATL"), word(fresh=0)] == [None] * 4, "B. The report's word then is read only from that refresh's roles, on this team, from a final report that had him Questionable")
+again_q = refresh([(EARLY, BEFORE), ("2026-10-04T16:00", CLEAR), ("2026-10-04T16:20", BEFORE), (LATE, CLEAR)], DNP)
+ok(avail(again_q) == 0.9 and again_q["depth"]["cleared"]["w1"]["seen"] == "2026-10-04T16:20Z", "B. Tagged again and cleared again: the later pair of refreshes is the one that counts")
+def drop(**k): return lambda old: old["cleared"].__setitem__("w1", {**{"team": "TB", "seen": "2026-10-04T15:40Z", "at": "2026-10-04T16:20Z", "base": 0.5}, **k})
 kept = lambda **k: refresh([(EARLY, BEFORE), ("2026-10-04T16:20", CLEAR), (LATE, CLEAR)], DNP, edit=drop(**k))
 ok(avail(kept()) == 0.9, "B. (control: the stored record the next cases spoil does count when it is sound)")
 NOTHING = {
     "absent: never seen Questionable, only a generic Active and no designation": lambda: two(before={}),
     "absent: no earlier file": lambda: refresh([(LATE, CLEAR)], DNP),
     "missing: the injury field isn't in the response": lambda: two({"w1": dict(injury_status=DROP, news_updated=ms("2026-10-04T16:10"))}),
-    "ambiguous: last seen the evening before and no time for the change": lambda: two({"w1": Q(None)}, t0=SAT),
-    "ambiguous: the change was dated before the last two hours": lambda: two({"w1": Q(None, news_updated=ms("2026-10-04T12:00"))}, t0=SAT),
-    "ambiguous: news older than the tag, tag last seen the evening before": lambda: two({"w1": Q(None, news_updated=ms("2026-10-02T12:00"))}, t0=SAT),
+    "ambiguous: last seen the evening before, no news": lambda: two({"w1": Q(None)}, t0=SAT),
+    "ambiguous: last seen the evening before, unrelated news inside the last two hours": lambda: two(t0=SAT),
+    "ambiguous: last seen that morning, a refresh with it gone inside the last two hours": lambda: two(t0="2026-10-04T13:30"),
+    "ambiguous: seen and gone that morning, still gone near kickoff": lambda: refresh([("2026-10-04T13:00", BEFORE), ("2026-10-04T14:00", CLEAR), (EARLY, CLEAR), (LATE, CLEAR)], DNP),
+    "ambiguous: no roles from the refresh that saw the tag": lambda: kept(base=None),
     "ambiguous: a designation Sleeper calls NA": lambda: two({"w1": Q("NA")}),
     "stale: the tag was last seen three days before": lambda: two(t0="2026-10-01T16:00"),
     "conflicting: the tag came back": lambda: refresh([(EARLY, BEFORE), ("2026-10-04T16:10", CLEAR), (LATE, BEFORE)], DNP),
@@ -147,7 +176,7 @@ NOTHING = {
     "malformed: a time with no zone": lambda: kept(seen="2026-10-04T15:40"),
     "malformed: a time from the future": lambda: kept(at="2026-10-04T16:50Z"),
     "malformed: gone before it was seen": lambda: kept(seen="2026-10-04T16:25Z"),
-    "malformed: an unreadable time for the change": lambda: kept(news="noon"),
+    "malformed: an unreadable chance at that refresh": lambda: kept(base="half"),
     "malformed: the record isn't a record": lambda: refresh([(EARLY, BEFORE), ("2026-10-04T16:20", CLEAR), (LATE, CLEAR)], DNP, edit=lambda old: old["cleared"].__setitem__("w1", ["cleared"])),
     "malformed: the whole list isn't one": lambda: refresh([(EARLY, BEFORE), ("2026-10-04T16:20", CLEAR), (LATE, CLEAR)], DNP, edit=lambda old: old.__setitem__("cleared", "yes")),
     "malformed: the last file has broken rows": lambda: two(edit=lambda old: old["teams"]["TB"].__setitem__("LWR", [["w1"]])),
@@ -169,11 +198,11 @@ post = refresh([(EARLY, BEFORE), ("2026-10-04T17:20", {"w1": Q(None, news_update
 ok(avail(post) == 0.5 and len(post["roles"]["w1"]) == 9 and moved(post) == moved(still), "C. First seen after kickoff, whatever time Sleeper gives it: the pregame forecast stays as it was")
 hold = refresh([(EARLY, BEFORE), (LATE, CLEAR), ("2026-10-04T18:00", {"w1": Q("Out")})], DNP)
 ok(hold["roles"]["w1"] == clr["roles"]["w1"], "C. Hurt in the game after being cleared: what was known at kickoff stays")
-at_ = lambda t: roles.clearance(dict(team="TB", seen="2026-10-04T15:40Z", at=t, news=None), "TB", U("2026-10-04T17:00"), U("2026-10-04T20:00"))
+at_ = lambda t: roles.clearance(dict(team="TB", seen="2026-10-04T15:40Z", at=t, base=0.5), "TB", U("2026-10-04T17:00"), U("2026-10-04T20:00"), 0.5)
 ok(at_("2026-10-04T16:59Z") and not at_("2026-10-04T17:00Z"), "C. The minute before kickoff counts, kickoff itself doesn't")
-rec = lambda **k: roles.clearance({**dict(team="TB", seen="2026-10-04T15:40Z", at="2026-10-04T16:20Z", news=None), **k}, "TB", U("2026-10-04T17:00"), U(LATE))
-ok(rec() and not any(rec(**k) for k in (dict(team="ATL"), dict(seen="2026-09-27T15:40Z", at="2026-09-27T16:30Z"), dict(at="2026-10-04T16:50Z"), dict(seen="2026-10-04T16:25Z"))), "C. The rule itself refuses another team's, another game's, a future and a backwards record, whatever the capture let through")
-real, soft = roles.clearance, NOTHING["ambiguous: last seen the evening before and no time for the change"]
+rec = lambda **k: roles.clearance({**dict(team="TB", seen="2026-10-04T15:40Z", at="2026-10-04T16:20Z", base=0.5), **k}, "TB", U("2026-10-04T17:00"), U(LATE), 0.5)
+ok(rec() and not any(rec(**k) for k in (dict(team="ATL"), dict(seen="2026-09-27T15:40Z", at="2026-09-27T16:30Z"), dict(at="2026-10-04T16:50Z"), dict(seen="2026-10-04T16:25Z"), dict(seen="2026-10-04T14:59Z"), dict(base=0.68), dict(base=None))), "C. The rule itself refuses another team's, another game's, a future and a backwards record, whatever the capture let through")
+real, soft = roles.clearance, NOTHING["ambiguous: last seen the evening before, unrelated news inside the last two hours"]
 roles.clearance = lambda ev, *a: ev
 try: ok(avail(soft()) == 0.9, "C. Negative control: with the rule's safeguards removed the ambiguous record does lift him, so these checks can fail")
 finally: roles.clearance = real
@@ -196,7 +225,7 @@ def page_files(practice, cleared):
     st = copy.deepcopy(ST)
     st["injuries"] = {"week": WK, "source_updated": "2026-10-04T07:01Z", "cols": INJ, "teams": {"TB": [[NAME, "RB", SID, "Questionable", practice, "Knee", None, practice, practice]]}}
     chart = {"teams": {"TB": {"RB": [[SID, NAME, "RB", "" if cleared else "Questionable"]]}}}
-    if cleared: chart["cleared"] = {SID: {"team": "TB", "seen": "2026-10-04T15:40Z", "at": "2026-10-04T16:30Z", "news": "2026-10-04T16:10Z"}}
+    if cleared: chart["cleared"] = {SID: {"team": "TB", "seen": "2026-10-04T15:40Z", "at": "2026-10-04T16:30Z", "base": roles.availability("Questionable", practice)}}
     r = roles.team_roles(st, chart, None, U("2026-10-04T16:31"))[SID]
     row = [r["n"], r["l"], None, None, 1, r["status"], "TB", r["week"], int(r["fresh"])] + ([{**r["clear"], "report": "2026-10-04T07:01Z"}] if r["clear"] else [])
     return st, {"updated": "2026-10-04T16:31Z", "players": {SID: row}}
@@ -242,7 +271,7 @@ ok(abs(t["a"]["est"] - 0.5 * t["a"]["cond"]) < 0.02 and abs(c["a"]["est"] - 0.9 
    f"D. This week's projection follows the chance: {t['a']['est']:.1f} with the tag, {c['a']['est']:.1f} cleared, {f['a']['est']:.1f} after a full practice")
 ok(t["a"]["cond"] == c["a"]["cond"] == f["a"]["cond"], f"D. What he scores if he plays ({c['a']['cond']:.1f}) is the same: availability never touches his workload")
 why = c["a"]["inputs"][0]
-ok(all(x in why for x in ("Questionable on the Week 4 injury report", "did not practice", "report as of Oct 4, 3:01 AM EDT", "Sleeper dropped the tag Oct 4, 12:10 PM EDT, before kickoff", "90% chance to play, up from 50% on the report alone", "availability only, his workload could still be limited")), f"D. The inputs name the report, the clearance, both times and what it doesn't say ({why})")
+ok(all(x in why for x in ("Questionable on the Week 4 injury report", "did not practice", "report file updated Oct 4, 3:01 AM EDT", "Sleeper dropped the tag between Oct 4, 11:40 AM EDT and Oct 4, 12:30 PM EDT, before kickoff", "90% chance to play, up from 50% on the report alone", "availability only, his workload could still be limited")), f"D. The inputs name the report, the clearance, the two refreshes around it and what it doesn't say ({why})")
 ok("98% chance to play ·" in f["a"]["inputs"][0] and "up from" not in f["a"]["inputs"][0], "D. After a full practice it says 98% with no rise claimed")
 ok("Sleeper" not in t["a"]["inputs"][0] and "50% chance to play" in t["a"]["inputs"][0], "D. With the tag still on, the words are the ones from before")
 b = G("broken note")

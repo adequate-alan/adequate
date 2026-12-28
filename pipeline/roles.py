@@ -33,9 +33,13 @@ report said. So with `now` given (build_roles.py) such a designation decides ins
 counting as last week's (30% / 50%) or being ignored once the final report is in (a late scratch).
 
 The other direction (Dec 28, Jalen Coker, Week 16): the final report is a day or two old by kickoff, so a player it lists
-Questionable whom Sleeper then clears stayed at the report's 50-75%. When Sleeper drops this game's Questionable in the
-last two hours before kickoff (`clearance`; inactives are due 90 minutes before), his chance is at least CLEARED. Fitted on
-the depth charts committed before each game, Weeks 4-16 2026: 25 of 27 such RB / WR / TE played (69% by the report). It
+Questionable whom Sleeper then clears stayed at the report's 50-75%. When one refresh in the last two hours before kickoff
+still has this game's Questionable and a later one doesn't (`clearance`; inactives are due 90 minutes before), his chance
+is at least CLEARED. The two refreshes are the only evidence of when it happened. The report has no time per player either
+(only its file does), so a report whose word on him changed since the first of the two decides again. CLEARED is from the
+depth charts committed before each game, Weeks 4-16 2026: 25 of 27 such RB / WR / TE played (69% by the report),
+but their tag was last seen 4 to 26 hours before kickoff (no two refreshes fell in the last two hours then), so none of
+the 27 meets this rule and 90% is carried over, not measured on it. It
 never lowers a higher chance (98% after a full practice), never applies to a quarterback (dressed isn't starting) and
 says nothing about how much he plays. Anything unclear, early, old or about another game changes nothing.
 
@@ -113,24 +117,22 @@ def late_word(status, practice, days):
 
 
 CLEARED = 0.9                # chance to play once Sleeper drops this game's Questionable shortly before kickoff
-CLEAR_HOURS, SEEN_HOURS = 2.0, 48.0   # the change itself this close to kickoff; the tag last seen no earlier than this
+CLEAR_HOURS = 2.0            # both refreshes, the last with the tag and the first without it, this close to kickoff
 
 
-def clearance(ev, tm, kick, now):
+def clearance(ev, tm, kick, now, base):
     """build_depth_charts.py's record of Sleeper dropping his Questionable, when it is surely about this game: same team, both
-    refreshes before this kickoff, and the change (Sleeper's time, else the last refresh that still had the tag) inside
-    CLEAR_HOURS of it. -> the record, or None."""
+    refreshes inside the last CLEAR_HOURS before this kickoff, and the injury report giving him the same chance (`base`)
+    as when the tag was last seen: a different one is newer word on him, whatever its file's time. -> the record, or None."""
     if not isinstance(ev, dict) or ev.get("team") != tm or not kick or not now: return None
     def at(k):
         try: t = datetime.fromisoformat(str(ev.get(k)).replace("Z", "+00:00"))
         except ValueError: return None
         return t if t.tzinfo else None
-    seen, got, news = at("seen"), at("at"), at("news")
+    seen, got = at("seen"), at("at")
     if not seen or not got or not seen < got <= now or got >= kick: return None
-    if ev.get("news") is not None and (not news or not seen <= news <= got): return None
-    hours = lambda t: (kick - t).total_seconds() / 3600
-    if hours(seen) > SEEN_HOURS or hours(news or seen) > CLEAR_HOURS: return None
-    return ev
+    if (kick - seen).total_seconds() / 3600 > CLEAR_HOURS: return None
+    return ev if ev.get("base") == round(base, 3) else None
 
 
 def latest_practice(row, ci):
@@ -182,7 +184,7 @@ def starts(stats_list):
 
 def team_roles(stats, depth, prior_stats=None, now=None):
     """Sleeper ID → dict(pos, team, week, depth, status, fresh, avail, n, l, s, sl, clear) (fresh: this game's report is out;
-    clear: None, or why his chance counts Sleeper's clearance: {base, practice, seen, at, news}):
+    clear: None, or why his chance counts Sleeper's clearance: {base, practice, seen, at}):
     n / l = expected-points multiplier for the next game / later weeks, s / sl = chance to start (quarterbacks).
     now (aware datetime): lets Sleeper's Out / Doubtful close to kickoff decide (late_word); without it only the report does."""
     kicks = kickoffs(stats) if now else {}
@@ -238,9 +240,9 @@ def team_roles(stats, depth, prior_stats=None, now=None):
                 if word is not None and word < a: status, a, known = sleeper, word, True
                 clear = None
                 if tm in fresh and pos != "QB" and status == "Questionable" and not st:   # st: Sleeper lists nothing now
-                    ev = clearance(dropped.get(sid), tm, kick, now)
+                    ev = clearance(dropped.get(sid), tm, kick, now, a)
                     if ev:
-                        clear = {"base": a, "practice": rep[1], "seen": ev["seen"], "at": ev["at"], "news": ev.get("news")}
+                        clear = {"base": a, "practice": rep[1], "seen": ev["seen"], "at": ev["at"]}
                         a = max(a, CLEARED)
                 al = 0.0 if status == "IR" else LATER_AVAIL if status in SHORT_TERM else 1.0
                 rows.append(dict(sid=sid, name=name, pos=pos, team=tm, week=wk, depth=k + 1, status=status, avail=a, avail_l=al, fresh=known, clear=clear))

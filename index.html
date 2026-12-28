@@ -7418,7 +7418,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     && typeof r[6] === "string" && r[6] && (r[7] == null || Number.isFinite(r[7]));
   // Sleeper dropped his Questionable just before kickoff (roles.py `clearance`): what the inputs line explains. Words only,
   // the chance itself is r[0]; a malformed note is left out.
-  const clearOk = c => c && typeof c === "object" && Number.isFinite(c.base) && Number.isFinite(Date.parse(c.at)) ? c : null;
+  const clearOk = c => c && typeof c === "object" && Number.isFinite(c.base) && [c.seen, c.at].every(t => Number.isFinite(Date.parse(t))) ? c : null;
   function setRoles(map, at) {
     const ok = {}; let dropped = 0, shape = map && typeof map === "object" && !Array.isArray(map);
     if (shape) Object.entries(map).forEach(([sid, r]) => { if (roleOk(r)) ok[sid] = r; else dropped++; });
@@ -7524,9 +7524,8 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     if (e.pos === "QB") return `QB${R.depth} on the depth chart${st ? ` (${st})` : ""} · ${R.start < 0.005 ? "not expected to start (relief only)" : `${pctTxt(R.start)} chance to start`}${R.later ? " (later weeks)" : ""} · if he starts: ${fp(cond)}`;
     if (R.clear) {
       const c = R.clear, t = s => etStamp(s || ""), pr = { DNP: "did not practice", LP: "limited practice", FP: "full practice" }[c.practice];
-      const rep = [pr, t(c.report) && `report as of ${t(c.report)}`].filter(Boolean).join(", ");
-      const when = t(c.news) || (t(c.seen) ? `between ${t(c.seen)} and ${t(c.at)}` : `by ${t(c.at)}`);
-      return `Questionable on the Week ${R.next} injury report${rep ? ` (${rep})` : ""} · Sleeper dropped the tag ${when}, before kickoff · ${pctTxt(R.m)} chance to play${R.m > c.base ? `, up from ${pctTxt(c.base)} on the report alone` : ""} · that's availability only, his workload could still be limited · if he plays: ${fp(cond)}`;
+      const rep = [pr, t(c.report) && `report file updated ${t(c.report)}`].filter(Boolean).join(", ");
+      return `Questionable on the Week ${R.next} injury report${rep ? ` (${rep})` : ""} · Sleeper dropped the tag between ${t(c.seen)} and ${t(c.at)}, before kickoff · ${pctTxt(R.m)} chance to play${R.m > c.base ? `, up from ${pctTxt(c.base)} on the report alone` : ""} · that's availability only, his workload could still be limited · if he plays: ${fp(cond)}`;
     }
     return `${st || "Availability"}: ${pctTxt(R.m)} chance to play · if he plays: ${fp(cond)}`;
   }
