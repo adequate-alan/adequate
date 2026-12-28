@@ -3074,6 +3074,7 @@ dialog.bids-dialog::backdrop { background: var(--backdrop); }
 .fa-proj b { font-size: 0.98rem; font-weight: 800; color: var(--heading); }
 .fa-proj.bye, .fa-proj.none, .fa-proj.pending, .fa-proj.dnp { color: var(--muted); }
 .fa-proj small { display: block; font-size: 0.6rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+#fa-wrap .fa-proj small { white-space: normal; line-height: 1.25; }   /* "Final · pts pending" may take two lines: on one line it made the column 142px and pushed Fit past the table's edge */
 .fa-proj.final b { color: var(--ink); }
 .fa-mx-sub.live { color: var(--rb-text); font-weight: 650; }
 .fa-proj.out { color: var(--st-out-text); font-weight: 700; font-size: 0.78rem; }
