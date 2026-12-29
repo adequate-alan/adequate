@@ -349,7 +349,8 @@ BYE_ST["schedule"]["TB"] = [r for r in ST["schedule"]["TB"] if r[0] != WK]
 for v in BYE_PROJ["f"].values(): v[13] = WK + 1
 for v in BYE_ROLES["players"].values(): v[7] = WK + 1
 BYE = cw.build(2026, BYE_ST, BYE_PROJ, BYE_ROLES, {"updated": "2026-10-02T15:00Z"}, None, U("2026-10-02T15:00"), None, None)
-FILES = {"bye, none": None, "bye, used": BYE, "none": None, "used": CUR, "other projections": {**CUR, "proj": "2026-09-22T14:40Z"}, "old": {**CUR, "updated": "2026-09-27T15:00Z"}, "broken entry": bad, "not an object": [1]}
+other_week = copy.deepcopy(CUR); other_week["teams"]["TB"]["week"] = WK + 1   # the same work, filed for the week after his projection's
+FILES = {"bye, none": None, "bye, used": BYE, "none": None, "used": CUR, "other projections": {**CUR, "proj": "2026-09-22T14:40Z"}, "old": {**CUR, "updated": "2026-09-27T15:00Z"}, "broken entry": bad, "another week": other_week, "not an object": [1]}
 
 class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
@@ -393,6 +394,8 @@ bn, bu = got["bye, none"][THIRD], got["bye, used"][THIRD]
 ok(bu[0]["kind"] == bn[0]["kind"] == "bye" and bu[0]["est"] == 0 and bu[1]["cond"] > bn[1]["cond"] + 0.3 and bu[1]["ros"] == bn[1]["ros"] > 0,
    f"E. On a bye he's projected 0, and the extra work is in the next game only ({bn[1]['cond']:.1f} → {bu[1]['cond']:.1f}), not in ROS PPG")
 ok(u["board"] == n["board"] and len(n["board"]) > 5000, "E. The Rankings board (ranks, tiers, values) is identical")
+ok(all(got["another week"][s_][i]["cond"] == n[s_][i]["cond"] for s_ in (NEXT, THIRD) for i in (0, 1)),
+   f"E. Work filed for another week than his projection's is used in neither week ({got['another week'][NEXT][0]['cond']:.1f}, {got['another week'][NEXT][1]['cond']:.1f})")
 for k in ("other projections", "old", "broken entry", "not an object"):
     ok(got[k][NEXT][0]["cond"] == n[NEXT][0]["cond"], f"E. File from {k}: his projection is left as it was" if k == "other projections" else f"E. {k[0].upper() + k[1:]} file: his projection is left as it was")
 ok(u["bad"] == n["bad"], f"E. The page's own projection check reads the same with the file {u['bad'][:2]}")
