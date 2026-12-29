@@ -10,7 +10,7 @@ this one measures what is painted, text against text and logos, inside it. A QB,
   - keyboard focus on a section tab shows a whole ring, and no label moves when it appears
   - Compare: the hint above the search field stays clear of the field's focus ring
   - the scoring line under the name wraps between rules, never inside one ("TE Premium" / "+"), at its own size and
-    squeezed down to 90px, with the text size unchanged; a 39-character player name stays clear of the close button
+    squeezed down to 90px, with the text size unchanged; no Overview figure ends in an ellipsis; a 39-character player name stays clear of the close button
 Frozen clock and stats, no league, no outside service (fonts fall back to Arial). SHOTS=dir saves images.
 
 Run: python3 tests/player_details_fit_check.py   (CHROMIUM=/path/to/chromium if needed)
@@ -56,6 +56,9 @@ LONG = """() => { const n = document.getElementById('pm-name'), t = n.textConten
   const r = document.createRange(); r.selectNodeContents(n); const x = document.querySelector('#player-modal .pm-close, #player-modal [data-close], #player-modal button[aria-label^=Close]').getBoundingClientRect();
   const hit = [...r.getClientRects()].some(b => b.right > x.left && b.left < x.right && b.bottom > x.top && b.top < x.bottom), m = document.getElementById('player-modal');
   const o = { hit, side: m.scrollWidth - m.clientWidth, lines: new Set([...r.getClientRects()].map(b => Math.round(b.top))).size }; n.textContent = t; return o; }"""
+# Overview figures: none cut off, also with three starred game scores in Recent production
+CUT = """() => { const v = [...document.querySelectorAll('#player-modal .ov-val')].filter(e => e.checkVisibility()), c = () => v.filter(e => e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().right > e.parentElement.getBoundingClientRect().right + .5).map(e => e.textContent);
+  const a = c(), t = v.find(e => / · /.test(e.textContent)); let b = []; if (t) { const k = t.textContent; t.textContent = '42.5* · 35.4* · 26.2*'; b = c(); t.textContent = k; } return { n: v.length, cut: a.concat(b) }; }"""
 PICK = """pos => { const tr = [...document.querySelectorAll('#rank-body tr.player')].find(t => t.querySelector('.pos-col .pos')?.classList.contains(pos)); const a = [...tr.querySelectorAll('[data-player]')]; (a.find(e => e.querySelector('.pl-name')) || a[0]).click(); }"""
 
 if __name__ == "__main__":
@@ -90,6 +93,7 @@ if __name__ == "__main__":
             moved = pg.evaluate(LABELS); pg.focus("[data-pp-more]"); rings.append(pg.evaluate(RING))
             ok(all(r["on"] and r["whole"] for r in rings), f"{w}px: a focused section tab shows its whole ring", rings)
             ok(labels == moved == pg.evaluate(LABELS), f"{w}px: no tab label moves when the ring appears", [labels, moved])
+            cut = pg.evaluate(CUT); ok(cut["n"] >= 4 and not cut["cut"], f"{w}px: no Overview figure is cut off, three starred game scores included", cut)
             rl = pg.evaluate(RULES)
             ok(rl["text"] == " · ".join(rl["parts"]) and "TE Premium +" in rl["parts"] and rl["fs"] == "11.2px", f"{w}px: the scoring line is one piece per rule at its usual size", rl)
             ok(not rl["split"] and not rl["out"] and not rl["squeezed"], f"{w}px: no scoring rule breaks across lines or leaves the panel, even squeezed to 90px", rl)
