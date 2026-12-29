@@ -34,4 +34,4 @@ For an audit, critique, copy, phone or polish pass, or when a change touches for
 5. Measure only visible elements. Skip `[hidden]` and `content-visibility` panels, or the Rankings board skews every count.
 6. Keep dense tables, number alignment, position colors, logos, focus rings and reduced motion.
 7. Score each item Pass, Partial, Fail, N/A or Unverified, and list what was skipped. Repeat step 3 and compare.
-8. Run `tests/ui_consistency_check.py` and `tests/phone_value_fit_check.py`. Real iPhone Safari stays Unverified until a person checks it.
+8. Run `tests/ui_consistency_check.py`, `tests/phone_value_fit_check.py` and, for the player drawer, `tests/player_details_fit_check.py`. Real iPhone Safari stays Unverified until a person checks it.
