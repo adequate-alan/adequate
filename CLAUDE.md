@@ -117,4 +117,4 @@ The W/L/T strip is the last five available completed head-to-head matchups, olde
 - **Destructive actions** (Disconnect, Discard) sit apart from ordinary ones and keep their confirmation or Undo.
 - **Trade meter:** side A red, side B neutral, at least 3:1 apart so it reads in grayscale. Never color alone.
 - An emulator result never counts as an iPhone Safari check.
-- Permanent checks: `tests/ui_consistency_check.py`, `tests/phone_value_fit_check.py`.
+- Permanent checks: `tests/ui_consistency_check.py`, `tests/phone_value_fit_check.py`, `tests/player_details_fit_check.py`.

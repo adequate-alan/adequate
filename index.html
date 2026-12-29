@@ -4041,6 +4041,7 @@ th.mk-col, td.mk-col { text-align: left; min-width: 0; }
 .btn[aria-pressed="true"] { border-color: var(--am-red); color: var(--am-red-text); }
 .pm-pick { margin-top: 12px; max-width: 480px; }
 .pm-pick .search { width: 100%; margin: 0; }
+.pm-pick .pm-pick-hint { margin: 0 0 8px; }   /* clear of the field's focus ring, which cut through the line */
 .pm-pick-list { list-style: none; margin: 6px 0 0; padding: 4px; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius-sm); }
 .pm-pick-list button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 8px; border: 0; border-radius: 5px; background: none; color: var(--cream); text-align: left; cursor: pointer; font-size: 0.86rem; }
 .pm-pick-list button:hover { background: var(--surface-hover); }
@@ -4054,6 +4055,8 @@ th.mk-col, td.mk-col { text-align: left; min-width: 0; }
 .ov-cell { display: flex; flex-direction: column; gap: 3px; padding: 12px 16px; background: var(--surface); min-width: 0; }
 .ov-label { font-size: 0.58rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
 .ov-val { font-size: 1.15rem; font-weight: 750; color: var(--cream); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* narrow phones: three game scores wrap instead of losing the third to an ellipsis */
+@container pm (max-width: 400px) { .ov-val { white-space: normal; overflow: visible; } }
 .ov-sub { font-size: 0.7rem; color: var(--muted); line-height: 1.35; }   /* wraps: injury context must never be cut off */
 .tv-find { margin: 14px 0 0; justify-content: flex-start; }
 .cmp-top { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; margin-bottom: 14px; }
@@ -4089,6 +4092,8 @@ th.mk-col, td.mk-col { text-align: left; min-width: 0; }
 .scroll-hint.more-l.more-r { -webkit-mask-image: linear-gradient(to right, transparent, #000 36px, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(to right, transparent, #000 36px, #000 calc(100% - 36px), transparent); }
 .pp-tabs .chip-btn { flex: none; white-space: nowrap; }
 .pp-tabs .chip-btn::after { bottom: 0; }
+/* the row clips what leaves it, so the focus ring is drawn inside; the label and its neighbours don't move */
+.pp-tabs .chip-btn:focus-visible { outline-offset: -2px; padding-inline: 5px; margin-inline: -4px; }
 /* Section tabs: the leading sections + More, at every width (Alan, Dec 8, audit H11; before: a sideways scroller in
    the drawer). */
 dialog.pm.drawer .pp-tabs.pp-tabs-more { margin-top: 18px; gap: 6px; flex-wrap: nowrap; }
@@ -4107,7 +4112,7 @@ dialog.pm.drawer .pp-sheet-list button { min-height: 38px; font-size: 0.88rem; }
   body.pp-side #rk-rail, body.pp-side .rk-skip { display: none !important; }
   body.pp-side dialog.pm.drawer { top: var(--pp-top, 0px); height: calc(100dvh - var(--pp-top, 0px)); }
 }
-@media (min-width: 1280px) and (max-width: 1339px) { dialog.pm.drawer { width: 428px; } dialog.pm.drawer .pp-tabs.pp-tabs-more { gap: 2px; } dialog.pm.drawer .pp-tabs-more .pp-tablist { display: flex; flex: 1 1 auto; justify-content: space-between; margin-right: 10px; } dialog.pm.drawer .pp-tabs-more .pp-more-btn { margin-left: 0; } dialog.pm.drawer .pp-tabs-more .chip-btn { font-size: 0.84rem; } }   /* the board needs 803px at 1280 */
+@media (min-width: 1280px) and (max-width: 1339px) { dialog.pm.drawer { width: 428px; } dialog.pm.drawer .pp-tabs.pp-tabs-more { gap: 2px; } dialog.pm.drawer .pp-tabs-more .pp-tablist { display: flex; flex: 1 1 auto; justify-content: space-between; margin-right: 10px; } dialog.pm.drawer .pp-tabs-more .pp-more-btn { margin-left: 0; } dialog.pm.drawer .pp-tabs-more .pp-more-btn:focus-visible { margin-left: -4px; } dialog.pm.drawer .pp-tabs-more .chip-btn { font-size: 0.84rem; } }   /* the board needs 803px at 1280 */
 /* Phones: three primary sections + More (bottom sheet). Rows are 44px tall for touch. */
 .pp-tabs.pp-tabs-phone { gap: 8px; justify-content: space-between; }
 .pp-tablist { display: contents; }
@@ -4216,6 +4221,7 @@ dialog.pm.drawer .pp-sheet-list button { min-height: 38px; font-size: 0.88rem; }
 .pm-head.tm .face.xl { box-shadow: inset 0 0 0 1px var(--line), 0 0 0 3px var(--surface), 0 0 0 5px color-mix(in srgb, var(--tc) 70%, transparent); }
 .pp-meta .tlogo { margin-right: -4px; }
 .pm-scoring { margin: 6px 0 0; font-size: 0.7rem; color: var(--muted); letter-spacing: 0.01em; }
+.pm-scoring span { white-space: nowrap; }   /* the line wraps between rules, never inside one ("TE Premium" / "+") */
 .tw-card { --ta: var(--ta-d, var(--line)); --tb: var(--tb-d, var(--line)); }
 :root[data-theme="light"] .tw-card { --ta: var(--ta-l, var(--line)); --tb: var(--tb-l, var(--line)); }
 .tw-card::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px; border-radius: var(--radius) var(--radius) 0 0; background: linear-gradient(to right, var(--ta) 50%, var(--tb) 50%); opacity: 0.85; }
@@ -4300,7 +4306,7 @@ dialog.pm.drawer .pp-sheet-list button { min-height: 38px; font-size: 0.88rem; }
 /* Schedule tab (Alan, Oct 10): rank bars, green = softest → red = toughest */
 .sc-card { border-radius: var(--radius); overflow: hidden; border: 1px solid var(--line-soft); background: var(--surface); }
 .sc-card .table-scroll { border: 0; border-radius: 0; }
-.gl-table.sc-table th, .gl-table.sc-table td { text-align: left; padding: 9px 7px; }
+.gl-table.sc-table th, .gl-table.sc-table td { text-align: left; padding: 9px 6px; }
 .gl-table.sc-table th:first-child, .gl-table.sc-table td:first-child { padding-left: 14px; }
 .gl-table.sc-table thead th { font-size: 0.66rem; letter-spacing: 0.04em; text-transform: none; font-weight: 600; color: var(--ink-2); }
 .sc-table td.gl-wk { font-size: 1.02rem; font-weight: 700; color: var(--ink); }
@@ -4311,6 +4317,9 @@ dialog.pm.drawer .pp-sheet-list button { min-height: 38px; font-size: 0.88rem; }
 .sc-opp { white-space: nowrap; }
 .sc-opp .sc-ha { display: inline-block; width: 20px; font-size: 0.7rem; color: var(--muted); }
 .sc-opp .tlogo { width: 24px; height: 24px; margin: 0; vertical-align: middle; }
+/* a table cell gives a max-width: 100% image no room of its own, so the opponent's logo ran into the next column
+   (Schedule: under the Matchup tag on phones; Game Log: the opponent touched the result) */
+.gl-table .gl-opp .tlogo, .gl-table .sc-opp .tlogo { max-width: none; }
 .sc-opp .sc-ab { display: none; margin-left: 5px; font-size: 0.72rem; font-weight: 600; color: var(--ink-2); }
 .sc-bye { color: var(--muted); font-weight: 600; }
 .sc-rk { display: inline-flex; align-items: center; gap: 7px; }
@@ -4333,6 +4342,15 @@ dialog.pm.drawer .pp-sheet-list button { min-height: 38px; font-size: 0.88rem; }
 @media (max-width: 520px) { .sc-bar { width: 24px; } .gl-table.sc-table th, .gl-table.sc-table td { padding: 8px 4px; } .sc-rk { gap: 5px; } .sc-opp .sc-ab { display: none; } }
 @container pm (max-width: 430px) { .sc-bar { width: 14px; } .sc-vd { padding: 2px 4px; font-size: 0.62rem; } .sc-wk { display: none; } .sc-opp .sc-ha { width: 16px; } .gl-table.sc-table thead th { font-size: 0.6rem; white-space: normal; } }
 @media (max-width: 520px) { .sc-bar { width: 14px; } .sc-vd { padding: 2px 4px; font-size: 0.62rem; } .sc-wk { display: none; } .sc-opp .sc-ha { width: 16px; } .gl-table.sc-table thead th { font-size: 0.6rem; white-space: normal; } }
+/* narrow panels: the bar sits under its rank, so all four ranks fit beside the logo down to 320px without scrolling */
+@container pm (max-width: 460px) { .sc-rk { flex-direction: column-reverse; align-items: flex-start; gap: 3px; } .sc-rk b { line-height: 1.1; } .sc-bar { width: 28px; height: 5px; } .gl-table.sc-table thead th { white-space: normal; } }
+@container pm (max-width: 430px) { .gl-table.sc-table th, .gl-table.sc-table td { padding-inline: 3px; } .gl-table.sc-table th:first-child, .gl-table.sc-table td:first-child { padding-left: 12px; } }
+@container pm (max-width: 370px) {
+  .sc-opp .tlogo { width: 20px; height: 20px; }
+  .sc-table .sc-now { padding-inline: 4px; }
+  .gl-table.sc-table th:first-child, .gl-table.sc-table td:first-child { padding-left: 8px; }
+  .sc-hw { font-size: 0; } .sc-hw::before { content: attr(data-short); font-size: 0.6rem; }
+}
 .sc-verdict { font-size: 0.74rem; font-weight: 650; color: var(--muted); }
 .sc-verdict.good { color: var(--rb-text); } .sc-verdict.neutral { color: var(--text-secondary); } .sc-verdict.tough { color: var(--qb-text); }
 /* Modal top: identity, numbers and actions left; this week's matchup right (desktop). On narrower screens the
@@ -21103,7 +21121,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
             <h2 class="pm-name" id="pm-name">${esc(info.name)}</h2>
             <div class="pp-meta">${pos ? `<span class="pos ${esc(pos)}">${esc(pos)}</span>` : ""}${info.team ? teamLogo(info.team, "sm") : ""}<span>${esc(info.team && teamMeta(info.team) ? teamMeta(info.team).nick + " · " : "")}${meta.map(esc).join(" · ")}</span></div>
             ${LG.active ? `<div class="pm-owner">${ownPill(own)}</div>` : ""}
-            <p class="pm-scoring" title="Every fantasy point on this page is computed from his raw NFL stats with these scoring rules">${esc(scoringLabel())}</p>
+            <p class="pm-scoring" title="Every fantasy point on this page is computed from his raw NFL stats with these scoring rules">${scoringLabel().split(" · ").map(x => `<span>${esc(x)}</span>`).join(" · ")}</p>
           </div>
         </div>
         ${(() => { const k = loaded ? rosLine(p, curT, true) : null;
@@ -21479,8 +21497,8 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
         <thead><tr><th scope="col">Week</th><th scope="col">Opp</th><th scope="col" class="sc-help" title="Blend of the four ranks: points 40%, EPA 25%, success 20%, explosive 15%">Matchup</th>
           <th scope="col" class="sc-help" title="Fantasy points allowed per game to ${esc(info.pos)}s. 1 = allows the most (best matchup).">FPs vs ${esc(info.pos)}</th>
           <th scope="col" class="sc-help" title="Expected points added per ${run} allowed. 1 = gives up the most per play.">EPA / ${run === "rush" ? "Rush" : "Pass"}</th>
-          <th scope="col" class="sc-help" title="Share of ${run === "rush" ? "runs" : "dropbacks"} that are successful for the offense. 1 = allows the highest rate.">Success %</th>
-          <th scope="col" class="sc-help" title="Share of ${run === "rush" ? "runs of 10+ yards" : "passes of 20+ yards"} allowed. 1 = allows the most big plays.">Explosive %</th></tr></thead>
+          <th scope="col" class="sc-help" title="Share of ${run === "rush" ? "runs" : "dropbacks"} that are successful for the offense. 1 = allows the highest rate."><span class="sc-hw" data-short="Succ.">Success</span> %</th>
+          <th scope="col" class="sc-help" title="Share of ${run === "rush" ? "runs of 10+ yards" : "passes of 20+ yards"} allowed. 1 = allows the most big plays."><span class="sc-hw" data-short="Expl.">Explosive</span> %</th></tr></thead>
         <tbody>${out.join("") || `<tr><td colspan="7" class="empty">Season complete.</td></tr>`}</tbody></table></div>
       <div class="sc-foot"><span>Defense ranks · ${STATS_SEASONS[0]}${d && d.through_week ? ` · thru Wk ${d.through_week}` : ""}</span><span class="sc-legend">1 softest <i></i> ${D ? Object.values(D)[0]?.n || 32 : 32} toughest</span></div></div>
       <p class="pp-note">Defense ranks vs ${esc(info.pos)}s from ${STATS_SEASONS[0]} games so far, in ${esc(scoringLabel())}. Matchup blends the four ranks (points 40%, EPA 25%, success 20%, explosive 15%); hover a team for kickoff. Early-season ranks rest on a few games.</p>`;
@@ -21865,7 +21883,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
         ${key("Starter finishes", hasFin ? `${starter}<span class="pf-of"> of ${t.g}</span>` : "–", hasFin ? `${pos}${tiers.good} or better · <span class="pf-elite">${elite} elite</span>` : "", hasFin ? `Weeks he finished inside ${lgWord}'s weekly ${pos} starters (${pos}1–${pos}${tiers.good}); elite = ${pos}1–${pos}${tiers.elite}, the Game Log's green rows.` : "")}
       </div>
       <div class="chart-box tall pf-box" data-chart="0"></div>
-      <table class="sr-only"><caption>Weekly fantasy points</caption><thead><tr><th scope="col">Week</th><th scope="col">Opponent</th><th scope="col">Points</th><th scope="col">Finish</th></tr></thead><tbody>${sr}</tbody></table>
+      <div class="sr-only"><table class="sr-only"><caption>Weekly fantasy points</caption><thead><tr><th scope="col">Week</th><th scope="col">Opponent</th><th scope="col">Points</th><th scope="col">Finish</th></tr></thead><tbody>${sr}</tbody></table></div>
       <p class="pp-note">${esc(scoringLabel())}. Dashed line: his average. Dotted line: the ${esc(pos)} starter line in points for ${lgWord}${line ? ` (${fp(line)})` : ""}. <span class="pf-elite">Green values</span>: an elite finish (${esc(pos)}1–${esc(pos)}${tiers.elite} that week).${recent ? " Last 5 and Last 10 are his last games played; OUT weeks between them aren't counted." : " BYE and OUT weeks aren't games: they're not in the average."}${t.short ? " Faded bars with +: games he left early with an injury (they count in the average)." : ""}</p>`;
   }
 

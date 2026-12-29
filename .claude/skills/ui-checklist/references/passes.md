@@ -33,6 +33,7 @@ Use synthetic leagues and the frozen test board, never a real league. Change the
 | --- | --- | --- |
 | 40-character player, team and manager names | Two lines, then an ellipsis; no control or number moves; full name reachable by touch and keyboard | `ui_consistency_check.py` |
 | Value of 10,000 beside a position badge such as RB1 | At least 8px between them; nothing clipped | `phone_value_fit_check.py` |
+| Player drawer sections, 320 to 1920px | No text or logo drawn over another, no sideways scroll, a whole focus ring on the section tabs | `player_details_fit_check.py` |
 | 320, 390 and 1440px, light and dark | No sideways page scroll, nothing clipped, text at 4.5:1 | `ui_consistency_check.py`, `contrast_check.py` |
 | Zero, one and many items; missing photo, team, projection or value | A clear state, correct plural, never `NaN` or `undefined` | None shared; add to the feature's suite |
 | 200% zoom | Text and actions still usable | None; check by hand |
