@@ -4219,6 +4219,7 @@ dialog.pm.drawer .pp-sheet-list button { min-height: 38px; font-size: 0.88rem; }
 .pm-head.tm .face.xl { box-shadow: inset 0 0 0 1px var(--line), 0 0 0 3px var(--surface), 0 0 0 5px color-mix(in srgb, var(--tc) 70%, transparent); }
 .pp-meta .tlogo { margin-right: -4px; }
 .pm-scoring { margin: 6px 0 0; font-size: 0.7rem; color: var(--muted); letter-spacing: 0.01em; }
+.pm-scoring span { white-space: nowrap; }   /* the line wraps between rules, never inside one ("TE Premium" / "+") */
 .tw-card { --ta: var(--ta-d, var(--line)); --tb: var(--tb-d, var(--line)); }
 :root[data-theme="light"] .tw-card { --ta: var(--ta-l, var(--line)); --tb: var(--tb-l, var(--line)); }
 .tw-card::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px; border-radius: var(--radius) var(--radius) 0 0; background: linear-gradient(to right, var(--ta) 50%, var(--tb) 50%); opacity: 0.85; }
@@ -21118,7 +21119,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
             <h2 class="pm-name" id="pm-name">${esc(info.name)}</h2>
             <div class="pp-meta">${pos ? `<span class="pos ${esc(pos)}">${esc(pos)}</span>` : ""}${info.team ? teamLogo(info.team, "sm") : ""}<span>${esc(info.team && teamMeta(info.team) ? teamMeta(info.team).nick + " · " : "")}${meta.map(esc).join(" · ")}</span></div>
             ${LG.active ? `<div class="pm-owner">${ownPill(own)}</div>` : ""}
-            <p class="pm-scoring" title="Every fantasy point on this page is computed from his raw NFL stats with these scoring rules">${esc(scoringLabel())}</p>
+            <p class="pm-scoring" title="Every fantasy point on this page is computed from his raw NFL stats with these scoring rules">${scoringLabel().split(" · ").map(x => `<span>${esc(x)}</span>`).join(" · ")}</p>
           </div>
         </div>
         ${(() => { const k = loaded ? rosLine(p, curT, true) : null;

@@ -9,6 +9,8 @@ this one measures what is painted, text against text and logos, inside it. A QB,
   - the panel never scrolls sideways (a hidden screen-reader table counts), and the Schedule shows every column unscrolled
   - keyboard focus on a section tab shows a whole ring, and no label moves when it appears
   - Compare: the hint above the search field stays clear of the field's focus ring
+  - the scoring line under the name wraps between rules, never inside one ("TE Premium" / "+"), at its own size and
+    squeezed down to 90px, with the text size unchanged; a 39-character player name stays clear of the close button
 Frozen clock and stats, no league, no outside service (fonts fall back to Arial). SHOTS=dir saves images.
 
 Run: python3 tests/player_details_fit_check.py   (CHROMIUM=/path/to/chromium if needed)
@@ -45,6 +47,15 @@ RING = """() => { const e = document.activeElement, c = getComputedStyle(e), o =
   return { on: e.matches(':focus-visible') && c.outlineStyle !== 'none', whole: b.left - o >= q.left - .5 && b.right + o <= q.right + .5 && b.top - o >= q.top - .5 && b.bottom + o <= q.bottom + .5 }; }"""
 HINT = """() => { const h = document.querySelector('.pm-pick-hint'), i = document.getElementById('pm-pick'); if (!h || !i) return null; const c = getComputedStyle(i);
   return i.getBoundingClientRect().top - Math.max(0, parseFloat(c.outlineOffset)) - parseFloat(c.outlineWidth) - h.getBoundingClientRect().bottom; }"""
+# the scoring line: one piece per rule; squeezed step by step, a rule never splits and the text never shrinks
+RULES = """() => { const p = document.querySelector('#player-modal .pm-scoring'), sp = [...p.querySelectorAll('span')], box = p.parentElement.getBoundingClientRect();
+  const split = () => sp.filter(s => s.getClientRects().length > 1).map(s => s.textContent);
+  const r = { text: p.textContent, parts: sp.map(s => s.textContent), fs: getComputedStyle(p).fontSize, split: split(), out: sp.filter(s => s.getBoundingClientRect().right > box.right + .5).length, squeezed: [] };
+  for (let w = 300; w >= 90; w -= 15) { p.style.maxWidth = w + 'px'; if (split().length) r.squeezed.push(w); } p.style.maxWidth = ''; return r; }"""
+LONG = """() => { const n = document.getElementById('pm-name'), t = n.textContent; n.textContent = 'Marquez Valdes-Scantling Montgomery III';
+  const r = document.createRange(); r.selectNodeContents(n); const x = document.querySelector('#player-modal .pm-close, #player-modal [data-close], #player-modal button[aria-label^=Close]').getBoundingClientRect();
+  const hit = [...r.getClientRects()].some(b => b.right > x.left && b.left < x.right && b.bottom > x.top && b.top < x.bottom), m = document.getElementById('player-modal');
+  const o = { hit, side: m.scrollWidth - m.clientWidth, lines: new Set([...r.getClientRects()].map(b => Math.round(b.top))).size }; n.textContent = t; return o; }"""
 PICK = """pos => { const tr = [...document.querySelectorAll('#rank-body tr.player')].find(t => t.querySelector('.pos-col .pos')?.classList.contains(pos)); const a = [...tr.querySelectorAll('[data-player]')]; (a.find(e => e.querySelector('.pl-name')) || a[0]).click(); }"""
 
 if __name__ == "__main__":
@@ -79,6 +90,10 @@ if __name__ == "__main__":
             moved = pg.evaluate(LABELS); pg.focus("[data-pp-more]"); rings.append(pg.evaluate(RING))
             ok(all(r["on"] and r["whole"] for r in rings), f"{w}px: a focused section tab shows its whole ring", rings)
             ok(labels == moved == pg.evaluate(LABELS), f"{w}px: no tab label moves when the ring appears", [labels, moved])
+            rl = pg.evaluate(RULES)
+            ok(rl["text"] == " · ".join(rl["parts"]) and "TE Premium +" in rl["parts"] and rl["fs"] == "11.2px", f"{w}px: the scoring line is one piece per rule at its usual size", rl)
+            ok(not rl["split"] and not rl["out"] and not rl["squeezed"], f"{w}px: no scoring rule breaks across lines or leaves the panel, even squeezed to 90px", rl)
+            ln = pg.evaluate(LONG); ok(not ln["hit"] and ln["side"] <= 0, f"{w}px: a 39-character name stays clear of the close button and the panel doesn't scroll sideways", ln)
             pg.evaluate("document.querySelector('#player-modal [data-pp-tab=compare]').click()"); pg.wait_for_timeout(300)
             if pg.evaluate("!!document.querySelector('.pm-pick-hint')"):
                 pg.focus("#pm-pick"); gap = pg.evaluate(HINT); ok(gap is not None and gap >= 2, f"{w}px: the Compare hint clears the field's focus ring", gap)
