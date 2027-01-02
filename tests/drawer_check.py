@@ -53,11 +53,11 @@ with sync_playwright() as p:
             wk = pg.evaluate("""() => { const c = document.querySelector('#player-body .wk-chart'); if (!c) return null;
               const tips = [...c.querySelectorAll('.hit')].map(h => h.dataset.tip);
               return { tips, xs: [...c.querySelectorAll('.wk-x')].map(t => t.textContent), opp: c.querySelectorAll('.wk-opp').length,
-                sum: document.querySelector('#player-body .wk-sum').textContent, avg: !!c.querySelector('.ref-label') && c.querySelector('.ref-label').textContent,
+                sum: document.querySelector('#player-body .wk-sum').textContent, avg: !!c.querySelector('line.ref') && !c.querySelector('.ref-label') && !/Season avg/.test(c.textContent),
                 fin: c.querySelectorAll('.wk-pt:not(.proj):not(.live)').length, proj: c.querySelectorAll('.wk-pt.proj').length,
                 marks: [...c.querySelectorAll('.wk-mark')].map(t => t.textContent) }; }""")
             ok(wk and wk["xs"] and wk["xs"][0] == "W1" and wk["opp"] > 0 and len(wk["tips"]) == len(wk["xs"]), f"Weekly points: one column per week with W# and opponent ({wk and wk['xs']})")
-            ok(wk and all(k in wk["sum"] for k in ("Avg", "High", "Low")) and wk["avg"].startswith("Season avg"), f"Weekly points: summary '{wk and wk['sum']}' and season-average line")
+            ok(wk and all(k in wk["sum"] for k in ("Avg", "High", "Low")) and wk["avg"], f"Weekly points: summary '{wk and wk['sum']}' and the dashed season-average line, no in-plot text (Jan 2, 2027)")
             ok(wk and wk["fin"] > 0 and all(("pts" in t) or ("Proj" in t) or ("Bye" in t) or ("OUT" in t) or ("pending" in t) or ("Live" in t) or ("No projection" in t) for t in wk["tips"]), "Weekly points: every week's tooltip says points, projection, Live, Bye or OUT")
             ok(wk and not any(" 0.0 pts" in t and "OUT" in t for t in wk["tips"]) and all(m in ("BYE", "OUT", "—") for m in wk["marks"]), f"Weekly points: missed weeks show BYE/OUT, never 0.0 ({wk and wk['marks']})")
         pg.keyboard.press("Escape"); pg.wait_for_timeout(300)

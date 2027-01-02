@@ -74,6 +74,19 @@ Other offers: a 10px floor for small caps labels (38 declarations under 10px rep
 - **How to test:** `tests/motion_patterns_check.py` (all ten: final state at once, aria-hidden copies, rapid repeats, reduced motion, touch swipes through CDP touch events, 320 / 390 / desktop, both themes), plus `tests/refresh_feedback_check.py` (8, real success and failure) and `tests/trade_count_check.py` (2). Record frames to prove an effect is perceptible. Emulation is not iPhone Safari: say which one you used.
 - **Triggers that mean "read this first":** any change to `setTheme`, `numRoll`, `renderTrade`'s verdict, the editor drag, Power Rankings rows, `toast` / `toastAct`, trade calculator rows, `fbBtn` / `fbSet`, Trade Finder cards, or any new animation, transition, toast or swipe.
 
+## 4b. Motion system pass (Alan, Jan 2, 2027)
+
+The rule text is in `DESIGN.md` → "Motion system pass". What to carry into later work:
+
+- New `:hover` rules go inside `@media (hover: hover) and (pointer: fine)`; anything a hover reveals needs a touch and keyboard path.
+- Use `--dur-hover`, `--dur-ctl` and `--dur-state` for hover and control transitions; the longer tokens are unchanged.
+- A surface that takes focus (drawer, dialog, sheet) opens at full opacity and only moves; a section may ease in from .35, never from 0.
+- Chart points are labelled, keyboard-reachable graphics (`chartKeys`); a new chart emits `.hit[data-tip]` areas and gets the rest for free. Emphasis never changes geometry.
+- A card that can sit in a multi-column list sizes by its own width (`@container`), not the page's.
+- A contextual hint toast is scoped to its section (`rkKeysDrop`); it never dismisses another message.
+- The "left out on purpose" table in `DESIGN.md` is the answer to parallax, scroll reveals, cursor effects, carousels, counting table cells and animated filters; don't re-propose them without new evidence.
+- Test: `tests/motion_system_check.py`. Emulated only; no physical iPhone check was made.
+
 ## 5. Rejected for Adequate
 
 A scrim or a close animation on the player drawer (Compare and swap flows depend on it staying open and closing instantly); stagger on rankings or tables; animated removals (except the trade calculator's remove collapse, section 4a); the brand red for success; list virtualization; glows, gradients, glass; hold or slide to confirm; speed-dial menus; bouncy switches; a "favorite" pop; a button morphing into the drawer; squash, anticipation, arcs; rubber banding; scroll-triggered reveals, parallax, marquees, custom cursors, loaders, sound.

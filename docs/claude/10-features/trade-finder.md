@@ -32,3 +32,5 @@ Part of CLAUDE.md §10, split by feature on Dec 7, 2026. Text unchanged.
 
 
 **Offer depth (Alan, Dec 18, 2026, motion pattern 9).** The idea whose Details was opened last comes forward (2px lift, overlay shadow) and the other ideas recede (scale .985, no dimming); hiding its Details or a new search levels the list (`TF.front`, `tfDepthPaint`). The full list stays; no carousel and no autoplay. `tests/finder_cards_check.py` measures card heights by layout (`offsetHeight`) because of the transform. `tests/motion_patterns_check.py`.
+
+**Card width decides the card layout (Alan, Jan 2, 2027).** `.tf-cc` is a size container (`tfcc`); under 460px of card width it lays out like the phone card (team on its own line, verdict wrapping, sides stacked). Before, only the page width decided, so in the two-column list at 701 to about 1000px a long verdict ("Split: you get more value, they get the better package") stayed on one line and crossed into the next card (768px: page 800px wide). No copy, size or data changed. `tests/motion_system_check.py` F (768 both themes, 390, 430, 1440, 1920, with a forced long verdict).
