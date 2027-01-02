@@ -333,6 +333,8 @@ Alan asked for a restrained, high-end motion system across the site: functional 
 - **Trade Finder cards follow their own width** (`@container tfcc`): in the two-column list at tablet widths a long verdict wraps inside its card instead of running into the next one (768px: the page was 800px wide).
 - **The Rankings arrow-key hint ends when Rankings is left** (`rkKeysDrop`); Undo, sync, save and error messages are never taken with it.
 
+**Chart labels are measured (Alan, Jan 2, 2027).** A chart label is drawn only where its measured box is clear of points, bars, badges, axis labels and other labels, at the chart's real width (`txW` / `boxFree`); when nothing is clear the label is left out and the header, legend and the point's card keep the value. No in-plot "Season avg" text: the dashed line plus the header. Never fix a collision by shrinking text, clipping or a viewport breakpoint. `tests/chart_label_fit_check.py`.
+
 **Left out on purpose** (each was considered against the reference reel's seven demos and Alan's brief)
 
 | Idea | Why not here |
