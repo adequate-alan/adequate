@@ -15,7 +15,9 @@ reads the final state in the same task as the action, and none of it depends on 
   E  trade calculator outcomes are exact and symmetric (Gibbs for Josh Allen, swapped, cleared with Undo);
   F  Trade Finder cards at 768 (two columns) and 390 / 430 / 1440 / 1920: a long verdict wraps inside its card, the
      page never scrolls sideways, both themes;
-  G  the Rankings arrow-key hint ends when Rankings is left and never takes an Undo message with it.
+  G  the Rankings arrow-key hint ends when Rankings is left and never takes an Undo message with it;
+  H  a chart point read by keyboard keeps focus, its card and aria-describedby through a resize, a late resize, a
+     scroll from the new layout and a font-load redraw (each fired on purpose, twice); Escape order unchanged.
 Synthetic league only, frozen clock. Run: python3 tests/motion_system_check.py   (CHROMIUM=/path/to/chromium if needed)
 """
 import os, re, json
@@ -287,6 +289,46 @@ with sync_playwright() as pw:
     pg.locator(".toast .toast-act").first.click(); pg.wait_for_timeout(200)
     check("[G] Undo puts the player back", pg.evaluate("document.querySelectorAll('#roster-A li.tc-pl').length") == 1)
     check("[G] no page errors", not errs, str(errs[:2])); ctx.close()
+
+    # H: the keyboard-read chart point keeps its card through a resize and everything a resize sets off (Alan, Jan 2:
+    # one run in three lost it, so the next Escape closed the drawer). Each cause is fired on purpose, so every run
+    # is the same: a late second resize, a scroll from the new layout, a font-load redraw; each one twice.
+    ST = """() => { const a = document.activeElement, hc = document.getElementById('hc'); return { hit: !!(a && a.matches && a.matches('.hit:focus-visible')), tip: a && a.dataset ? a.dataset.tip || '' : '', desc: a && a.getAttribute ? a.getAttribute('aria-describedby') : null, card: !!(hc && !hc.hidden), text: hc ? hc.textContent : '', stops: document.querySelectorAll('#player-body svg.pf-chart .hit[tabindex="0"]').length, n: document.querySelectorAll('#player-body svg.pf-chart .hit').length, open: document.getElementById('player-modal').open }; }"""
+    CAUSE = {"plain resize": "",
+             "late second resize": "setTimeout(() => window.dispatchEvent(new Event('resize')), 200)",
+             "scroll from the new layout": "setTimeout(() => document.dispatchEvent(new Event('scroll')), 200)",
+             "scroll before the redraw": "setTimeout(() => document.dispatchEvent(new Event('scroll')), 40)",
+             "font-load redraw": "setTimeout(() => document.fonts.dispatchEvent(new Event('loadingdone')), 200)"}
+    for cause, js in CAUSE.items():
+        for rep in (1, 2):
+            ctx, pg, errs = page(br, 1440)
+            pg.evaluate("document.querySelectorAll('#rank-body tr.player .pl-name')[0].click()"); pg.wait_for_timeout(500)
+            pg.evaluate("document.querySelector('#player-body [data-pp-tab=perf]').click()"); pg.wait_for_timeout(350)
+            pg.keyboard.press("Tab"); pg.evaluate("() => [...document.querySelectorAll('#player-body svg.pf-chart .hit')].pop().focus()")
+            for k in ("ArrowLeft", "Home", "ArrowRight"): pg.keyboard.press(k)
+            n0 = pg.evaluate(ST)["n"]
+            pg.set_viewport_size({"width": 1380, "height": 900}); pg.keyboard.press("ArrowLeft")
+            if js: pg.evaluate("() => { %s; }" % js)
+            pg.wait_for_timeout(750); st = pg.evaluate(ST)
+            check(f"[H {cause} #{rep}] the focused week keeps focus, its card and aria-describedby; one tab stop, same points",
+                  st["hit"] and st["tip"].startswith("2026 · Week 1 ") and st["desc"] == "hc" and st["card"] and st["text"] == st["tip"] and st["stops"] == 1 and st["n"] == n0, str(st))
+            pg.keyboard.press("Escape"); pg.wait_for_timeout(120); e1 = pg.evaluate(ST)
+            check(f"[H {cause} #{rep}] first Escape closes the card only", e1["open"] and not e1["card"] and e1["hit"] and e1["desc"] is None, str(e1))
+            pg.wait_for_timeout(300); e1b = pg.evaluate(ST)
+            check(f"[H {cause} #{rep}] a dismissed card stays dismissed", not e1b["card"] and e1b["open"], str(e1b))
+            pg.keyboard.press("Escape"); pg.wait_for_timeout(150)
+            check(f"[H {cause} #{rep}] second Escape closes the drawer", not pg.evaluate("document.getElementById('player-modal').open"))
+            check(f"[H {cause} #{rep}] no page errors", not errs, str(errs[:2])); ctx.close()
+    # a pointer card is not brought back: hover semantics are unchanged
+    ctx, pg, errs = page(br, 1440)
+    pg.evaluate("document.querySelectorAll('#rank-body tr.player .pl-name')[0].click()"); pg.wait_for_timeout(500)
+    pg.evaluate("document.querySelector('#player-body [data-pp-tab=perf]').click()"); pg.wait_for_timeout(350)
+    bx = pg.locator("#player-body svg.pf-chart .hit").nth(2).bounding_box()
+    pg.mouse.move(bx["x"] + 2, bx["y"] + 20); pg.mouse.move(bx["x"] + bx["width"] / 2, bx["y"] + 30); pg.wait_for_timeout(500)
+    shown = pg.evaluate("!document.getElementById('hc').hidden")
+    pg.evaluate("document.dispatchEvent(new Event('scroll'))"); pg.wait_for_timeout(400)
+    check("[H] a hovered card still closes on scroll and is not brought back", shown and pg.evaluate("document.getElementById('hc').hidden"), str(shown))
+    ctx.close()
     br.close()
 
 print("\n" + ("All motion system checks passed." if not failures else f"{len(failures)} FAILED:\n  " + "\n  ".join(failures)))

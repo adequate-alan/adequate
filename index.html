@@ -22436,16 +22436,33 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       hits.forEach((h, i) => { h.setAttribute("role", "img"); h.setAttribute("aria-label", h.dataset.tip); h.setAttribute("tabindex", i === at ? "0" : "-1"); });
       if (keep && keep.c === c && document.activeElement !== hits[at]) hits[at].focus({ preventScroll: true });   // a redraw (resize, data arriving) rebuilt the chart under the keyboard: the same point keeps focus, still one tab stop
     });
-    if (!keep) chartAt = null;
+    if (!keep) chartAt = null; else chartCardBack();
   }
+  /* A point being read by keyboard keeps its card (Jan 2, Alan: after a resize the focused week sometimes had no card,
+     so the next Escape closed the drawer). A resize, a scroll caused by the new layout or a redraw closes every card;
+     once things are still, the focused point's card is shown again in its new place. Only for a chart point that has
+     keyboard focus and is on screen: a hovered card, and any other card, still just closes. */
+  let chartCardT = 0;
+  function chartCardBack() {
+    clearTimeout(chartCardT);
+    chartCardT = setTimeout(() => {
+      chartCardT = 0;
+      const a = document.activeElement; if (!a || !a.matches || !a.matches(".hit:focus-visible, .rh-hit:focus-visible") || HC.trig === a || !modalOpen()) return;
+      const r = a.getBoundingClientRect(); if (r.bottom < 0 || r.top > innerHeight || r.right < 0 || r.left > innerWidth) return;
+      hcOpen(a);
+    }, 160);
+  }
+  const chartCardHeld = () => { const a = document.activeElement; return !!(a && a.matches && a.matches(".hit, .rh-hit") && (HC.trig === a || chartCardT)); };
   document.addEventListener("focusin", e => {
     const h = e.target; if (!h || !h.matches) return;
     if (!h.matches(".hit, .rh-hit")) { chartAt = null; return; }
     const svgs = chartSvgs(), svg = h.closest("svg"); chartAt = { sid: PP.sid, tab: PP.tab, c: svgs.indexOf(svg), i: [...svg.querySelectorAll(".hit, .rh-hit")].indexOf(h) };
   });
-  document.addEventListener("pointerdown", () => { chartAt = null; }, true);
+  document.addEventListener("pointerdown", () => { chartAt = null; clearTimeout(chartCardT); chartCardT = 0; }, true);
   document.addEventListener("keydown", e => {   // Escape on a chart point whose card is showing closes that card only; the point keeps focus and the next Escape closes the drawer as before
-    const h = e.target; if (e.key !== "Escape" || !h || !h.matches || !h.matches(".hit, .rh-hit") || HC.trig !== h) return;
+    const h = e.target; if (e.key !== "Escape" || !h || !h.matches || !h.matches(".hit, .rh-hit")) return;
+    const pending = !!chartCardT; clearTimeout(chartCardT); chartCardT = 0;   // a card on its way back after a resize counts as showing: this Escape dismisses it, the next one closes the drawer
+    if (HC.trig !== h && !pending) return;
     hcClose(); e.preventDefault(); e.stopImmediatePropagation();
   }, true);
   document.addEventListener("keydown", e => {
@@ -25461,8 +25478,8 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     if (HC.trig === t) { hcClose(); return; }
     hcOpen(t, { sheet: t.hasAttribute("data-hc") });
   });
-  addEventListener("scroll", e => { if (HC.trig && !HC.sheet && !(HC.el && HC.el.contains(e.target))) hcClose(); }, { capture: true, passive: true });
-  addEventListener("resize", () => { if (HC.trig && !HC.sheet) hcClose(); });
+  addEventListener("scroll", e => { if (HC.trig && !HC.sheet && !(HC.el && HC.el.contains(e.target))) { const back = chartCardHeld(); hcClose(); if (back) chartCardBack(); } }, { capture: true, passive: true });
+  addEventListener("resize", () => { if (HC.trig && !HC.sheet) { const back = chartCardHeld(); hcClose(); if (back) chartCardBack(); } });
   addEventListener("pointerdown", e => { if (HC.trig && !HC.sheet && !(HC.el && HC.el.contains(e.target))) hcClose(); }, true);
 
   /* --- Card pieces: one vocabulary for every card --- */

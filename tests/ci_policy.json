@@ -205,7 +205,7 @@
       "team_list_check": 30,
       "trade_count_check": 60,
       "motion_patterns_check": 150,
-      "motion_system_check": 150,
+      "motion_system_check": 210,
       "chart_label_fit_check": 200,
       "meter_glide_check": 55,
       "week_direction_check": 75,
