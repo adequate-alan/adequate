@@ -316,6 +316,38 @@ Alan asked for ten patterns from a 46-second reference clip to be built wherever
 
 Evidence checklist for any of these (and for new motion): both themes; 320, 390 and desktop widths; reduced motion shows the final state; keyboard path and visible focus; touch (real swipes and taps, not only clicks); rapid repeats and reversals end on the latest state with nothing left running; the failure path never looks like success; no sideways page scroll; the state is final in the same task (read it right after the action); real iPhone Safari stated separately from emulation.
 
+### Motion system pass (Alan, Jan 2, 2027)
+
+Alan asked for a restrained, high-end motion system across the site: functional motion only, on the existing tokens, with nothing delayed and nothing decorative. Most of it already existed (everything above); this pass filled the gaps, and records what was left out on purpose. `tests/motion_system_check.py`.
+
+**Added**
+
+- **Hover belongs to pointers that hover.** Every `:hover` rule sits inside `@media (hover: hover) and (pointer: fine)` (141 rules on Jan 2; four were gated before), the same test the shared hover card uses (`HC_FINE`). A tap never leaves a stuck hover look, and nothing is reachable by hover alone: hover-revealed editor tools stay visible on touch (`(hover: none), (pointer: coarse)`), selection and focus paths are unchanged. New hover rules go inside the same media query; the test fails one that doesn't.
+- **Three named timings for what hover and controls already used:** `--dur-hover` 100ms (hover, press in), `--dur-ctl` 160ms (frequent controls: colour, border, fill, press back), `--dur-state` 180ms (a state change on a control). 89 literal durations (100 to 180ms) now use them; 140 and 150ms became 160ms. No literal durations in new CSS. Four older literals remain (a 90ms drag-follow, two 200 to 250ms carets, one fallback).
+- **The player drawer and dialogs never start transparent.** `pm-slide` and `pm-in` start at opacity .4 (the drawer travels 16px, was 28px from 0), so focus and the first data are never inside an invisible panel. Still `--dur-panel`, still an instant close. The board beside the drawer changes width at once, as before (H11): width is never animated.
+- **A section left mid-entrance stops there.** Rapid section switches cancel the entrance of every panel that is no longer shown; the last click owns the only running one.
+- **Charts can be read by keyboard and touch, and say which week is being read.** Every point of a drawer chart (weekly points, Fantasy Performance bars, trend lines, Ranking History) is a labelled graphic; each chart is one tab stop and Arrow Left / Right, Home and End move along it (`chartKeys`), showing the same card the pointer and a tap show. The week being read takes a faint band and its bar full strength (`.sl`; the old rule never matched). Ranking History points use the shared card instead of a native SVG title, so a tap reaches them. Geometry, scales, labels and values are untouched.
+- **Ranking History metric switch:** the new series eases in by opacity from .35 over `--dur-swap` (`secIn` on `.rh-plot`); the time axis, grid, labels and the accessible name are final at once.
+- **Weekly chart axis:** week labels are thinned to what fits the drawn band (every week from 22px, every 2nd from 12px, else every 3rd, both ends always named). Every week keeps its point, hit area and detail.
+- **Loading notes** (`.lg-loading`) carry a small turning ring (`fb-spin`); the text is the status and data replaces the note the moment it arrives. It stands still under reduced motion.
+- **Trade Finder cards follow their own width** (`@container tfcc`): in the two-column list at tablet widths a long verdict wraps inside its card instead of running into the next one (768px: the page was 800px wide).
+- **The Rankings arrow-key hint ends when Rankings is left** (`rkKeysDrop`); Undo, sync, save and error messages are never taken with it.
+
+**Left out on purpose** (each was considered against the reference reel's seven demos and Alan's brief)
+
+| Idea | Why not here |
+| --- | --- |
+| Page or section transitions that move whole panels | Sections already ease in from .35 with a header that never moves; sliding dense tables costs legibility and layout stability. |
+| Parallax, layered scroll effects | Decoration on dense tables; scroll stays native. |
+| Scroll-triggered reveals | Data would arrive late and replay while scanning; everything is drawn at once. |
+| Cursor followers, magnetic or custom cursors | A moving target; hover and focus states on the real controls do the job. |
+| Media galleries, carousels | Player photos, logos and charts stay where they are compared. |
+| Counting or rolling numbers in tables, animated axes | Never show an in-between value as data; only the trade totals and gap count, on an aria-hidden copy. |
+| Animated filters, search and value-view switches | Decided Dec 11: only explicit sorts glide; filtered rows and repriced values appear at once. The controls' own active states ease. |
+| Animating the board's width beside the drawer | A layout animation on a 250-row table; it changes at once and the row under the eye is kept in place. |
+| Skeleton shimmer | The loading note plus a ring says the same without fake content. |
+| Chart line draw-on, bars growing from zero | Geometry that moves reads as data changing; a series only fades in when the user switches metric. |
+
 ### Button feedback states (Alan, Dec 8, 2026)
 
 A button whose outcome is otherwise invisible (refresh, publish, copy, save, sync, connect) says what happened. A tactile press alone isn't enough, and motion restraint is never a reason to drop this feedback.

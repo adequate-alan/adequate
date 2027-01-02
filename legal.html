@@ -44,7 +44,7 @@
   .brand::after { content: ""; display: inline-block; width: 0.2em; height: 0.2em; margin-left: 0.07em; background: var(--am-red); border-radius: 1px; }
   .back { color: var(--text-secondary); font-size: 0.85rem; text-decoration: underline; text-underline-offset: 3px; }
   a { color: var(--link); text-underline-offset: 3px; }
-  a:hover { color: var(--text); }
+  @media (hover: hover) and (pointer: fine) { a:hover { color: var(--text); } }
   a { transition: color 0.1s ease; }   /* hover eases over 100ms (DESIGN.md), none with reduced motion */
   @media (prefers-reduced-motion: reduce) { a { transition: none; } }
   a:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 2px; }
