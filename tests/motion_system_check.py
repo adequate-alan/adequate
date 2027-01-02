@@ -5,7 +5,7 @@ reads the final state in the same task as the action, and none of it depends on 
   A  hover is for pointers that hover: every :hover rule sits under @media (hover: hover) and (pointer: fine); no
      transition: all; the short timings are tokens (--dur-hover / --dur-ctl / --dur-state); the loading ring stands
      still under reduced motion;
-  B  player drawer: opens in the same task, focus inside it, never drawn from opacity 0, reduced motion has no
+  B  player drawer: opens in the same task, focus inside it, at full opacity from the first frame, reduced motion has no
      entrance, a rapid open / close / open ends open on the last player and the board takes a click right after close;
   C  rapid section switches end on the last one: one panel shown, ARIA matching, nothing left running on a hidden panel;
   D  charts: every point reachable by keyboard (one tab stop per chart, arrows / Home / End), the card shows that
@@ -48,17 +48,18 @@ def page(br, width, theme="dark", reduced=False, touch=False, league=False, hash
         pg.click("#sd-leagues [data-league='L1']"); pg.wait_for_function("() => !document.querySelector('dialog[open]')"); pg.wait_for_timeout(1500)
     return ctx, pg, errs
 
-CSSOM = """() => { const bad = [], all = []; let loadRing = null;
+CSSOM = """() => { const bad = [], all = [], mixed = [];
   const walk = (rules, gated) => { for (const r of rules) {
     if (r.type === CSSRule.MEDIA_RULE || r.type === CSSRule.SUPPORTS_RULE || (window.CSSContainerRule && r instanceof CSSContainerRule)) {
       const t = r.conditionText || (r.media && r.media.mediaText) || ''; walk(r.cssRules, gated || (/hover:\\s*hover/.test(t) && /pointer:\\s*fine/.test(t))); continue; }
     if (r.type !== CSSRule.STYLE_RULE) continue;
     if (r.selectorText.includes(':hover') && !gated) bad.push(r.selectorText.slice(0, 80));
+    if (gated) for (const m of r.selectorText.matchAll(/:(?:is|where)[(]([^()]*)[)]/g)) { const parts = m[1].split(','); if (parts.some(x => x.includes(':hover')) && parts.some(x => !x.includes(':hover'))) mixed.push(r.selectorText.slice(0, 80)); }
     const tp = r.style.transitionProperty; if (tp && tp.split(',').some(x => x.trim() === 'all') && r.style.transitionDuration !== '0s' && r.style.transition !== 'none') all.push(r.selectorText.slice(0, 80));
   } };
   for (const sh of document.styleSheets) { try { walk(sh.cssRules, false); } catch (e) {} }
   const cs = getComputedStyle(document.documentElement), tok = n => cs.getPropertyValue(n).trim();
-  return { bad, all, tokens: [tok('--dur-hover'), tok('--dur-ctl'), tok('--dur-state')] }; }"""
+  return { bad, all, mixed, tokens: [tok('--dur-hover'), tok('--dur-ctl'), tok('--dur-state')] }; }"""
 
 with sync_playwright() as pw:
     br = pw.chromium.launch(**({"executable_path": os.environ["CHROMIUM"]} if os.environ.get("CHROMIUM") else {}))
@@ -68,6 +69,7 @@ with sync_playwright() as pw:
     ctx, pg, errs = page(br, 1440)
     r = pg.evaluate(CSSOM)
     check("[A] every :hover rule is under (hover: hover) and (pointer: fine)", not r["bad"], f"{len(r['bad'])}: {r['bad'][:4]}")
+    check("[A] no gated rule hides a non-hover state (.mine, :focus-within) inside :is(…:hover…)", not r["mixed"], str(r["mixed"]))
     check("[A] no rule transitions 'all'", not r["all"], str(r["all"][:4]))
     check("[A] the short timings are tokens", r["tokens"] == ["100ms", "160ms", "180ms"], str(r["tokens"]))
     html = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
@@ -83,6 +85,20 @@ with sync_playwright() as pw:
     tab = pg.locator("#tab-trade"); before = tab.evaluate("e => getComputedStyle(e).color"); tab.hover(); pg.wait_for_timeout(250)
     check("[A] touch: a control under the finger takes no hover look", hov is False and tab.evaluate("e => getComputedStyle(e).color") == before, f"fine={hov}")
     ctx.close()
+    for theme in ("dark", "light"):   # states that are not hover keep working on a coarse pointer
+        ctx, pg, errs = page(br, 390, theme=theme, touch=True, league=True)
+        pg.evaluate("location.hash = 'rankings'"); pg.wait_for_timeout(900)
+        st = pg.evaluate("""() => { const tag = document.querySelector('#rank-body tr.player.mine .tier-tag'), other = document.querySelector('#rank-body tr.player:not(.mine) .tier-tag');
+          const probe = document.createElement('i'); probe.style.color = 'var(--text-secondary)'; document.body.append(probe); const want = getComputedStyle(probe).color; probe.remove();
+          return tag ? { mine: getComputedStyle(tag).color, want, other: other ? getComputedStyle(other).color : null } : null; }""")
+        if st: check(f"[A touch {theme}] the tier tag on my rows keeps its stronger colour without hover", st["mine"] == st["want"] and (theme == "light" or st["other"] != st["want"]), str(st))   # light: every tier tag already has it
+        else: print(f"NOTE [A touch {theme}] no tier tag on a row of mine at this width")
+        pg.evaluate("location.hash = 'finder'"); pg.wait_for_timeout(1500)
+        st = pg.evaluate("""() => { const c = document.querySelector('#panel-finder .tf-card'); if (!c) return null; c.classList.add('bad-fit');
+          const f = c.querySelector('.face, img'), b = c.querySelector('button, a, [tabindex]'); const rest = getComputedStyle(f).opacity; b.focus(); const foc = getComputedStyle(f).opacity; b.blur(); c.classList.remove('bad-fit');
+          return { rest, foc }; }""")
+        if st: check(f"[A touch {theme}] focus inside a dimmed Trade Finder idea restores its portraits without hover", st["foc"] == "1" and float(st["rest"]) < 1, str(st))
+        check(f"[A touch {theme}] no page errors", not errs, str(errs[:2])); ctx.close()
 
     # ---------- B: player drawer ----------
     for reduced in (False, True):
@@ -94,7 +110,7 @@ with sync_playwright() as pw:
           return { open: d.open, focusIn: d.contains(document.activeElement) || document.activeElement === d, op: +cs.opacity, anim: cs.animationName, dur: cs.animationDuration,
                    name: (d.querySelector('.pm-name, h2') || d).textContent.trim().slice(0, 40) }; }""")
         check(f"[B {tag}] the drawer is open with his name in the same task", st["open"] and names[0].split(" ")[0] in st["name"], str(st))
-        check(f"[B {tag}] it is never drawn transparent", st["op"] >= .35, str(st["op"]))
+        check(f"[B {tag}] it is at full opacity from the first frame (focus and data never dimmed)", st["op"] == 1, str(st["op"]))
         if reduced: check("[B reduced motion] no entrance animation", st["anim"] == "none" or st["dur"] in ("0s", "1e-05s"), f"{st['anim']} {st['dur']}")
         else: check("[B motion] the entrance is the drawer slide over --dur-panel", st["anim"] == "pm-slide" and st["dur"] == "0.18s", f"{st['anim']} {st['dur']}")
         pg.wait_for_timeout(60)
@@ -147,9 +163,20 @@ with sync_playwright() as pw:
     check("[D] emphasis moves and resizes nothing", pg.evaluate(GEO) == geo0)
     pg.keyboard.press("Home"); pg.wait_for_timeout(150)
     check("[D] Home goes to the first week", pg.evaluate("[...document.activeElement.closest('svg').querySelectorAll('.hit')].indexOf(document.activeElement)") == 0)
+    want = pg.evaluate("[...document.activeElement.closest('svg').querySelectorAll('.hit')].indexOf(document.activeElement)")
+    pg.keyboard.press("ArrowRight"); pg.wait_for_timeout(200)
+    pg.set_viewport_size({"width": 1380, "height": 900}); pg.wait_for_timeout(500)   # the resize redraws every chart
+    st = pg.evaluate("""() => { const a = document.activeElement, ok = a && a.matches && a.matches('.hit'); const all = ok ? [...a.closest('svg').querySelectorAll('.hit')] : [];
+      return { idx: all.indexOf(a), stops: [...document.querySelectorAll('#player-body .chart')].map(c => c.querySelectorAll('.hit[tabindex="0"]').length) }; }""")
+    check("[D] a redraw (resize) keeps focus on the same point, one tab stop per chart", st["idx"] == want + 1 and all(n == 1 for n in st["stops"]), f"{st} want {want + 1}")
+    pg.keyboard.press("ArrowLeft"); pg.wait_for_timeout(250)
+    check("[D] the card is showing for the focused point", pg.evaluate("() => { const hc = document.getElementById('hc'); return !!hc && !hc.hidden && document.activeElement.getAttribute('aria-describedby') === 'hc'; }"))
     pg.keyboard.press("Escape"); pg.wait_for_timeout(100)
-    check("[D] Escape closes the card", pg.evaluate("document.getElementById('hc').hidden"))
-    if not pg.evaluate("document.getElementById('player-modal').open"): pg.locator("#rank-body tr.player .pl-name").first.click(); pg.wait_for_timeout(700)
+    st = pg.evaluate("() => ({ card: !document.getElementById('hc').hidden, open: document.getElementById('player-modal').open, on: document.activeElement.matches('.hit') })")
+    check("[D] the first Escape closes only the card: the drawer stays and the point keeps focus", not st["card"] and st["open"] and st["on"], str(st))
+    pg.keyboard.press("Escape"); pg.wait_for_timeout(100)
+    check("[D] the next Escape closes the drawer", not pg.evaluate("document.getElementById('player-modal').open"))
+    pg.locator("#rank-body tr.player .pl-name").first.click(); pg.wait_for_timeout(700)
     # Ranking History metric switch
     pg.evaluate("() => { const t = document.getElementById('pp-tab-history') || [...document.querySelectorAll('[data-pp-tab]')].find(b => /history/i.test(b.dataset.ppTab)); t && t.click(); }"); pg.wait_for_timeout(700)
     if pg.locator("#player-body [data-rh-metric='value']").count():
@@ -195,6 +222,12 @@ with sync_playwright() as pw:
             pg.touchscreen.tap(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2); pg.wait_for_timeout(300)
             card = pg.evaluate("() => { const hc = document.getElementById('hc'); return hc && !hc.hidden ? hc.textContent : null; }")
             check("[D 390] a tap on a week shows its detail", card is not None and "Week" in card, str(card)[:80])
+            pg.evaluate("document.querySelector('#player-body .wk-chart .hit[tabindex=\"0\"]').focus()"); pg.keyboard.press("ArrowLeft"); pg.wait_for_timeout(250)
+            pg.keyboard.press("Escape"); pg.wait_for_timeout(120)
+            st2 = pg.evaluate("() => ({ card: !document.getElementById('hc').hidden, open: document.getElementById('player-modal').open, on: document.activeElement.matches('.hit') })")
+            check("[D 390] phone sheet: the first Escape closes only the card", not st2["card"] and st2["open"] and st2["on"], str(st2))
+            pg.keyboard.press("Escape"); pg.wait_for_timeout(150)
+            check("[D 390] phone sheet: the next Escape closes the sheet", not pg.evaluate("document.getElementById('player-modal').open"))
         check(f"[D {width}] no page errors", not errs, str(errs[:2])); ctx.close()
 
     # ---------- E: trade calculator outcomes ----------

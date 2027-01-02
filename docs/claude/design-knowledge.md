@@ -80,7 +80,7 @@ The rule text is in `DESIGN.md` → "Motion system pass". What to carry into lat
 
 - New `:hover` rules go inside `@media (hover: hover) and (pointer: fine)`; anything a hover reveals needs a touch and keyboard path.
 - Use `--dur-hover`, `--dur-ctl` and `--dur-state` for hover and control transitions; the longer tokens are unchanged.
-- An arriving surface starts visible (opacity .35 to .4), never from 0, so focus and data are never inside a transparent panel.
+- A surface that takes focus (drawer, dialog, sheet) opens at full opacity and only moves; a section may ease in from .35, never from 0.
 - Chart points are labelled, keyboard-reachable graphics (`chartKeys`); a new chart emits `.hit[data-tip]` areas and gets the rest for free. Emphasis never changes geometry.
 - A card that can sit in a multi-column list sizes by its own width (`@container`), not the page's.
 - A contextual hint toast is scoped to its section (`rkKeysDrop`); it never dismisses another message.

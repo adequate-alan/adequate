@@ -2229,7 +2229,7 @@ button.rs-card:focus-visible { outline: 2px solid var(--focus-ring); outline-off
 /* dimmed, still readable (contrast pass, Oct 13): photos and badges fade, names and values take the secondary gray; full on hover / focus */
 #panel-finder .tf-card.bad-fit :is(.face, img) { opacity: 0.62; }
 #panel-finder .tf-card.bad-fit :is(.tf-name, .tf-v, .tf-with + b) { color: var(--text-secondary); }
-@media (hover: hover) and (pointer: fine) { #panel-finder .tf-card.bad-fit:is(:hover, :focus-within) :is(.face, img) { opacity: 1; } }
+#panel-finder .tf-card.bad-fit:focus-within :is(.face, img) { opacity: 1; } @media (hover: hover) and (pointer: fine) { #panel-finder .tf-card.bad-fit:hover :is(.face, img) { opacity: 1; } }
 #panel-finder .tf-card.bad-fit .tf-verdict-big { color: var(--st-dnp-text); }
 #panel-finder .tf-act { all: unset; cursor: pointer; font-size: 0.7rem; font-weight: 600; color: var(--muted); padding: 3px 0; }
 @media (hover: hover) and (pointer: fine) { #panel-finder .tf-act:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 2px; } }
@@ -3880,7 +3880,7 @@ dialog.pm.drawer {
   width: clamp(440px, 36vw, 520px); height: 100dvh; max-height: none;
 }
 dialog.pm.drawer[open] { animation: pm-slide var(--dur-panel) var(--ease-out); }
-@keyframes pm-slide { from { opacity: .4; transform: translateX(16px); } to { opacity: 1; transform: none; } }   /* Jan 2: starts visible, so focus and the first data are never in a transparent panel */
+@keyframes pm-slide { from { transform: translateX(16px); } to { transform: none; } }   /* Jan 2: full opacity from the first frame (was a fade from 0), so focus and the first data are never dimmed; only the short slide is left */
 dialog.pm.drawer .pm-panel {
   border-radius: 0; border-width: 0 0 0 1px; overflow-y: auto; overscroll-behavior: contain;
   box-shadow: -28px 0 60px -36px var(--shadow-color);
@@ -3889,7 +3889,7 @@ dialog.pm.drawer .pm-head { padding-top: 18px; }
 dialog.pm.drawer .pm-close { top: 14px; right: 14px; }
 #rank-body tr.player.pp-current td { background: color-mix(in srgb, var(--am-red) 7%, transparent); }
 dialog.pm[open] { animation: pm-in var(--dur-panel) var(--ease-out); }
-@keyframes pm-in { from { opacity: .4; transform: translateY(8px) scale(0.99); } to { opacity: 1; transform: none; } }
+@keyframes pm-in { from { transform: translateY(8px) scale(0.99); } to { transform: none; } }
 .pm-panel {
   container: pm / inline-size;   /* the panel's own width drives its layout (wide modal vs narrow drawer/sheet) */
   height: 100%; display: flex; flex-direction: column; overflow: hidden;
@@ -6062,7 +6062,7 @@ td.rk-ros.if b { color: var(--muted); }
 :root[data-theme="light"] { --vt-ink: #50545C; }                                   /* the unselected AM Board / League-adjusted segment: 4.39 → 6+ */
 :root[data-theme="light"] :is(.league-chip, .fmt-chip):not(.custom) :is(.lc-format, .fc-label) { color: var(--text-secondary); }   /* league chip format, "League settings": 4.28 on the control fill */
 .face-i { color: var(--text-secondary); }                                          /* photo fallback initials on the face fill: 4.0 dark / 4.3 light */
-@media (hover: hover) and (pointer: fine) { #rank-body tr.player:is(.mine, :hover) .tier-tag { color: var(--text-secondary); } }  /* "Tier 1" on your rows' red wash and on the hover fill: 4.16 dark */
+#rank-body tr.player.mine .tier-tag { color: var(--text-secondary); } @media (hover: hover) and (pointer: fine) { #rank-body tr.player:hover .tier-tag { color: var(--text-secondary); } }  /* "Tier 1" on your rows' red wash and on the hover fill: 4.16 dark */
 :root:not([data-theme="light"]) :is(.tier-tag, #rank-body .tier-tag) { opacity: 1; }   /* "Tier 1" tags in dark (Dec 7 review): 4.25 at .85 opacity → 5.4 */
 /* Small transitions (Dec 7, five-tool pass; DESIGN.md: hover 100ms, never on data). Hover states that snapped now ease
    over 100ms, controls without a hover get one, and the editor bar's save state eases between clean and dirty.
@@ -6842,6 +6842,7 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
     for (const el of els) {
       if (!el || el.hidden || typeof el.animate !== "function") continue;
       let from = .35;
+      if (el.__secAt) { if (performance.now() - el.__secAt.t < 160) from = Math.max(from, Math.min(1, el.__secAt.o + (performance.now() - el.__secAt.t) / 160 * (1 - el.__secAt.o))); el.__secAt = null; }   // left mid-entrance a moment ago: carry on from where it would be by now
       if (el.__sec && el.__sec.playState === "running") { from = Math.max(from, +getComputedStyle(el).opacity || 0); el.__sec.cancel(); }
       el.__sec = el.animate([{ opacity: from }, { opacity: 1 }], { duration: 160, easing: "cubic-bezier(.16, 1, .3, 1)" });
     }
@@ -7921,8 +7922,9 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
       const on = k === name;
       btn.setAttribute("aria-selected", on);
       btn.setAttribute("aria-controls", on && noLeague ? "panel-noleague" : "panel-" + k);
+      { const p = $("panel-" + k);   // Jan 2: a section left mid-entrance stops there (nothing keeps running on a panel that isn't shown) and remembers how far it had come, so a quick return continues from that opacity instead of starting over
+        if (!on && !p.hidden && p.__sec && p.__sec.playState === "running") { p.__secAt = { o: +getComputedStyle(p).opacity || 0, t: performance.now() }; p.__sec.cancel(); p.__sec = null; } }
       $("panel-" + k).hidden = !on || noLeague;
-      if (!on) { const p = $("panel-" + k); if (p.__sec) { p.__sec.cancel(); p.__sec = null; } }   // Jan 2: a section left mid-entrance stops there; nothing keeps running on a panel that isn't shown
     }
     // H13: hidden, the Rankings board keeps its rendering (content-visibility, see the CSS), which WebKit still exposes
     // to its accessibility tree; aria-hidden keeps it out for every screen reader, as display: none did
@@ -22384,13 +22386,29 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   /* Chart points by keyboard (Jan 2, Alan: charts' tooltips by keyboard and touch): every point of a drawer chart is a
      labelled graphic; one of them per chart is a tab stop and the arrow keys, Home and End move along the series
      (a roving tabindex), showing the same card the pointer and a tap show. Nothing about the drawing changes. */
+  let chartAt = null;   // the chart point that has keyboard focus: { sid, tab, c: which chart, i: which point }
+  const chartSvgs = () => [...document.querySelectorAll("#player-body .chart, #player-body .rh-chart svg")];
   function chartKeys() {
-    document.querySelectorAll("#player-body .chart, #player-body .rh-chart svg").forEach(svg => {
+    const keep = chartAt && chartAt.sid === PP.sid && chartAt.tab === PP.tab && (!document.activeElement || document.activeElement === document.body || !document.activeElement.isConnected || document.activeElement === modal || document.activeElement.matches(".hit, .rh-hit")) ? chartAt : null;
+    chartSvgs().forEach((svg, c) => {
       const hits = svg.querySelectorAll(".hit, .rh-hit"); if (!hits.length) return;
       svg.setAttribute("role", "group");   // its points are labelled graphics now; role="img" would hide them from assistive tech
-      hits.forEach((h, i) => { h.setAttribute("role", "img"); h.setAttribute("aria-label", h.dataset.tip); h.setAttribute("tabindex", i === hits.length - 1 ? "0" : "-1"); });
+      const at = keep && keep.c === c ? Math.min(keep.i, hits.length - 1) : hits.length - 1;
+      hits.forEach((h, i) => { h.setAttribute("role", "img"); h.setAttribute("aria-label", h.dataset.tip); h.setAttribute("tabindex", i === at ? "0" : "-1"); });
+      if (keep && keep.c === c && document.activeElement !== hits[at]) hits[at].focus({ preventScroll: true });   // a redraw (resize, data arriving) rebuilt the chart under the keyboard: the same point keeps focus, still one tab stop
     });
+    if (!keep) chartAt = null;
   }
+  document.addEventListener("focusin", e => {
+    const h = e.target; if (!h || !h.matches) return;
+    if (!h.matches(".hit, .rh-hit")) { chartAt = null; return; }
+    const svgs = chartSvgs(), svg = h.closest("svg"); chartAt = { sid: PP.sid, tab: PP.tab, c: svgs.indexOf(svg), i: [...svg.querySelectorAll(".hit, .rh-hit")].indexOf(h) };
+  });
+  document.addEventListener("pointerdown", () => { chartAt = null; }, true);
+  document.addEventListener("keydown", e => {   // Escape on a chart point whose card is showing closes that card only; the point keeps focus and the next Escape closes the drawer as before
+    const h = e.target; if (e.key !== "Escape" || !h || !h.matches || !h.matches(".hit, .rh-hit") || HC.trig !== h) return;
+    hcClose(); e.preventDefault(); e.stopImmediatePropagation();
+  }, true);
   document.addEventListener("keydown", e => {
     const h = e.target; if (!h || !h.matches || !h.matches(".hit, .rh-hit") || !["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
     const all = [...h.closest("svg").querySelectorAll(".hit, .rh-hit")], i = all.indexOf(h);
