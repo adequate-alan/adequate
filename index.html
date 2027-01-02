@@ -22443,11 +22443,16 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
      once things are still, the focused point's card is shown again in its new place. Only for a chart point that has
      keyboard focus and is on screen: a hovered card, and any other card, still just closes. */
   let chartCardT = 0;
+  /* A card the reader closed with Escape stays closed (Jan 2, Alan: it came back on the next resize): chartOff names
+     that point (player, tab, chart, point) until focus moves to another point or leaves the chart. While it stands,
+     neither a redraw's refocus nor the return after a resize, scroll or font load shows the card again. */
+  let chartOff = null;
+  const chartIsOff = () => !!(chartOff && chartAt && chartOff.sid === chartAt.sid && chartOff.tab === chartAt.tab && chartOff.c === chartAt.c && chartOff.i === chartAt.i);
   function chartCardBack() {
     clearTimeout(chartCardT);
     chartCardT = setTimeout(() => {
       chartCardT = 0;
-      const a = document.activeElement; if (!a || !a.matches || !a.matches(".hit:focus-visible, .rh-hit:focus-visible") || HC.trig === a || !modalOpen()) return;
+      const a = document.activeElement; if (!a || !a.matches || !a.matches(".hit:focus-visible, .rh-hit:focus-visible") || HC.trig === a || !modalOpen() || chartIsOff()) return;
       const r = a.getBoundingClientRect(); if (r.bottom < 0 || r.top > innerHeight || r.right < 0 || r.left > innerWidth) return;
       hcOpen(a);
     }, 160);
@@ -22455,14 +22460,16 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   const chartCardHeld = () => { const a = document.activeElement; return !!(a && a.matches && a.matches(".hit, .rh-hit") && (HC.trig === a || chartCardT)); };
   document.addEventListener("focusin", e => {
     const h = e.target; if (!h || !h.matches) return;
-    if (!h.matches(".hit, .rh-hit")) { chartAt = null; return; }
+    if (!h.matches(".hit, .rh-hit")) { chartAt = null; chartOff = null; return; }
     const svgs = chartSvgs(), svg = h.closest("svg"); chartAt = { sid: PP.sid, tab: PP.tab, c: svgs.indexOf(svg), i: [...svg.querySelectorAll(".hit, .rh-hit")].indexOf(h) };
+    if (!chartIsOff()) chartOff = null;   // focus moved to another point: its card shows as usual
   });
   document.addEventListener("pointerdown", () => { chartAt = null; clearTimeout(chartCardT); chartCardT = 0; }, true);
   document.addEventListener("keydown", e => {   // Escape on a chart point whose card is showing closes that card only; the point keeps focus and the next Escape closes the drawer as before
     const h = e.target; if (e.key !== "Escape" || !h || !h.matches || !h.matches(".hit, .rh-hit")) return;
     const pending = !!chartCardT; clearTimeout(chartCardT); chartCardT = 0;   // a card on its way back after a resize counts as showing: this Escape dismisses it, the next one closes the drawer
     if (HC.trig !== h && !pending) return;
+    chartOff = chartAt ? Object.assign({}, chartAt) : null;
     hcClose(); e.preventDefault(); e.stopImmediatePropagation();
   }, true);
   document.addEventListener("keydown", e => {
@@ -25463,7 +25470,8 @@ html:not(.booted) :is(#main, body > footer) { visibility: hidden; }
   // keyboard: focus shows it (only for keyboard focus, so a click doesn't leave a card behind)
   document.addEventListener("focusin", e => {
     const t = e.target; if (!t || !t.matches || !t.matches(":focus-visible") || t.matches("input, textarea, select, [contenteditable]")) return;
-    const h = t.closest("[data-hc]") || (t.hasAttribute("title") || t.hasAttribute("data-info") || t.hasAttribute("data-tip") ? t : null); if (h) hcOpen(h);
+    const h = t.closest("[data-hc]") || (t.hasAttribute("title") || t.hasAttribute("data-info") || t.hasAttribute("data-tip") ? t : null);
+    if (h && !(h.matches(".hit, .rh-hit") && chartIsOff())) hcOpen(h);   // a chart point whose card was closed with Escape is refocused by a redraw without showing it again
   });
   document.addEventListener("focusout", e => { if (HC.trig && HC.trig.contains(e.target) && !(e.relatedTarget && HC.trig.contains(e.relatedTarget)) && !(e.relatedTarget && HC.el && HC.el.contains(e.relatedTarget))) hcLater(); });
   document.addEventListener("keydown", e => { if (e.key === "Escape" && HC.trig) hcClose(); }, true);   // closes the card; whatever else Escape closes still hears it

@@ -17,7 +17,8 @@ reads the final state in the same task as the action, and none of it depends on 
      page never scrolls sideways, both themes;
   G  the Rankings arrow-key hint ends when Rankings is left and never takes an Undo message with it;
   H  a chart point read by keyboard keeps focus, its card and aria-describedby through a resize, a late resize, a
-     scroll from the new layout and a font-load redraw (each fired on purpose, twice); Escape order unchanged.
+     scroll from the new layout and a font-load redraw (each fired on purpose, twice); Escape order unchanged; a card closed with Escape stays closed through
+     a fresh resize, scroll or font load until focus moves to another point.
 Synthetic league only, frozen clock. Run: python3 tests/motion_system_check.py   (CHROMIUM=/path/to/chromium if needed)
 """
 import os, re, json
@@ -319,6 +320,31 @@ with sync_playwright() as pw:
             pg.keyboard.press("Escape"); pg.wait_for_timeout(150)
             check(f"[H {cause} #{rep}] second Escape closes the drawer", not pg.evaluate("document.getElementById('player-modal').open"))
             check(f"[H {cause} #{rep}] no page errors", not errs, str(errs[:2])); ctx.close()
+    # a card closed with Escape stays closed through a fresh resize, scroll or font load, until focus moves to another point
+    for cause, js in {"fresh resize": None, "font-load redraw": "document.fonts.dispatchEvent(new Event('loadingdone'))", "scroll": "document.dispatchEvent(new Event('scroll'))"}.items():
+        ctx, pg, errs = page(br, 1440)
+        pg.evaluate("document.querySelectorAll('#rank-body tr.player .pl-name')[0].click()"); pg.wait_for_timeout(500)
+        pg.evaluate("document.querySelector('#player-body [data-pp-tab=perf]').click()"); pg.wait_for_timeout(350)
+        pg.keyboard.press("Tab"); pg.evaluate("() => [...document.querySelectorAll('#player-body svg.pf-chart .hit')].pop().focus()")
+        for k in ("ArrowLeft", "Home", "ArrowRight"): pg.keyboard.press(k)
+        pg.set_viewport_size({"width": 1380, "height": 900}); pg.keyboard.press("ArrowLeft"); pg.wait_for_timeout(750)
+        a0 = pg.evaluate(ST); pg.keyboard.press("Escape"); pg.wait_for_timeout(150)
+        if js: pg.evaluate("() => { %s; }" % js)
+        else: pg.set_viewport_size({"width": 1360, "height": 900})
+        pg.wait_for_timeout(750); st = pg.evaluate(ST)
+        check(f"[H dismissed, then {cause}] the card shown before Escape stays closed; focus, the point and the drawer stay",
+              a0["card"] and st["open"] and st["hit"] and st["tip"].startswith("2026 · Week 1 ") and not st["card"] and st["desc"] is None and st["stops"] == 1, str(st))
+        pg.set_viewport_size({"width": 1340, "height": 900}); pg.wait_for_timeout(600); st = pg.evaluate(ST)
+        check(f"[H dismissed, then {cause}] and through one more resize", st["hit"] and not st["card"] and st["desc"] is None and st["open"], str(st))
+        pg.keyboard.press("ArrowRight"); pg.wait_for_timeout(200); st = pg.evaluate(ST)
+        check(f"[H dismissed, then {cause}] moving to another point shows that point's card", st["card"] and st["desc"] == "hc" and st["text"] == st["tip"] and st["tip"].startswith("2026 · Week 2 "), str(st))
+        pg.keyboard.press("ArrowLeft"); pg.wait_for_timeout(200); st = pg.evaluate(ST)
+        check(f"[H dismissed, then {cause}] coming back to the first point shows its card again", st["card"] and st["tip"].startswith("2026 · Week 1 ") and st["text"] == st["tip"], str(st))
+        pg.set_viewport_size({"width": 1400, "height": 900}); pg.wait_for_timeout(750); st = pg.evaluate(ST)
+        check(f"[H dismissed, then {cause}] and it is kept through a resize as before", st["card"] and st["desc"] == "hc" and st["text"] == st["tip"], str(st))
+        pg.keyboard.press("Escape"); pg.wait_for_timeout(120); pg.keyboard.press("Escape"); pg.wait_for_timeout(150)
+        check(f"[H dismissed, then {cause}] Escape twice: card, then drawer", not pg.evaluate("document.getElementById('player-modal').open"))
+        check(f"[H dismissed, then {cause}] no page errors", not errs, str(errs[:2])); ctx.close()
     # a pointer card is not brought back: hover semantics are unchanged
     ctx, pg, errs = page(br, 1440)
     pg.evaluate("document.querySelectorAll('#rank-body tr.player .pl-name')[0].click()"); pg.wait_for_timeout(500)
